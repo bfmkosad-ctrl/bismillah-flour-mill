@@ -478,6 +478,20 @@
                 <label for="set-shop-address" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">દુકાનનું સરનામું</label>
                 <input id="set-shop-address" type="text" class="app-input" placeholder="મેઈન રોડ, બજાર પાસે" />
               </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="set-shop-open" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ખુલવાનો સમય</label>
+                  <input id="set-shop-open" type="time" class="app-input tabular-nums" value="08:00" />
+                </div>
+                <div>
+                  <label for="set-shop-close" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">બંધ થવાનો સમય</label>
+                  <input id="set-shop-close" type="time" class="app-input tabular-nums" value="21:00" />
+                </div>
+              </div>
+              <div>
+                <label for="set-shop-hours-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રજા / ખાસ સમય નોંધ (વૈકલ્પિક)</label>
+                <input id="set-shop-hours-note" type="text" class="app-input" placeholder="દા.ત. શુક્રવાર બપોરે 1 થી 2 બંધ" />
+              </div>
               <div>
                 <label for="set-shop-footer" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રસીદની નીચેનો સંદેશ</label>
                 <input id="set-shop-footer" type="text" class="app-input" placeholder="આભાર! ફરી પધારજો." />
@@ -546,6 +560,7 @@
 
     <!-- ==================== CUSTOMER LIVE TRACKING MODE ==================== -->
     <main id="customer-section" class="hidden space-y-5">
+      <div id="preview-shop-hours-bar" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-center sm:justify-between gap-2 text-xs sm:text-sm"></div>
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm">
         <div class="text-center max-w-xl mx-auto space-y-1.5">
           <h2 class="text-xl sm:text-2xl font-extrabold text-[var(--foreground)]">તમારા ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ</h2>
@@ -818,6 +833,9 @@
             tagline: 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
             phone: '',
             address: '',
+            openTime: '08:00',
+            closeTime: '21:00',
+            hoursNote: '',
             footer: 'આભાર! ફરી પધારજો.'
           },
           soundEnabled: true,
@@ -1626,7 +1644,33 @@
         return state.bills.filter(b => b.status !== 'delivered');
       }
 
+      function renderShopHoursBarHtml(shopObj) {
+        const helper = window.MillCloud && window.MillCloud.getShopOpenStatus;
+        const openT = (shopObj && shopObj.openTime) || '08:00';
+        const closeT = (shopObj && shopObj.closeTime) || '21:00';
+        const note = (shopObj && shopObj.hoursNote) || '';
+        const st = helper ? helper(openT, closeT) : null;
+        if (!st) return '';
+        const badgeCls = st.isOpen ? 'soft-success' : 'soft-error';
+        const dotColor = st.isOpen ? 'var(--success)' : 'var(--error)';
+        return (
+          '<div class="flex flex-wrap items-center gap-2">' +
+          '  <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
+          '    <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
+               st.label +
+          '  </span>' +
+          '  <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 દુકાન સમય: ' + escapeHtml(st.rangeText) + '</span>' +
+          '</div>' +
+          (note ? '<span class="text-xs text-[var(--muted-foreground)] font-medium">' + escapeHtml(note) + '</span>' : '')
+        );
+      }
+
       function renderCustomerLiveView() {
+        const hoursBar = document.getElementById('preview-shop-hours-bar');
+        if (hoursBar) {
+          const shopForView = (cloudEnabled && !isCloudAdmin() && cloudPublicShop) ? cloudPublicShop : state.shop;
+          hoursBar.innerHTML = renderShopHoursBarHtml(shopForView);
+        }
         document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(nowISO());
         const useCloudPublic = Boolean(cloudEnabled && !isCloudAdmin());
         const activeOrders = getLivePublicList().filter(b => b.status !== 'delivered').sort((a, b) => a.billNumber - b.billNumber);
@@ -1954,6 +1998,9 @@
           (state.shop.tagline ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.tagline) + '</div>' : '') +
           (state.shop.address ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.address) + '</div>' : '') +
           (state.shop.phone ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">મોબાઇલ: ' + escapeHtml(state.shop.phone) + '</div>' : '') +
+          ((window.MillCloud && window.MillCloud.getShopOpenStatus && (state.shop.openTime || state.shop.closeTime))
+            ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">સમય: ' + escapeHtml(window.MillCloud.getShopOpenStatus(state.shop.openTime || '08:00', state.shop.closeTime || '21:00').rangeText) + '</div>'
+            : '') +
           '</div>';
 
         html += '<div class="text-center py-2 rounded-xl surface-muted border border-[var(--card-border)]">' +
@@ -2039,6 +2086,9 @@
         document.getElementById('set-shop-tagline').value = state.shop.tagline || '';
         document.getElementById('set-shop-phone').value = state.shop.phone || '';
         document.getElementById('set-shop-address').value = state.shop.address || '';
+        document.getElementById('set-shop-open').value = state.shop.openTime || '08:00';
+        document.getElementById('set-shop-close').value = state.shop.closeTime || '21:00';
+        document.getElementById('set-shop-hours-note').value = state.shop.hoursNote || '';
         document.getElementById('set-shop-footer').value = state.shop.footer || '';
         document.getElementById('rate-list-container').innerHTML = state.rates.map(r => (
           '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex items-center justify-between gap-2.5">' +
@@ -2344,6 +2394,9 @@
           state.shop.tagline = document.getElementById('set-shop-tagline').value.trim();
           state.shop.phone = document.getElementById('set-shop-phone').value.trim();
           state.shop.address = document.getElementById('set-shop-address').value.trim();
+          state.shop.openTime = document.getElementById('set-shop-open').value || '08:00';
+          state.shop.closeTime = document.getElementById('set-shop-close').value || '21:00';
+          state.shop.hoursNote = document.getElementById('set-shop-hours-note').value.trim();
           state.shop.footer = document.getElementById('set-shop-footer').value.trim() || 'આભાર! ફરી પધારજો.';
           saveState(true);
           if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સેટિંગ્સ Cloud ભૂલ');

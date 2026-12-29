@@ -147,7 +147,48 @@
       name: (shop && shop.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ',
       tagline: (shop && shop.tagline) || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
       phone: (shop && shop.phone) || '',
-      address: (shop && shop.address) || ''
+      address: (shop && shop.address) || '',
+      openTime: (shop && shop.openTime) || '08:00',
+      closeTime: (shop && shop.closeTime) || '21:00',
+      hoursNote: (shop && shop.hoursNote) || ''
+    };
+  }
+
+  function parseHHMM(hhmm) {
+    const m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2]);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return { h, min, total: h * 60 + min };
+  }
+
+  function formatTimeGU12(hhmm) {
+    const p = parseHHMM(hhmm);
+    if (!p) return '';
+    const period = (p.h >= 4 && p.h < 12) ? 'સવારે'
+      : (p.h >= 12 && p.h < 16) ? 'બપોરે'
+      : (p.h >= 16 && p.h < 20) ? 'સાંજે'
+      : 'રાત્રે';
+    const h12 = (p.h % 12) || 12;
+    return period + ' ' + h12 + ':' + String(p.min).padStart(2, '0');
+  }
+
+  function getShopOpenStatus(openTime, closeTime, nowDate) {
+    const o = parseHHMM(openTime || '08:00');
+    const c = parseHHMM(closeTime || '21:00');
+    if (!o || !c) return null;
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const cur = now.getHours() * 60 + now.getMinutes();
+    let isOpen = false;
+    if (o.total === c.total) isOpen = true;
+    else if (o.total < c.total) isOpen = cur >= o.total && cur < c.total;
+    else isOpen = cur >= o.total || cur < c.total;
+    return {
+      isOpen,
+      label: isOpen ? 'અત્યારે ખુલ્લું છે' : 'અત્યારે બંધ છે',
+      openText: formatTimeGU12(openTime || '08:00'),
+      closeText: formatTimeGU12(closeTime || '21:00'),
+      rangeText: formatTimeGU12(openTime || '08:00') + ' થી ' + formatTimeGU12(closeTime || '21:00')
     };
   }
 
@@ -448,6 +489,8 @@
     savePayment,
     uploadFullState,
     clearOrdersAndCustomers,
-    shortPublicName
+    shortPublicName,
+    formatTimeGU12,
+    getShopOpenStatus
   };
 })();
