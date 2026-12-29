@@ -19,7 +19,7 @@
 
     <!-- Customer-Only Clean Header (NO Admin / Login / Billing buttons) -->
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm">
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3.5 min-w-0">
           <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-[var(--card-border)] shrink-0 overflow-hidden shadow-sm">
             <img src="./icon-192.png" alt="બિસ્મિલ્લાહ ફ્લોર મિલ" class="brand-icon" />
@@ -38,7 +38,10 @@
           </div>
         </div>
 
-        <button id="btn-theme-toggle" type="button" class="app-btn-secondary text-xs min-h-[36px] px-2.5 shrink-0" aria-label="થીમ બદલો" title="લાઈટ / ડાર્ક થીમ">🌙</button>
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <button id="btn-install-pwa" type="button" class="app-btn-primary text-xs min-h-[36px] px-3 whitespace-nowrap" aria-label="એપ ઇન્સ્ટોલ કરો">📲 એપ ઇન્સ્ટોલ કરો</button>
+          <button id="btn-theme-toggle" type="button" class="app-btn-secondary text-xs min-h-[36px] px-2.5 shrink-0" aria-label="થીમ બદલો" title="લાઈટ / ડાર્ક થીમ">🌙</button>
+        </div>
       </div>
 
       <!-- Shop Opening / Closing Time Strip -->
@@ -118,6 +121,31 @@
       <div id="shop-contact-line"></div>
       <div>કોઈપણ ટોકન પર ક્લિક કરીને તેનું લાઈવ સ્ટેટસ જુઓ. આ પેજ આપોઆપ અપડેટ થાય છે.</div>
     </footer>
+  </div>
+
+  <!-- Install Guide Modal (for iPhone Safari & browsers without native prompt) -->
+  <div id="install-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="install-modal-title" class="text-base font-bold text-[var(--foreground)]">📲 ફોનમાં એપ કેવી રીતે ઇન્સ્ટોલ કરવી?</h3>
+        <button id="btn-close-install-modal" type="button" class="app-btn-ghost" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div class="space-y-3 text-sm text-[var(--foreground)]">
+        <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-1">
+          <div class="font-bold text-[var(--primary)]">Android (Chrome)</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            ઉપર જમણી બાજુ <strong>3 ડોટ (⋮)</strong> દબાવો → <strong>Install app</strong> અથવા <strong>Add to Home screen</strong> → <strong>Install</strong>.
+          </div>
+        </div>
+        <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-1">
+          <div class="font-bold text-[var(--primary)]">iPhone (Safari)</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            નીચે વચ્ચે <strong>Share (↑)</strong> બટન દબાવો → <strong>Add to Home Screen</strong> → <strong>Add</strong>.
+          </div>
+        </div>
+      </div>
+      <button id="btn-ok-install-modal" type="button" class="app-btn-primary w-full">સમજી ગયો</button>
+    </div>
   </div>
 
   <script src="./firebase-config.js"></script>
@@ -482,6 +510,53 @@
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
+
+      // PWA Install Button (native prompt on Android Chrome / Edge + guide modal on iPhone/others)
+      (function setupInstall() {
+        const installBtn = document.getElementById('btn-install-pwa');
+        const modal = document.getElementById('install-modal');
+        if (!installBtn) return;
+
+        const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true;
+        if (isStandalone) {
+          installBtn.classList.add('hidden');
+          return;
+        }
+
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          installBtn.classList.remove('hidden');
+        });
+        window.addEventListener('appinstalled', () => {
+          deferredPrompt = null;
+          installBtn.classList.add('hidden');
+          if (modal) modal.classList.add('hidden');
+        });
+
+        const closeModal = () => { if (modal) modal.classList.add('hidden'); };
+        installBtn.addEventListener('click', async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            try {
+              const choice = await deferredPrompt.userChoice;
+              if (choice && choice.outcome === 'accepted') installBtn.classList.add('hidden');
+            } catch (e) {}
+            deferredPrompt = null;
+          } else if (modal) {
+            modal.classList.remove('hidden');
+          }
+        });
+
+        const closeBtn = document.getElementById('btn-close-install-modal');
+        const okBtn = document.getElementById('btn-ok-install-modal');
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (okBtn) okBtn.addEventListener('click', closeModal);
+        if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+      })();
     })();
   </script>
 </body>
