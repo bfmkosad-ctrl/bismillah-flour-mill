@@ -653,9 +653,16 @@
           <label for="cust-form-address" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">સરનામું / મહોલ્લો / ગામ</label>
           <input id="cust-form-address" type="text" class="app-input" placeholder="દા.ત. નવું બજાર, શેરી નંબર 3" />
         </div>
-        <div>
-          <label for="cust-form-opening" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જૂની બાકી રકમ (Opening Balance ₹)</label>
-          <input id="cust-form-opening" type="number" inputmode="decimal" min="0" step="1" class="app-input tabular-nums" placeholder="0" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cust-form-tare" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ડબ્બાનું વજન (કિલો)</label>
+            <input id="cust-form-tare" type="number" inputmode="decimal" min="0" step="0.01" class="app-input tabular-nums" placeholder="દા.ત. 1.25" />
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">બિલિંગમાં આપોઆપ બાદ થશે</div>
+          </div>
+          <div>
+            <label for="cust-form-opening" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જૂની બાકી રકમ (₹)</label>
+            <input id="cust-form-opening" type="number" inputmode="decimal" min="0" step="1" class="app-input tabular-nums" placeholder="0" />
+          </div>
         </div>
         <div>
           <label for="cust-form-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">નોંધ (વૈકલ્પિક)</label>
@@ -1051,6 +1058,16 @@
 
       function uid(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
       function round2(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; }
+      function round3(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0; }
+      function formatKg(n) {
+        const val = round3(n);
+        return val.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+      }
+      function getRowNetQty(row) {
+        const gross = Math.max(0, round3(row.qty));
+        const tare = Math.max(0, round3(row.tareQty));
+        return Math.max(0, round3(gross - tare));
+      }
       function formatNum(n) {
         const val = round2(n);
         const dec = Math.abs(val - Math.round(val)) > 0.001;
@@ -1158,7 +1175,13 @@
       }
 
       function getItemsSummary(bill) {
-        return (bill.items || []).map(i => i.name + ' (' + formatNum(i.qty) + ' ' + i.unit + ')').join(', ');
+        return (bill.items || []).map(i => {
+          const net = formatKg(i.qty);
+          if (round3(i.tareQty) > 0) {
+            return i.name + ' (' + net + ' ' + i.unit + ' | કુલ ' + formatKg(i.grossQty) + ' − ડબ્બો ' + formatKg(i.tareQty) + ')';
+          }
+          return i.name + ' (' + net + ' ' + i.unit + ')';
+        }).join(', ');
       }
 
       function getBillTotalQty(bill) {
@@ -1247,9 +1270,9 @@
       // ==================== BILLING ====================
       function createDraftRow(rateObj) {
         if (rateObj) {
-          return { rowId: uid('r'), rateId: rateObj.id, name: rateObj.name, unit: rateObj.unit, qty: '', rate: rateObj.rate };
+          return { rowId: uid('r'), rateId: rateObj.id, name: rateObj.name, unit: rateObj.unit, qty: '', tareQty: '', rate: rateObj.rate };
         }
-        return { rowId: uid('r'), rateId: 'custom', name: '', unit: 'કિલો', qty: '', rate: '' };
+        return { rowId: uid('r'), rateId: 'custom', name: '', unit: 'કિલો', qty: '', tareQty: '', rate: '' };
       }
 
       function renderCustomerDropdown(selectedId) {
@@ -1258,7 +1281,8 @@
         let html = '<option value="">— રોકડ / નવો ગ્રાહક —</option>';
         state.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'gu')).forEach(c => {
           const bal = getCustomerStats(c.id).balance;
-          html += '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name + (c.phone ? ' (' + c.phone + ')' : '') + (bal > 0 ? ' — બાકી ' + formatINR(bal) : '')) + '</option>';
+          const tareTxt = round3(c.tareWeight) > 0 ? ' • ડબ્બો ' + formatKg(c.tareWeight) + ' કિલો' : '';
+          html += '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name + (c.phone ? ' (' + c.phone + ')' : '') + tareTxt + (bal > 0 ? ' — બાકી ' + formatINR(bal) : '')) + '</option>';
         });
         sel.innerHTML = html;
         sel.value = (cur && state.customers.some(c => c.id === cur)) ? cur : '';
@@ -1283,7 +1307,8 @@
           walkin.classList.add('hidden');
           banner.classList.remove('hidden');
           document.getElementById('sel-cust-title').textContent = c.name;
-          document.getElementById('sel-cust-meta').textContent = [c.phone ? 'મો: ' + c.phone : '', c.address, c.note].filter(Boolean).join(' • ') || 'નિયમિત ગ્રાહક';
+          const tareInfo = round3(c.tareWeight) > 0 ? ('ડબ્બાનું વજન: ' + formatKg(c.tareWeight) + ' કિલો (આપોઆપ બાદ)') : '';
+          document.getElementById('sel-cust-meta').textContent = [c.phone ? 'મો: ' + c.phone : '', tareInfo, c.address, c.note].filter(Boolean).join(' • ') || 'નિયમિત ગ્રાહક';
           const pill = document.getElementById('sel-cust-balance-pill');
           if (s.balance > 0) {
             pill.className = 'px-3 py-1 rounded-full text-xs font-bold tabular-nums soft-error';
@@ -1309,7 +1334,14 @@
             opts += '<option value="' + escapeHtml(r.id) + '"' + (row.rateId === r.id ? ' selected' : '') + '>' + escapeHtml(r.name) + ' (' + formatINR(r.rate) + '/' + escapeHtml(r.unit) + ')</option>';
           });
           opts += '<option value="custom"' + (row.rateId === 'custom' ? ' selected' : '') + '>અન્ય વસ્તુ (જાતે લખો)</option>';
-          const lineAmt = round2((Number(row.qty) || 0) * (Number(row.rate) || 0));
+          const grossVal = Math.max(0, round3(row.qty));
+          const tareVal = Math.max(0, round3(row.tareQty));
+          const netVal = Math.max(0, round3(grossVal - tareVal));
+          const lineAmt = round2(netVal * (Number(row.rate) || 0));
+          const selCid = document.getElementById('bill-customer-select') ? document.getElementById('bill-customer-select').value : '';
+          const selCust = selCid ? getCustomerById(selCid) : null;
+          const savedTare = (selCust && round3(selCust.tareWeight) > 0) ? round3(selCust.tareWeight) : 0;
+          const tareBad = grossVal > 0 && tareVal >= grossVal;
 
           html += '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2.5" data-row-id="' + row.rowId + '">';
           html += '  <div class="flex items-center justify-between">';
@@ -1317,18 +1349,35 @@
           if (draftRows.length > 1) html += '<button type="button" class="app-btn-ghost app-btn-danger text-xs py-0.5 px-2 min-h-0" data-remove-row="' + row.rowId + '">દૂર કરો</button>';
           html += '  </div>';
           html += '  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">';
-          html += '    <div class="sm:col-span-5"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વસ્તુ પસંદ કરો</label><select class="app-input" data-field="rateId" data-row-id="' + row.rowId + '">' + opts + '</select></div>';
-          html += '    <div class="sm:col-span-3"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.1" class="app-input tabular-nums" placeholder="દા.ત. 10" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
-          html += '    <div class="sm:col-span-2"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ભાવ (₹)</label><input type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.rate) + '" data-field="rate" data-row-id="' + row.rowId + '" /></div>';
-          html += '    <div class="sm:col-span-2"><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">રકમ (₹)</div><div class="min-h-[42px] px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-end font-extrabold text-base tabular-nums text-[var(--primary)]" data-amount="' + row.rowId + '">' + formatINR(lineAmt) + '</div></div>';
+          html += '    <div class="sm:col-span-6"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વસ્તુ પસંદ કરો</label><select class="app-input" data-field="rateId" data-row-id="' + row.rowId + '">' + opts + '</select></div>';
+          html += '    <div class="sm:col-span-3"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ભાવ (₹)</label><input type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.rate) + '" data-field="rate" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div class="sm:col-span-3"><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">રકમ (₹)</div><div class="min-h-[42px] px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-end font-extrabold text-base tabular-nums text-[var(--primary)]" data-amount="' + row.rowId + '">' + formatINR(lineAmt) + '</div></div>';
           html += '  </div>';
           if (row.rateId === 'custom') {
             html += '  <div class="grid grid-cols-3 gap-2"><input type="text" class="app-input col-span-2" placeholder="વસ્તુનું નામ લખો" value="' + escapeHtml(row.name) + '" data-field="name" data-row-id="' + row.rowId + '" /><input type="text" class="app-input" placeholder="એકમ (કિલો)" value="' + escapeHtml(row.unit) + '" data-field="unit" data-row-id="' + row.rowId + '" /></div>';
           }
+          html += '  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">';
+          html += '    <div><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">કુલ વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input tabular-nums" placeholder="દા.ત. 11.2" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ડબ્બો બાદ (<span data-unit-label-tare="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.tareQty) + '" data-field="tareQty" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">ચોખ્ખું વજન (બિલ)</div><div class="min-h-[42px] px-2.5 rounded-lg border flex items-center justify-between text-sm font-bold tabular-nums ' + (tareBad ? 'soft-error border-[var(--border)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]') + '" data-net-box="' + row.rowId + '"><span data-net-label="' + row.rowId + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' + (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '') + '</div></div>';
+          html += '  </div>';
           html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ઝડપી વજન:</span>';
           [1, 2, 5, 10, 20, 40, 50].forEach(w => {
             html += '<button type="button" class="qty-chip tabular-nums" data-quick-qty="' + w + '" data-row-id="' + row.rowId + '">' + w + '</button>';
           });
+          html += '  </div>';
+          html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ડબ્બો બાદ:</span>';
+          html += '    <button type="button" class="qty-chip tabular-nums" data-quick-tare="0" data-row-id="' + row.rowId + '">0</button>';
+          if (savedTare > 0) {
+            [1, 2, 3].forEach(cnt => {
+              const wt = round3(savedTare * cnt);
+              html += '<button type="button" class="qty-chip tabular-nums" data-quick-tare="' + wt + '" data-row-id="' + row.rowId + '">' + cnt + ' ડબ્બો (' + formatKg(wt) + ')</button>';
+            });
+          } else {
+            [0.5, 1, 1.5, 2].forEach(tw => {
+              html += '<button type="button" class="qty-chip tabular-nums" data-quick-tare="' + tw + '" data-row-id="' + row.rowId + '">' + formatKg(tw) + '</button>';
+            });
+          }
           html += '  </div></div>';
         });
         container.innerHTML = html;
@@ -1336,11 +1385,16 @@
       }
 
       function computeDraftTotals() {
-        let subtotal = 0, totalQty = 0;
+        let subtotal = 0, totalQty = 0, totalGross = 0, totalTare = 0;
         draftRows.forEach(r => {
-          const q = Number(r.qty) || 0, p = Number(r.rate) || 0;
+          const g = Math.max(0, round3(r.qty));
+          const tr = Math.max(0, round3(r.tareQty));
+          const q = Math.max(0, round3(g - tr));
+          const p = Number(r.rate) || 0;
           subtotal += round2(q * p);
           totalQty += q;
+          totalGross += g;
+          totalTare += tr;
         });
         subtotal = round2(subtotal);
         const extra = Math.max(0, round2(document.getElementById('bill-extra-charge').value));
@@ -1350,12 +1404,14 @@
         const prevBalance = cid ? getCustomerStats(cid).balance : 0;
         const includePrev = Boolean(cid && prevBalance > 0 && document.getElementById('toggle-include-prev').checked);
         const grandTotal = includePrev ? round2(currentTotal + prevBalance) : currentTotal;
-        return { subtotal, extra, discount, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round2(totalQty) };
+        return { subtotal, extra, discount, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round3(totalQty), totalGross: round3(totalGross), totalTare: round3(totalTare) };
       }
 
       function updateBillSummary() {
         const t = computeDraftTotals();
-        document.getElementById('bill-total-weight').textContent = formatNum(t.totalQty) + ' (કુલ)';
+        document.getElementById('bill-total-weight').textContent = t.totalTare > 0
+          ? formatKg(t.totalQty) + ' ચોખ્ખું (કુલ ' + formatKg(t.totalGross) + ' - ડબ્બો ' + formatKg(t.totalTare) + ')'
+          : formatKg(t.totalQty) + ' (કુલ)';
         document.getElementById('sum-subtotal').textContent = formatINR(t.subtotal);
 
         document.getElementById('sum-extra-row').classList.toggle('hidden', t.extra <= 0);
@@ -1439,17 +1495,27 @@
 
       function saveCurrentBill(openReceipt) {
         const validItems = [];
+        let tareError = false;
         draftRows.forEach(r => {
-          const qty = round2(r.qty), rate = round2(r.rate);
-          if (qty > 0) {
+          const grossQty = Math.max(0, round3(r.qty));
+          const tareQty = Math.max(0, round3(r.tareQty));
+          const netQty = Math.max(0, round3(grossQty - tareQty));
+          const rate = round2(r.rate);
+          if (grossQty > 0 && tareQty >= grossQty) { tareError = true; return; }
+          if (netQty > 0) {
             validItems.push({
               rateId: r.rateId,
               name: (r.name && r.name.trim()) ? r.name.trim() : 'અન્ય વસ્તુ',
               unit: (r.unit || 'કિલો').trim(),
-              qty, rate, amount: round2(qty * rate)
+              grossQty,
+              tareQty,
+              qty: netQty,
+              rate,
+              amount: round2(netQty * rate)
             });
           }
         });
+        if (tareError) { showToast('ડબ્બાનું વજન કુલ વજન કરતા વધારે ન હોઈ શકે'); return; }
         if (validItems.length === 0) { showToast('કૃપા કરીને ઓછામાં ઓછી એક વસ્તુનું વજન લખો'); return; }
 
         const t = computeDraftTotals();
@@ -1836,6 +1902,7 @@
             '    <div class="min-w-0">' +
             '      <div class="font-bold text-base truncate">' + escapeHtml(c.name) + '</div>' +
                    (c.phone ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">📞 ' + escapeHtml(c.phone) + '</div>' : '') +
+                   (round3(c.tareWeight) > 0 ? '<div class="text-xs font-semibold text-[var(--primary)] mt-0.5 tabular-nums">🥫 ડબ્બાનું વજન: ' + formatKg(c.tareWeight) + ' કિલો (ઓટો બાદ)</div>' : '') +
                    (c.address ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5">📍 ' + escapeHtml(c.address) + '</div>' : '') +
                    (c.note ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5 italic">' + escapeHtml(c.note) + '</div>' : '') +
             '    </div>' +
@@ -1866,6 +1933,7 @@
           document.getElementById('cust-form-name').value = c.name || '';
           document.getElementById('cust-form-phone').value = c.phone || '';
           document.getElementById('cust-form-address').value = c.address || '';
+          document.getElementById('cust-form-tare').value = round3(c.tareWeight) > 0 ? c.tareWeight : '';
           document.getElementById('cust-form-opening').value = c.openingBalance || '';
           document.getElementById('cust-form-note').value = c.note || '';
         } else {
@@ -2015,7 +2083,7 @@
           '</div><div class="text-right tabular-nums"><div><strong>તારીખ:</strong> ' + formatDateGU(b.date) + '</div><div><strong>સમય:</strong> ' + formatTimeGU(b.createdAt) + '</div></div></div>';
 
         html += '<table class="w-full text-xs border-collapse border-t border-dashed border-[var(--border)]"><thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]"><th class="text-left py-1.5">વસ્તુ</th><th class="text-right py-1.5">જથ્થો</th><th class="text-right py-1.5">ભાવ</th><th class="text-right py-1.5">રકમ</th></tr></thead><tbody>' +
-          (b.items || []).map(i => '<tr class="border-b border-dashed border-[var(--card-border)]"><td class="py-1.5 font-medium">' + escapeHtml(i.name) + '</td><td class="py-1.5 text-right tabular-nums">' + formatNum(i.qty) + ' ' + escapeHtml(i.unit) + '</td><td class="py-1.5 text-right tabular-nums">₹' + formatNum(i.rate) + '</td><td class="py-1.5 text-right tabular-nums font-semibold">₹' + formatNum(i.amount) + '</td></tr>').join('') +
+          (b.items || []).map(i => '<tr class="border-b border-dashed border-[var(--card-border)]"><td class="py-1.5 font-medium">' + escapeHtml(i.name) + (round3(i.tareQty) > 0 ? '<div class="text-xs text-[var(--muted-foreground)]">કુલ ' + formatKg(i.grossQty) + ' − ડબ્બો ' + formatKg(i.tareQty) + '</div>' : '') + '</td><td class="py-1.5 text-right tabular-nums">' + formatKg(i.qty) + ' ' + escapeHtml(i.unit) + '</td><td class="py-1.5 text-right tabular-nums">₹' + formatNum(i.rate) + '</td><td class="py-1.5 text-right tabular-nums font-semibold">₹' + formatNum(i.amount) + '</td></tr>').join('') +
           '</tbody></table>';
 
         html += '<div class="space-y-1 text-xs pt-1 border-t border-dashed border-[var(--border)]">' +
@@ -2048,7 +2116,7 @@
           'ગ્રાહક: ' + b.customerName,
           'લાઈવ સ્ટેટસ: *' + lm.label + '*',
           '------------------------',
-          ...(b.items || []).map(i => '• ' + i.name + ': ' + formatNum(i.qty) + ' ' + i.unit + ' × ₹' + formatNum(i.rate) + ' = ' + formatINR(i.amount)),
+          ...(b.items || []).map(i => '• ' + i.name + ': ' + (round3(i.tareQty) > 0 ? '(કુલ ' + formatKg(i.grossQty) + ' − ડબ્બો ' + formatKg(i.tareQty) + ' = ' + formatKg(i.qty) + ' ' + i.unit + ')' : formatKg(i.qty) + ' ' + i.unit) + ' × ₹' + formatNum(i.rate) + ' = ' + formatINR(i.amount)),
           '------------------------',
           ...(b.extraCharge > 0 ? ['અન્ય ચાર્જ: ' + formatINR(b.extraCharge)] : []),
           ...(b.discount > 0 ? ['વળતર: -' + formatINR(b.discount)] : []),
@@ -2105,7 +2173,7 @@
         bills.forEach(b => {
           const ps = getBillPayStatus(b);
           const lm = STATUS_META[b.status || 'waiting'];
-          rows.push([b.billNumber, b.date, b.customerName, b.customerPhone || '', (b.items || []).map(i => i.name + ' ' + i.qty + i.unit + '@' + i.rate).join(' | '), lm.label, b.currentTotal, b.extraCharge, b.discount, b.paidOnBill, ps.due, ps.label]);
+          rows.push([b.billNumber, b.date, b.customerName, b.customerPhone || '', (b.items || []).map(i => i.name + ' ' + (round3(i.tareQty) > 0 ? '(' + formatKg(i.grossQty) + '-' + formatKg(i.tareQty) + '=' + formatKg(i.qty) + ')' : formatKg(i.qty)) + i.unit + '@' + i.rate).join(' | '), lm.label, b.currentTotal, b.extraCharge, b.discount, b.paidOnBill, ps.due, ps.label]);
         });
         const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -2130,7 +2198,17 @@
         });
 
         // Billing events
-        document.getElementById('bill-customer-select').addEventListener('change', () => { paidManuallyEdited = false; updateSelectedCustomerUI(); });
+        document.getElementById('bill-customer-select').addEventListener('change', () => {
+          paidManuallyEdited = false;
+          const cid = document.getElementById('bill-customer-select').value;
+          const cust = cid ? getCustomerById(cid) : null;
+          if (draftRows.length > 0) {
+            draftRows[0].tareQty = (cust && round3(cust.tareWeight) > 0) ? String(round3(cust.tareWeight)) : '';
+          }
+          updateSelectedCustomerUI();
+          renderBillItems();
+          updateBillSummary();
+        });
         document.getElementById('btn-billing-add-customer').addEventListener('click', () => openCustomerModal(null));
         document.getElementById('toggle-include-prev').addEventListener('change', () => { paidManuallyEdited = false; updateBillSummary(); });
         document.getElementById('bill-eta-mins').addEventListener('input', () => { etaManuallyEdited = true; });
@@ -2149,6 +2227,24 @@
           }
           renderBillItems(); updateBillSummary();
         });
+        function refreshRowDisplay(row) {
+          const rid = row.rowId;
+          const grossVal = Math.max(0, round3(row.qty));
+          const tareVal = Math.max(0, round3(row.tareQty));
+          const netVal = Math.max(0, round3(grossVal - tareVal));
+          const tareBad = grossVal > 0 && tareVal >= grossVal;
+          const ae = itemsEl.querySelector('[data-amount="' + rid + '"]');
+          if (ae) ae.textContent = formatINR(round2(netVal * (Number(row.rate) || 0)));
+          const nl = itemsEl.querySelector('[data-net-label="' + rid + '"]');
+          if (nl) nl.textContent = formatKg(netVal) + ' ' + (row.unit || 'કિલો');
+          const nb = itemsEl.querySelector('[data-net-box="' + rid + '"]');
+          if (nb) {
+            nb.className = 'min-h-[42px] px-2.5 rounded-lg border flex items-center justify-between text-sm font-bold tabular-nums ' +
+              (tareBad ? 'soft-error border-[var(--border)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]');
+            nb.innerHTML = '<span data-net-label="' + rid + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' +
+              (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '');
+          }
+        }
         itemsEl.addEventListener('input', (e) => {
           const rid = e.target.getAttribute('data-row-id'), field = e.target.getAttribute('data-field');
           if (!rid || !field) return;
@@ -2156,11 +2252,13 @@
           if (!row) return;
           row[field] = e.target.value;
           if (field === 'unit') {
+            const uTxt = e.target.value || 'કિલો';
             const ul = itemsEl.querySelector('[data-unit-label="' + rid + '"]');
-            if (ul) ul.textContent = e.target.value || 'કિલો';
+            if (ul) ul.textContent = uTxt;
+            const ult = itemsEl.querySelector('[data-unit-label-tare="' + rid + '"]');
+            if (ult) ult.textContent = uTxt;
           }
-          const ae = itemsEl.querySelector('[data-amount="' + rid + '"]');
-          if (ae) ae.textContent = formatINR(round2((Number(row.qty) || 0) * (Number(row.rate) || 0)));
+          refreshRowDisplay(row);
           updateBillSummary();
         });
         itemsEl.addEventListener('click', (e) => {
@@ -2177,8 +2275,19 @@
             row.qty = w;
             const inp = itemsEl.querySelector('input[data-field="qty"][data-row-id="' + rid + '"]');
             if (inp) inp.value = w;
-            const ae = itemsEl.querySelector('[data-amount="' + rid + '"]');
-            if (ae) ae.textContent = formatINR(round2((Number(w) || 0) * (Number(row.rate) || 0)));
+            refreshRowDisplay(row);
+            updateBillSummary();
+            return;
+          }
+          const tc = e.target.closest('[data-quick-tare]');
+          if (tc) {
+            const rid = tc.getAttribute('data-row-id'), tw = tc.getAttribute('data-quick-tare');
+            const row = draftRows.find(r => r.rowId === rid);
+            if (!row) return;
+            row.tareQty = tw === '0' ? '' : tw;
+            const tinp = itemsEl.querySelector('input[data-field="tareQty"][data-row-id="' + rid + '"]');
+            if (tinp) tinp.value = row.tareQty;
+            refreshRowDisplay(row);
             updateBillSummary();
           }
         });
@@ -2245,7 +2354,19 @@
         }));
         document.getElementById('customers-list-container').addEventListener('click', (e) => {
           const bb = e.target.closest('[data-cust-bill]');
-          if (bb) { switchAdminTab('billing'); renderCustomerDropdown(bb.getAttribute('data-cust-bill')); showToast('ગ્રાહક બિલિંગ માટે પસંદ થઈ ગયો'); return; }
+          if (bb) {
+            const targetCid = bb.getAttribute('data-cust-bill');
+            const targetCust = getCustomerById(targetCid);
+            if (draftRows.length > 0) {
+              draftRows[0].tareQty = (targetCust && round3(targetCust.tareWeight) > 0) ? String(round3(targetCust.tareWeight)) : '';
+            }
+            switchAdminTab('billing');
+            renderCustomerDropdown(targetCid);
+            renderBillItems();
+            updateBillSummary();
+            showToast(targetCust && round3(targetCust.tareWeight) > 0 ? 'ગ્રાહક પસંદ • ડબ્બો ' + formatKg(targetCust.tareWeight) + ' કિલો બાદ થશે' : 'ગ્રાહક બિલિંગ માટે પસંદ થઈ ગયો');
+            return;
+          }
           const pb = e.target.closest('[data-cust-pay]');
           if (pb) { openPaymentModal(pb.getAttribute('data-cust-pay'), null); return; }
           const lt = e.target.closest('[data-live-track-token]');
@@ -2275,6 +2396,7 @@
           const name = document.getElementById('cust-form-name').value.trim();
           const phone = document.getElementById('cust-form-phone').value.trim();
           const address = document.getElementById('cust-form-address').value.trim();
+          const tareWeight = Math.max(0, round3(document.getElementById('cust-form-tare').value));
           const opening = Math.max(0, round2(document.getElementById('cust-form-opening').value));
           const note = document.getElementById('cust-form-note').value.trim();
           if (!name) return;
@@ -2282,11 +2404,14 @@
           let savedId = id;
           if (id) {
             const ex = getCustomerById(id);
-            if (ex) { ex.name = name; ex.phone = phone; ex.address = address; ex.openingBalance = opening; ex.note = note; }
+            if (ex) { ex.name = name; ex.phone = phone; ex.address = address; ex.tareWeight = tareWeight; ex.openingBalance = opening; ex.note = note; }
             showToast('ગ્રાહકની માહિતી અપડેટ થઈ ગઈ');
           } else {
             savedId = uid('cust');
-            state.customers.unshift({ id: savedId, name, phone, address, openingBalance: opening, note, createdAt: getTodayISO() });
+            state.customers.unshift({ id: savedId, name, phone, address, tareWeight, openingBalance: opening, note, createdAt: getTodayISO() });
+            if (adminTab === 'billing' && draftRows.length > 0 && tareWeight > 0) {
+              draftRows[0].tareQty = String(tareWeight);
+            }
             showToast('નવો ગ્રાહક "' + name + '" ઉમેરાઈ ગયો!');
           }
           saveState(true);
@@ -2295,7 +2420,7 @@
             if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj), 'ગ્રાહક Cloud સેવ ભૂલ');
           }
           closeModal('customer-modal'); renderHeader(); renderCustomers();
-          if (adminTab === 'billing') renderCustomerDropdown(savedId);
+          if (adminTab === 'billing') { renderCustomerDropdown(savedId); renderBillItems(); updateBillSummary(); }
         });
 
         document.getElementById('payment-form').addEventListener('submit', (e) => {
