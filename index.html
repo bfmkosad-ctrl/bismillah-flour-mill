@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>બિસ્મિલ્લાહ ફ્લોર મિલ — બિલિંગ અને લાઈવ ટ્રેકિંગ એપ</title>
+  <meta name="description" content="બિસ્મિલ્લાહ ફ્લોર મિલ માટે ગુજરાતી ઓલ-ઇન-વન એપ: ઓટોમેટિક બિલિંગ, ગ્રાહક ઉધાર ખાતું, લાઈવ ઓર્ડર ટ્રેકિંગ, ટોકન બોર્ડ, રસીદ પ્રિન્ટ અને વોટ્સએપ શેર." />
+  <meta name="theme-color" content="#0f5132" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="બિસ્મિલ્લાહ મિલ" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+  <div id="app-shell" class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-[var(--card-border)] shrink-0 overflow-hidden shadow-sm"><img src="./icon-192.png" alt="બિસ્મિલ્લાહ ફ્લોર મિલ" class="brand-icon" /></div>
+          <div class="min-w-0">
+            <h1 id="header-shop-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--foreground)] leading-snug">
+              બિસ્મિલ્લાહ ફ્લોર મિલ
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
+              <span id="header-shop-tagline">બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--success)]">
+                <span class="live-dot pulse-success"></span>
+                લાઈવ ચાલુ
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode Switcher: Admin vs Customer Live Tracking -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-install-pwa" type="button" class="app-btn-secondary text-xs min-h-[36px] px-2.5 hidden">📲 એપ ઇન્સ્ટોલ કરો</button>
+          <button id="btn-theme-toggle" type="button" class="app-btn-secondary text-xs min-h-[36px] px-2.5" aria-label="થીમ બદલો" title="લાઈટ / ડાર્ક થીમ">🌙</button>
+          <div class="flex items-center surface-muted border border-[var(--border)] rounded-xl p-1">
+            <button id="mode-btn-admin" type="button" class="mode-switch-btn active" data-mode="admin">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+              દુકાનદાર પેનલ
+            </button>
+            <button id="mode-btn-customer" type="button" class="mode-switch-btn" data-mode="customer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              ગ્રાહક લાઈવ ટ્રેકિંગ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick KPI Strip + Admin Tabs -->
+      <div id="admin-nav-bar" class="pt-3 border-t border-[var(--card-border)] space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+          <div class="surface-muted border border-[var(--card-border)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">આજનું વેચાણ</span>
+            <span id="stat-today-sales" class="text-sm sm:text-base font-extrabold tabular-nums text-[var(--foreground)]">₹0</span>
+          </div>
+          <div class="surface-muted border border-[var(--card-border)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">કુલ બાકી</span>
+            <span id="stat-total-due" class="text-sm sm:text-base font-extrabold tabular-nums text-[var(--error)]">₹0</span>
+          </div>
+          <div class="surface-muted border border-[var(--card-border)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">લાઈવ કતાર</span>
+            <span id="stat-active-queue" class="text-sm sm:text-base font-extrabold tabular-nums text-[var(--primary)]">0</span>
+          </div>
+          <div class="surface-muted border border-[var(--card-border)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">ગ્રાહકો</span>
+            <span id="stat-customer-count" class="text-sm sm:text-base font-extrabold tabular-nums text-[var(--foreground)]">0</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="મુખ્ય મેનુ">
+            <button id="tab-btn-billing" type="button" class="tab-btn active" data-tab="billing">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+              નવું બિલ / ટોકન
+            </button>
+            <button id="tab-btn-tracker" type="button" class="tab-btn" data-tab="tracker">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="6" height="4" x="9" y="3" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+              લાઈવ ઓર્ડર બોર્ડ
+              <span id="tab-badge-active" class="px-1.5 py-0.2 rounded-full text-xs font-bold soft-primary tabular-nums">0</span>
+            </button>
+            <button id="tab-btn-customers" type="button" class="tab-btn" data-tab="customers">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              ગ્રાહક વિગત
+            </button>
+            <button id="tab-btn-history" type="button" class="tab-btn" data-tab="history">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+              બિલ રેકોર્ડ
+            </button>
+            <button id="tab-btn-settings" type="button" class="tab-btn" data-tab="settings">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              રેટ લિસ્ટ અને સેટિંગ્સ
+            </button>
+          </nav>
+
+          <button id="btn-sound-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5 ml-auto" title="ઓર્ડર તૈયાર થાય ત્યારે એલર્ટ અવાજ">
+            <span id="sound-icon">🔔</span>
+            <span id="sound-label">એલર્ટ: ચાલુ</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== ADMIN MODE ==================== -->
+    <main id="admin-section" class="space-y-4">
+
+      <!-- TAB 1: NEW BILL + LIVE TOKEN -->
+      <section id="view-billing" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-8 space-y-4">
+
+          <!-- Customer Selection -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-[var(--foreground)]">ગ્રાહક પસંદ કરો</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">જૂના ગ્રાહક પસંદ કરો અથવા તરત નવા ગ્રાહકની વિગત ઉમેરો</p>
+              </div>
+              <button id="btn-billing-add-customer" type="button" class="app-btn-secondary">
+                + નવો ગ્રાહક ઉમેરો
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label for="bill-customer-select" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ગ્રાહકનું નામ</label>
+                <select id="bill-customer-select" class="app-input"></select>
+              </div>
+              <div>
+                <label for="bill-date" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">બિલ તારીખ</label>
+                <input id="bill-date" type="date" class="app-input" />
+              </div>
+            </div>
+
+            <div id="walkin-fields" class="space-y-2.5 pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="walkin-name" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ગ્રાહકનું નામ (વૈકલ્પિક)</label>
+                  <input id="walkin-name" type="text" class="app-input" placeholder="દા.ત. અકરમભાઈ / રોકડ ગ્રાહક" />
+                </div>
+                <div>
+                  <label for="walkin-phone" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">મોબાઇલ નંબર (લાઈવ ટ્રેકિંગ માટે)</label>
+                  <input id="walkin-phone" type="tel" inputmode="tel" maxlength="15" class="app-input tabular-nums" placeholder="10 અંકનો નંબર" />
+                </div>
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none">
+                <input id="walkin-save-customer" type="checkbox" class="w-4 h-4 accent-[var(--primary)]" />
+                જો નામ લખ્યું હોય તો આ ગ્રાહકને "ગ્રાહક વિગત" માં સેવ કરો
+              </label>
+            </div>
+
+            <div id="selected-customer-info" class="hidden rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div class="space-y-0.5 min-w-0">
+                <div id="sel-cust-title" class="font-bold text-[var(--foreground)]"></div>
+                <div id="sel-cust-meta" class="text-xs text-[var(--muted-foreground)]"></div>
+              </div>
+              <div id="sel-cust-balance-pill" class="px-3 py-1 rounded-full text-xs font-bold tabular-nums"></div>
+            </div>
+          </div>
+
+          <!-- Items Card -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-[var(--foreground)]">વસ્તુ અને વજન (ઓટો રકમ)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">વસ્તુ પસંદ કરતા જ ભાવ અને વજન લખતા જ રકમ તથા અંદાજિત સમય આપોઆપ ગણાશે</p>
+              </div>
+              <span id="bill-number-badge" class="px-2.5 py-1 rounded-lg surface-muted border border-[var(--card-border)] text-xs font-bold text-[var(--foreground)] tabular-nums">
+                બિલ / ટોકન #1005
+              </span>
+            </div>
+
+            <div id="bill-items-container" class="space-y-3"></div>
+
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+              <button id="btn-add-item-row" type="button" class="app-btn-secondary">
+                + બીજી વસ્તુ ઉમેરો
+              </button>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                કુલ વસ્તુઓ: <strong id="bill-items-count" class="text-[var(--foreground)] tabular-nums">1</strong> |
+                કુલ વજન: <strong id="bill-total-weight" class="text-[var(--foreground)] tabular-nums">0</strong>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--card-border)]">
+              <div>
+                <label for="bill-extra-charge" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">અન્ય ચાર્જ / પેકિંગ / સફાઈ (₹)</label>
+                <input id="bill-extra-charge" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0" class="app-input tabular-nums" />
+              </div>
+              <div>
+                <label for="bill-discount" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">વળતર / ડિસ્કાઉન્ટ (₹)</label>
+                <input id="bill-discount" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0" class="app-input tabular-nums" />
+              </div>
+            </div>
+
+            <!-- Live Tracking Initial Status & ETA -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[var(--card-border)]">
+              <div>
+                <label for="bill-live-status" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">લાઈવ ટ્રેકિંગ સ્થિતિ (શરૂઆતનું સ્ટેટસ)</label>
+                <select id="bill-live-status" class="app-input">
+                  <option value="waiting">વેઇટિંગમાં (કતારમાં રાખો)</option>
+                  <option value="processing">પ્રોસેસિંગમાં (દળણાઈ તરત શરૂ)</option>
+                  <option value="completed">તૈયાર / કમ્પ્લીટ (તૈયાર માલ)</option>
+                  <option value="delivered">ડિલિવર થઈ ગયું (સીધું બિલ)</option>
+                </select>
+              </div>
+              <div>
+                <label for="bill-eta-mins" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">અંદાજિત સમય (મિનિટમાં)</label>
+                <input id="bill-eta-mins" type="number" inputmode="numeric" min="5" step="5" value="20" class="app-input tabular-nums" />
+              </div>
+            </div>
+
+            <div>
+              <label for="bill-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">બિલ / દળણાઈ નોંધ (વૈકલ્પિક)</label>
+              <input id="bill-note" type="text" class="app-input" placeholder="દા.ત. ઝીણું દળણું / જાડું દળણું / થેલો સાથે છે" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Auto Calculation Summary -->
+        <aside class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 lg:sticky lg:top-4">
+          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
+            <h2 class="text-base font-bold text-[var(--foreground)]">બિલનો હિસાબ</h2>
+            <button id="btn-reset-bill" type="button" class="app-btn-ghost text-xs">રીસેટ કરો</button>
+          </div>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+              <span>વસ્તુ કુલ</span>
+              <span id="sum-subtotal" class="font-semibold text-[var(--foreground)] tabular-nums">₹0</span>
+            </div>
+            <div id="sum-extra-row" class="hidden flex items-center justify-between text-[var(--muted-foreground)]">
+              <span>+ અન્ય ચાર્જ</span>
+              <span id="sum-extra" class="font-semibold text-[var(--foreground)] tabular-nums">₹0</span>
+            </div>
+            <div id="sum-discount-row" class="hidden flex items-center justify-between text-[var(--muted-foreground)]">
+              <span>- વળતર</span>
+              <span id="sum-discount" class="font-semibold text-[var(--success)] tabular-nums">-₹0</span>
+            </div>
+            <div class="flex items-center justify-between pt-2.5 border-t border-[var(--card-border)]">
+              <span class="font-semibold text-[var(--foreground)]">આજનું કુલ બિલ</span>
+              <span id="sum-current-total" class="text-xl font-extrabold text-[var(--primary)] tabular-nums">₹0</span>
+            </div>
+
+            <div id="prev-balance-box" class="hidden rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">
+              <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                <input id="toggle-include-prev" type="checkbox" class="mt-0.5 w-4 h-4 accent-[var(--primary)]" />
+                <span class="text-xs leading-relaxed text-[var(--foreground)]">
+                  અગાઉની બાકી (<strong id="sum-prev-balance-label" class="tabular-nums text-[var(--error)]">₹0</strong>) આ બિલમાં ઉમેરો
+                </span>
+              </label>
+              <div id="total-payable-row" class="hidden flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-sm">
+                <span class="font-bold text-[var(--foreground)]">કુલ ચૂકવવાપાત્ર</span>
+                <span id="sum-grand-total" class="text-lg font-extrabold text-[var(--foreground)] tabular-nums">₹0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-[var(--card-border)]">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">ચુકવણીની રીત</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="pay-chip active" data-pay-mode="cash">રોકડ (પૂરું)</button>
+              <button type="button" class="pay-chip" data-pay-mode="online">ઓનલાઇન / UPI</button>
+              <button type="button" class="pay-chip" data-pay-mode="partial">અંશતઃ જમા</button>
+              <button type="button" class="pay-chip" data-pay-mode="udhaar">પૂરું ઉધાર</button>
+            </div>
+
+            <div>
+              <label for="bill-paid-amount" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જમા કરેલી રકમ (₹)</label>
+              <input id="bill-paid-amount" type="number" inputmode="decimal" min="0" step="1" class="app-input text-base font-bold tabular-nums" placeholder="0" />
+            </div>
+
+            <div id="payment-outcome-box" class="rounded-xl p-3 flex items-center justify-between surface-muted border border-[var(--card-border)]">
+              <span id="payment-outcome-label" class="text-xs font-bold">વજન દાખલ કરો</span>
+              <span id="payment-outcome-value" class="text-base font-extrabold tabular-nums">₹0</span>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <button id="btn-save-and-print" type="button" class="app-btn-primary w-full">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+              બિલ સેવ કરો, ટોકન આપો અને રસીદ જુઓ
+            </button>
+            <button id="btn-save-only" type="button" class="app-btn-secondary w-full">
+              ફક્ત સેવ કરો (લાઈવ બોર્ડમાં મોકલો)
+            </button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: LIVE ORDER BOARD (ADMIN CONTROLS) -->
+      <section id="view-tracker" class="hidden space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button type="button" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-left hover:opacity-95 transition" data-quick-status-filter="waiting">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">વેઇટિંગમાં (કતાર)</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning">વેઇટિંગ</span>
+            </div>
+            <div id="count-waiting" class="text-2xl font-extrabold tabular-nums mt-1 text-[var(--foreground)]">0</div>
+          </button>
+          <button type="button" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-left hover:opacity-95 transition" data-quick-status-filter="processing">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">દળણાઈ ચાલુ</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold soft-primary">પ્રોસેસિંગ</span>
+            </div>
+            <div id="count-processing" class="text-2xl font-extrabold tabular-nums mt-1 text-[var(--primary)]">0</div>
+          </button>
+          <button type="button" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-left hover:opacity-95 transition" data-quick-status-filter="completed">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">લઈ જવા માટે તૈયાર</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold soft-success">કમ્પ્લીટ</span>
+            </div>
+            <div id="count-completed" class="text-2xl font-extrabold tabular-nums mt-1 text-[var(--success)]">0</div>
+          </button>
+          <button type="button" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-left hover:opacity-95 transition" data-quick-status-filter="delivered">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[var(--muted-foreground)]">ગ્રાહક લઈ ગયા</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold surface-muted text-[var(--muted-foreground)]">ડિલિવર</span>
+            </div>
+            <div id="count-delivered" class="text-2xl font-extrabold tabular-nums mt-1 text-[var(--foreground)]">0</div>
+          </button>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" class="filter-chip active" data-order-filter="active">ચાલુ ઓર્ડર</button>
+              <button type="button" class="filter-chip" data-order-filter="waiting">વેઇટિંગમાં</button>
+              <button type="button" class="filter-chip" data-order-filter="processing">પ્રોસેસિંગમાં</button>
+              <button type="button" class="filter-chip" data-order-filter="completed">તૈયાર / કમ્પ્લીટ</button>
+              <button type="button" class="filter-chip" data-order-filter="delivered">ડિલિવર</button>
+              <button type="button" class="filter-chip" data-order-filter="all">બધા</button>
+            </div>
+            <div class="sm:w-72">
+              <input id="tracker-search" type="search" class="app-input min-h-[38px] text-sm" placeholder="ટોકન #, નામ કે મોબાઇલ શોધો..." />
+            </div>
+          </div>
+
+          <div id="admin-orders-container" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CUSTOMERS & UDHAAR KHATA -->
+      <section id="view-customers" class="hidden space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[var(--foreground)]">ગ્રાહક વિગત અને ઉધાર ખાતું</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">દરેક ગ્રાહકની માહિતી, બાકી રકમ અને તેમનો ચાલુ લાઈવ ટોકન એક જ જગ્યાએ જુઓ</p>
+            </div>
+            <button id="btn-open-new-customer" type="button" class="app-btn-primary shrink-0">
+              + નવો ગ્રાહક ઉમેરો
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="customer-search" type="search" class="app-input flex-1" placeholder="નામ, મોબાઇલ નંબર કે સરનામાથી શોધો..." />
+            <div class="flex items-center gap-2">
+              <button type="button" class="pay-chip active cust-filter-btn" data-cust-filter="all">બધા ગ્રાહકો</button>
+              <button type="button" class="pay-chip cust-filter-btn" data-cust-filter="due">ફક્ત બાકીવાળા</button>
+            </div>
+          </div>
+
+          <div id="customers-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: BILL HISTORY & CSV -->
+      <section id="view-history" class="hidden space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+            <div class="text-xs text-[var(--muted-foreground)]">કુલ બિલ</div>
+            <div id="hist-stat-count" class="text-xl font-extrabold tabular-nums text-[var(--foreground)] mt-0.5">0</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+            <div class="text-xs text-[var(--muted-foreground)]">કુલ વેચાણ</div>
+            <div id="hist-stat-sales" class="text-xl font-extrabold tabular-nums text-[var(--primary)] mt-0.5">₹0</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+            <div class="text-xs text-[var(--muted-foreground)]">મળેલી રકમ</div>
+            <div id="hist-stat-received" class="text-xl font-extrabold tabular-nums text-[var(--success)] mt-0.5">₹0</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+            <div class="text-xs text-[var(--muted-foreground)]">બાકી ઉધાર</div>
+            <div id="hist-stat-due" class="text-xl font-extrabold tabular-nums text-[var(--error)] mt-0.5">₹0</div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[var(--foreground)]">બિલ રેકોર્ડ</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">જૂના બિલ શોધો, રસીદ પ્રિન્ટ કરો, વોટ્સએપ મોકલો અથવા બાકી જમા કરો</p>
+            </div>
+            <button id="btn-export-csv" type="button" class="app-btn-secondary shrink-0">
+              CSV ડાઉનલોડ (Excel)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-6">
+              <input id="history-search" type="search" class="app-input" placeholder="બિલ/ટોકન નંબર, ગ્રાહક નામ કે મોબાઇલથી શોધો..." />
+            </div>
+            <div class="sm:col-span-3">
+              <select id="history-status-filter" class="app-input">
+                <option value="all">બધી પેમેન્ટ સ્થિતિ</option>
+                <option value="paid">પૂરું પેમેન્ટ</option>
+                <option value="partial">અંશતઃ જમા</option>
+                <option value="udhaar">બાકી ઉધાર</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <select id="history-date-filter" class="app-input">
+                <option value="all">બધી તારીખ</option>
+                <option value="today">ફક્ત આજે</option>
+                <option value="month">આ મહિનાના</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="bills-history-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: RATE LIST & SETTINGS -->
+      <section id="view-settings" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div>
+              <h2 class="text-base font-bold text-[var(--foreground)]">દુકાનની માહિતી</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">ઉપર હેડર, પ્રિન્ટ રસીદ અને લાઈવ ટ્રેકિંગ પર દેખાશે</p>
+            </div>
+            <form id="shop-settings-form" class="space-y-3">
+              <div>
+                <label for="set-shop-name" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ફ્લોર મિલનું નામ</label>
+                <input id="set-shop-name" type="text" class="app-input" required />
+              </div>
+              <div>
+                <label for="set-shop-tagline" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ટેગલાઇન</label>
+                <input id="set-shop-tagline" type="text" class="app-input" />
+              </div>
+              <div>
+                <label for="set-shop-phone" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">મોબાઇલ નંબર</label>
+                <input id="set-shop-phone" type="tel" inputmode="tel" class="app-input tabular-nums" placeholder="દા.ત. 9876543210" />
+              </div>
+              <div>
+                <label for="set-shop-address" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">દુકાનનું સરનામું</label>
+                <input id="set-shop-address" type="text" class="app-input" placeholder="મેઈન રોડ, બજાર પાસે" />
+              </div>
+              <div>
+                <label for="set-shop-footer" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રસીદની નીચેનો સંદેશ</label>
+                <input id="set-shop-footer" type="text" class="app-input" placeholder="આભાર! ફરી પધારજો." />
+              </div>
+              <button type="submit" class="app-btn-primary w-full">દુકાનની માહિતી સેવ કરો</button>
+            </form>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <h2 class="text-base font-bold text-[var(--foreground)]">ડેટા બેકઅપ અને સુરક્ષા</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">બધા બિલ, ગ્રાહકો, ખાતું અને લાઈવ ઓર્ડર આ જ બ્રાઉઝરમાં સુરક્ષિત રહે છે.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-backup-export" type="button" class="app-btn-secondary w-full">બેકઅપ ડાઉનલોડ</button>
+              <label class="app-btn-secondary w-full cursor-pointer">
+                બેકઅપ પાછો લાવો
+                <input id="input-backup-import" type="file" accept="application/json,.json" class="hidden" />
+              </label>
+            </div>
+            <button id="btn-clear-all" type="button" class="app-btn-ghost app-btn-danger w-full border border-[var(--border)]">
+              બધા બિલ અને ગ્રાહકો સાફ કરો
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-[var(--foreground)]">રેટ લિસ્ટ (દળણાઈ અને લોટના ભાવ)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">અહીં બદલેલો ભાવ નવું બિલ / ટોકન બનાવતી વખતે આપોઆપ લાગુ પડશે</p>
+          </div>
+          <form id="add-rate-form" class="surface-muted border border-[var(--card-border)] rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="sm:col-span-5">
+              <label for="new-rate-name" class="block text-xs text-[var(--muted-foreground)] mb-1">વસ્તુ / દળણાઈનું નામ</label>
+              <input id="new-rate-name" type="text" class="app-input" placeholder="દા.ત. જવ દળણાઈ" required />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="new-rate-unit" class="block text-xs text-[var(--muted-foreground)] mb-1">એકમ</label>
+              <select id="new-rate-unit" class="app-input">
+                <option value="કિલો">કિલો</option>
+                <option value="પેકેટ">પેકેટ</option>
+                <option value="ક્વિન્ટલ">ક્વિન્ટલ</option>
+                <option value="બોરી">બોરી</option>
+                <option value="નંગ">નંગ</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="new-rate-price" class="block text-xs text-[var(--muted-foreground)] mb-1">ભાવ (₹)</label>
+              <input id="new-rate-price" type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="0" required />
+            </div>
+            <div class="sm:col-span-2">
+              <button type="submit" class="app-btn-primary w-full">ઉમેરો</button>
+            </div>
+          </form>
+          <div id="rate-list-container" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== CUSTOMER LIVE TRACKING MODE ==================== -->
+    <main id="customer-section" class="hidden space-y-5">
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm">
+        <div class="text-center max-w-xl mx-auto space-y-1.5">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-[var(--foreground)]">તમારા ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ</h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            તમારો બિલ / ટોકન નંબર (દા.ત. 1002) અથવા મોબાઇલ નંબર નાખીને તરત જુઓ કે તમારું દળણું વેઇટિંગમાં છે, પ્રોસેસિંગમાં છે કે તૈયાર થઈ ગયું છે.
+          </p>
+        </div>
+
+        <form id="track-search-form" class="max-w-lg mx-auto flex flex-col sm:flex-row gap-2.5">
+          <input id="track-query-input" type="text" class="app-input text-base font-semibold text-center sm:text-left tabular-nums" placeholder="ટોકન નંબર (1002) અથવા મોબાઇલ નંબર લખો" />
+          <button type="submit" class="app-btn-primary shrink-0 px-6">
+            લાઈવ ટ્રેક કરો
+          </button>
+        </form>
+
+        <div id="quick-track-tokens" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
+        <div id="tracked-order-result" class="max-w-2xl mx-auto"></div>
+      </section>
+
+      <!-- Live Queue Token Board -->
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2">
+            <span class="live-dot pulse-success"></span>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">દુકાનનું લાઈવ ટોકન બોર્ડ</h2>
+          </div>
+          <span id="live-last-updated" class="text-xs text-[var(--muted-foreground)] tabular-nums">છેલ્લું અપડેટ: હમણાં</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--primary)]">
+                <svg class="spin-slow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                પ્રોસેસિંગમાં (દળણાઈ ચાલુ)
+              </div>
+              <span id="board-count-processing" class="px-2 py-0.5 rounded-full text-xs font-bold soft-primary tabular-nums">0</span>
+            </div>
+            <div id="board-col-processing" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--warning)]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                વેઇટિંગમાં (કતાર)
+              </div>
+              <span id="board-count-waiting" class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning tabular-nums">0</span>
+            </div>
+            <div id="board-col-waiting" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--success)]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                તૈયાર / કમ્પ્લીટ
+              </div>
+              <span id="board-count-completed" class="px-2 py-0.5 rounded-full text-xs font-bold soft-success tabular-nums">0</span>
+            </div>
+            <div id="board-col-completed" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="text-center text-xs text-[var(--muted-foreground)] px-2 pb-2">
+        કોઈપણ ટોકન પર ક્લિક કરીને તેનું પૂરું લાઈવ સ્ટેટસ અને બિલ વિગત જુઓ. (એક જ બ્રાઉઝર/ડિવાઇસની બધી વિન્ડોમાં અપડેટ્સ તરત લાઈવ દેખાય છે.)
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT CUSTOMER ==================== -->
+  <div id="customer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-md p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="customer-modal-title" class="text-lg font-bold text-[var(--foreground)]">નવો ગ્રાહક ઉમેરો</h3>
+        <button type="button" class="app-btn-ghost" data-close-modal="customer-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <form id="customer-form" class="space-y-3">
+        <input id="cust-form-id" type="hidden" />
+        <div>
+          <label for="cust-form-name" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ગ્રાહકનું પૂરું નામ *</label>
+          <input id="cust-form-name" type="text" class="app-input" placeholder="દા.ત. મોહમ્મદ ઇરફાન" required />
+        </div>
+        <div>
+          <label for="cust-form-phone" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">મોબાઇલ નંબર</label>
+          <input id="cust-form-phone" type="tel" inputmode="tel" maxlength="15" class="app-input tabular-nums" placeholder="દા.ત. 9876543210" />
+        </div>
+        <div>
+          <label for="cust-form-address" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">સરનામું / મહોલ્લો / ગામ</label>
+          <input id="cust-form-address" type="text" class="app-input" placeholder="દા.ત. નવું બજાર, શેરી નંબર 3" />
+        </div>
+        <div>
+          <label for="cust-form-opening" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જૂની બાકી રકમ (Opening Balance ₹)</label>
+          <input id="cust-form-opening" type="number" inputmode="decimal" min="0" step="1" class="app-input tabular-nums" placeholder="0" />
+        </div>
+        <div>
+          <label for="cust-form-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">નોંધ (વૈકલ્પિક)</label>
+          <input id="cust-form-note" type="text" class="app-input" placeholder="દા.ત. નિયમિત ગ્રાહક" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" class="app-btn-secondary" data-close-modal="customer-modal">રદ કરો</button>
+          <button type="submit" class="app-btn-primary">ગ્રાહક સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECORD PAYMENT ==================== -->
+  <div id="payment-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="payment-modal-title" class="text-lg font-bold text-[var(--foreground)]">બાકી રકમ જમા કરો</h3>
+        <button type="button" class="app-btn-ghost" data-close-modal="payment-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div id="pay-modal-info" class="rounded-xl surface-muted border border-[var(--card-border)] p-3 text-sm space-y-1"></div>
+      <form id="payment-form" class="space-y-3">
+        <input id="pay-form-customer-id" type="hidden" />
+        <input id="pay-form-bill-id" type="hidden" />
+        <div>
+          <label for="pay-form-amount" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જમા કરેલી રકમ (₹) *</label>
+          <input id="pay-form-amount" type="number" inputmode="decimal" min="1" step="0.5" class="app-input text-base font-bold tabular-nums" required />
+        </div>
+        <div>
+          <label for="pay-form-mode" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">માધ્યમ</label>
+          <select id="pay-form-mode" class="app-input">
+            <option value="રોકડ">રોકડ</option>
+            <option value="ઓનલાઇન / UPI">ઓનલાઇન / UPI</option>
+          </select>
+        </div>
+        <div>
+          <label for="pay-form-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">નોંધ (વૈકલ્પિક)</label>
+          <input id="pay-form-note" type="text" class="app-input" placeholder="દા.ત. બાકી ચૂકતે" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" class="app-btn-secondary" data-close-modal="payment-modal">રદ કરો</button>
+          <button type="submit" class="app-btn-primary">જમા સેવ કરો</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOMER LEDGER ==================== -->
+  <div id="ledger-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="ledger-modal-title" class="text-lg font-bold text-[var(--foreground)]">ગ્રાહક ખાતું</h3>
+          <p id="ledger-modal-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+        <button type="button" class="app-btn-ghost" data-close-modal="ledger-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div id="ledger-modal-summary" class="grid grid-cols-3 gap-2.5"></div>
+      <div id="ledger-modal-body" class="space-y-2"></div>
+      <div class="flex justify-end pt-2 border-t border-[var(--card-border)]">
+        <button type="button" class="app-btn-secondary" data-close-modal="ledger-modal">બંધ કરો</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECEIPT / TOKEN SLIP ==================== -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div id="receipt-modal-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-md p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="no-print flex items-center justify-between">
+        <h3 id="receipt-modal-title" class="text-base font-bold text-[var(--foreground)]">બિલ રસીદ અને લાઈવ ટોકન</h3>
+        <button type="button" class="app-btn-ghost" data-close-modal="receipt-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div id="receipt-print-area" class="rounded-xl border border-[var(--border)] p-4 space-y-3 text-sm bg-[var(--content)]"></div>
+      <div class="no-print grid grid-cols-2 gap-2">
+        <button id="btn-print-receipt" type="button" class="app-btn-primary">પ્રિન્ટ કરો</button>
+        <button id="btn-copy-whatsapp" type="button" class="app-btn-secondary">વોટ્સએપ કોપી</button>
+      </div>
+      <button id="btn-open-live-from-receipt" type="button" class="no-print app-btn-secondary w-full">
+        ગ્રાહક લાઈવ ટ્રેકિંગમાં જુઓ →
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRMATION ==================== -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-[var(--foreground)]">કૃપા કરીને ખાતરી કરો</h3>
+      <p id="confirm-modal-message" class="text-sm text-[var(--muted-foreground)]"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button" class="app-btn-secondary">ના, રદ કરો</button>
+        <button id="btn-confirm-ok" type="button" class="app-btn-primary" style="background-color: var(--error); color: #ffffff;">હા, દૂર કરો</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'bismillah_flour_mill_allinone_gu_v1';
+      const CHANNEL_NAME = 'bismillah_flour_mill_allinone_sync_v1';
+      let broadcastChannel = null;
+      try {
+        if ('BroadcastChannel' in window) {
+          broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+        }
+      } catch (e) {}
+
+      const STATUS_META = {
+        waiting: {
+          label: 'વેઇટિંગમાં',
+          fullLabel: 'વેઇટિંગમાં (કતારમાં છે)',
+          desc: 'તમારું અનાજ જમા થઈ ગયું છે. ટૂંક સમયમાં દળણાઈ શરૂ થશે.',
+          cls: 'soft-warning',
+          barColor: 'var(--warning)',
+          percent: 33
+        },
+        processing: {
+          label: 'પ્રોસેસિંગમાં',
+          fullLabel: 'પ્રોસેસિંગમાં (દળણાઈ ચાલુ છે)',
+          desc: 'તમારો માલ અત્યારે ઘંટીમાં દળાઈ રહ્યો છે. કૃપા કરીને થોડી રાહ જુઓ.',
+          cls: 'soft-primary',
+          barColor: 'var(--primary)',
+          percent: 68
+        },
+        completed: {
+          label: 'તૈયાર / કમ્પ્લીટ',
+          fullLabel: 'તૈયાર છે! દુકાન પરથી લઈ જઈ શકો છો',
+          desc: 'તમારી દળણાઈ પૂરી થઈ ગઈ છે અને પેક થઈને તૈયાર છે.',
+          cls: 'soft-success',
+          barColor: 'var(--success)',
+          percent: 100
+        },
+        delivered: {
+          label: 'ડિલિવર થઈ ગયું',
+          fullLabel: 'ડિલિવર થઈ ગયું',
+          desc: 'ગ્રાહક પોતાનો તૈયાર લોટ / માલ લઈ ગયા છે. આભાર!',
+          cls: 'surface-muted',
+          barColor: 'var(--muted-foreground)',
+          percent: 100
+        }
+      };
+
+      const DEFAULT_RATES = [
+        { id: 'r1', name: 'ઘઉં દળણાઈ', unit: 'કિલો', rate: 5 },
+        { id: 'r2', name: 'ઘઉંનો લોટ (તૈયાર)', unit: 'કિલો', rate: 38 },
+        { id: 'r3', name: 'મલ્ટીગ્રેન લોટ', unit: 'કિલો', rate: 55 },
+        { id: 'r4', name: 'મકાઈ દળણાઈ', unit: 'કિલો', rate: 6 },
+        { id: 'r5', name: 'મકાઈનો લોટ (તૈયાર)', unit: 'કિલો', rate: 45 },
+        { id: 'r6', name: 'બાજરી દળણાઈ', unit: 'કિલો', rate: 6 },
+        { id: 'r7', name: 'બાજરીનો લોટ (તૈયાર)', unit: 'કિલો', rate: 42 },
+        { id: 'r8', name: 'જુવાર દળણાઈ', unit: 'કિલો', rate: 6 },
+        { id: 'r9', name: 'ચણાની દાળ / બેસન દળણાઈ', unit: 'કિલો', rate: 10 },
+        { id: 'r10', name: 'બેસન (તૈયાર)', unit: 'કિલો', rate: 95 },
+        { id: 'r11', name: 'મસાલા દળણાઈ (હળદર/મરચું/ધાણા)', unit: 'કિલો', rate: 20 },
+        { id: 'r12', name: 'દલિયા', unit: 'કિલો', rate: 50 }
+      ];
+
+      function getTodayISO() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+      function nowISO() { return new Date().toISOString(); }
+      function minutesAgoISO(m) { return new Date(Date.now() - m * 60000).toISOString(); }
+
+      function createInitialState() {
+        const today = getTodayISO();
+        return {
+          shop: {
+            name: 'બિસ્મિલ્લાહ ફ્લોર મિલ',
+            tagline: 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
+            phone: '',
+            address: '',
+            footer: 'આભાર! ફરી પધારજો.'
+          },
+          soundEnabled: true,
+          nextBillNumber: 1005,
+          rates: DEFAULT_RATES.map(r => Object.assign({}, r)),
+          customers: [
+            { id: 'c1', name: 'મોહમ્મદ અસલમ', phone: '9876543210', address: 'મેઈન બજાર, મસ્જિદ પાસે', openingBalance: 0, note: 'નિયમિત ગ્રાહક', createdAt: today },
+            { id: 'c2', name: 'રાજેશભાઈ પટેલ', phone: '9825012345', address: 'સ્ટેશન રોડ', openingBalance: 120, note: 'મહિનાના અંતે હિસાબ', createdAt: today },
+            { id: 'c3', name: 'સલીમ ખાન', phone: '9911223344', address: 'નવો મહોલ્લો', openingBalance: 0, note: '', createdAt: today },
+            { id: 'c4', name: 'અનીતાબેન શાહ', phone: '9426011223', address: 'પટેલ નગર', openingBalance: 0, note: '', createdAt: today }
+          ],
+          bills: [
+            {
+              id: 'b1001',
+              billNumber: 1001,
+              date: today,
+              createdAt: minutesAgoISO(46),
+              customerId: 'c1',
+              customerName: 'મોહમ્મદ અસલમ',
+              customerPhone: '9876543210',
+              customerAddress: 'મેઈન બજાર, મસ્જિદ પાસે',
+              items: [{ rateId: 'r1', name: 'ઘઉં દળણાઈ', unit: 'કિલો', qty: 20, rate: 5, amount: 100 }],
+              subtotal: 100,
+              extraCharge: 0,
+              discount: 0,
+              currentTotal: 100,
+              prevBalanceAtBill: 0,
+              includedPrevBalance: false,
+              paidOnBill: 100,
+              settledOldOnBill: 0,
+              paymentMode: 'cash',
+              status: 'completed',
+              etaMins: 25,
+              waitingAt: minutesAgoISO(46),
+              processingAt: minutesAgoISO(28),
+              completedAt: minutesAgoISO(4),
+              deliveredAt: null,
+              updatedAt: minutesAgoISO(4),
+              note: 'ઝીણું દળણું'
+            },
+            {
+              id: 'b1002',
+              billNumber: 1002,
+              date: today,
+              createdAt: minutesAgoISO(22),
+              customerId: 'c2',
+              customerName: 'રાજેશભાઈ પટેલ',
+              customerPhone: '9825012345',
+              customerAddress: 'સ્ટેશન રોડ',
+              items: [
+                { rateId: 'r1', name: 'ઘઉં દળણાઈ', unit: 'કિલો', qty: 15, rate: 5, amount: 75 },
+                { rateId: 'r9', name: 'ચણાની દાળ / બેસન દળણાઈ', unit: 'કિલો', qty: 3, rate: 10, amount: 30 }
+              ],
+              subtotal: 105,
+              extraCharge: 0,
+              discount: 5,
+              currentTotal: 100,
+              prevBalanceAtBill: 120,
+              includedPrevBalance: false,
+              paidOnBill: 50,
+              settledOldOnBill: 0,
+              paymentMode: 'partial',
+              status: 'processing',
+              etaMins: 18,
+              waitingAt: minutesAgoISO(22),
+              processingAt: minutesAgoISO(7),
+              completedAt: null,
+              deliveredAt: null,
+              updatedAt: minutesAgoISO(7),
+              note: 'થેલો સાથે છે'
+            },
+            {
+              id: 'b1003',
+              billNumber: 1003,
+              date: today,
+              createdAt: minutesAgoISO(12),
+              customerId: 'c3',
+              customerName: 'સલીમ ખાન',
+              customerPhone: '9911223344',
+              customerAddress: 'નવો મહોલ્લો',
+              items: [{ rateId: 'r4', name: 'મકાઈ દળણાઈ', unit: 'કિલો', qty: 10, rate: 6, amount: 60 }],
+              subtotal: 60,
+              extraCharge: 0,
+              discount: 0,
+              currentTotal: 60,
+              prevBalanceAtBill: 0,
+              includedPrevBalance: false,
+              paidOnBill: 60,
+              settledOldOnBill: 0,
+              paymentMode: 'online',
+              status: 'waiting',
+              etaMins: 20,
+              waitingAt: minutesAgoISO(12),
+              processingAt: null,
+              completedAt: null,
+              deliveredAt: null,
+              updatedAt: minutesAgoISO(12),
+              note: 'મધ્યમ દળણું'
+            },
+            {
+              id: 'b1004',
+              billNumber: 1004,
+              date: today,
+              createdAt: minutesAgoISO(6),
+              customerId: 'c4',
+              customerName: 'અનીતાબેન શાહ',
+              customerPhone: '9426011223',
+              customerAddress: 'પટેલ નગર',
+              items: [{ rateId: 'r6', name: 'બાજરી દળણાઈ', unit: 'કિલો', qty: 8, rate: 6, amount: 48 }],
+              subtotal: 48,
+              extraCharge: 0,
+              discount: 0,
+              currentTotal: 48,
+              prevBalanceAtBill: 0,
+              includedPrevBalance: false,
+              paidOnBill: 0,
+              settledOldOnBill: 0,
+              paymentMode: 'udhaar',
+              status: 'waiting',
+              etaMins: 28,
+              waitingAt: minutesAgoISO(6),
+              processingAt: null,
+              completedAt: null,
+              deliveredAt: null,
+              updatedAt: minutesAgoISO(6),
+              note: ''
+            }
+          ],
+          payments: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createInitialState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return createInitialState();
+          return Object.assign(createInitialState(), parsed, {
+            shop: Object.assign(createInitialState().shop, parsed.shop || {}),
+            rates: Array.isArray(parsed.rates) && parsed.rates.length ? parsed.rates : DEFAULT_RATES.slice(),
+            customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+            bills: Array.isArray(parsed.bills) ? parsed.bills : [],
+            payments: Array.isArray(parsed.payments) ? parsed.payments : []
+          });
+        } catch (err) {
+          return createInitialState();
+        }
+      }
+
+      let state = loadState();
+      let appMode = 'admin';
+      let adminTab = 'billing';
+      let customerFilter = 'all';
+      let orderFilter = 'active';
+      let currentPaymentMode = 'cash';
+      let paidManuallyEdited = false;
+      let etaManuallyEdited = false;
+      let trackedQuery = '1002';
+      let activeReceiptBillId = null;
+      let confirmCallback = null;
+      let toastTimer = null;
+      let draftRows = [createDraftRow(state.rates[0])];
+
+      function saveState(broadcast) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        if (broadcast !== false && broadcastChannel) {
+          try { broadcastChannel.postMessage({ type: 'state_updated', ts: Date.now() }); } catch (e) {}
+        }
+      }
+
+      function syncExternal() {
+        state = loadState();
+        renderHeader();
+        if (appMode === 'customer') {
+          renderCustomerLiveView();
+        } else {
+          if (adminTab === 'tracker') renderAdminOrders();
+          if (adminTab === 'customers') renderCustomers();
+          if (adminTab === 'history') renderHistory();
+          if (adminTab === 'settings') renderSettings();
+          if (adminTab === 'billing') renderCustomerDropdown(document.getElementById('bill-customer-select').value);
+        }
+      }
+
+      if (broadcastChannel) {
+        broadcastChannel.onmessage = (ev) => {
+          if (ev && ev.data && ev.data.type === 'state_updated') syncExternal();
+        };
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY) syncExternal();
+      });
+
+      function uid(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
+      function round2(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; }
+      function formatNum(n) {
+        const val = round2(n);
+        const dec = Math.abs(val - Math.round(val)) > 0.001;
+        return val.toLocaleString('en-IN', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: 2 });
+      }
+      function formatINR(n) { return '₹' + formatNum(n); }
+      function formatDateGU(iso) {
+        if (!iso) return '';
+        const datePart = iso.includes('T') ? iso.split('T')[0] : iso;
+        const p = datePart.split('-');
+        return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+      }
+      function formatTimeGU(iso) {
+        if (!iso) return '';
+        try { return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }); }
+        catch (e) { return ''; }
+      }
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function playReadyChime() {
+        if (!state.soundEnabled) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          const ctx = new Ctx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(); osc.stop(ctx.currentTime + 0.46);
+        } catch (e) {}
+      }
+
+      function openModal(id) { const el = document.getElementById(id); if (el) el.classList.remove('hidden'); }
+      function closeModal(id) { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }
+      function askConfirm(title, message, onConfirm, okLabel) {
+        document.getElementById('confirm-modal-title').textContent = title;
+        document.getElementById('confirm-modal-message').textContent = message;
+        document.getElementById('btn-confirm-ok').textContent = okLabel || 'હા, દૂર કરો';
+        confirmCallback = onConfirm;
+        openModal('confirm-modal');
+      }
+
+      // ==================== ACCOUNTING & QUEUE HELPERS ====================
+      function getCustomerById(id) { return state.customers.find(c => c.id === id) || null; }
+
+      function getCustomerStats(customerId) {
+        const customer = getCustomerById(customerId);
+        const opening = customer ? round2(customer.openingBalance) : 0;
+        const custBills = state.bills.filter(b => b.customerId === customerId);
+        const custPayments = state.payments.filter(p => p.customerId === customerId);
+        const totalBilled = round2(custBills.reduce((s, b) => s + round2(b.currentTotal), 0));
+        const paidOnBills = round2(custBills.reduce((s, b) => s + round2(b.paidOnBill), 0));
+        const standalonePaid = round2(custPayments.reduce((s, p) => s + round2(p.amount), 0));
+        const balance = round2(Math.max(0, opening + totalBilled - paidOnBills - standalonePaid));
+        const activeOrder = custBills
+          .filter(b => b.status && b.status !== 'delivered')
+          .sort((a, b) => b.billNumber - a.billNumber)[0] || null;
+        return { opening, billCount: custBills.length, totalBilled, totalPaid: round2(paidOnBills + standalonePaid), balance, bills: custBills, payments: custPayments, activeOrder };
+      }
+
+      function getTotalDueAll() {
+        let t = 0;
+        state.customers.forEach(c => { t += getCustomerStats(c.id).balance; });
+        state.bills.forEach(b => {
+          if (!b.customerId) t += Math.max(0, round2(round2(b.currentTotal) - round2(b.paidOnBill)));
+        });
+        return round2(t);
+      }
+
+      function getTodaySales() {
+        const today = getTodayISO();
+        return round2(state.bills.filter(b => b.date === today).reduce((s, b) => s + round2(b.currentTotal), 0));
+      }
+
+      function getActiveQueueCount() {
+        return state.bills.filter(b => b.status === 'waiting' || b.status === 'processing' || b.status === 'completed').length;
+      }
+
+      function getBillPayStatus(bill) {
+        const due = Math.max(0, round2(round2(bill.currentTotal) - round2(bill.paidOnBill)));
+        if (due <= 0.01) return { key: 'paid', label: 'પૂરું પેમેન્ટ', cls: 'soft-success', due: 0 };
+        if (round2(bill.paidOnBill) > 0) return { key: 'partial', label: 'અંશતઃ જમા', cls: 'soft-warning', due };
+        return { key: 'udhaar', label: 'બાકી ઉધાર', cls: 'soft-error', due };
+      }
+
+      function getPaymentModeLabel(mode) {
+        return ({ cash: 'રોકડ', online: 'ઓનલાઇન / UPI', partial: 'અંશતઃ જમા', udhaar: 'ઉધાર' })[mode] || mode || 'રોકડ';
+      }
+
+      function getItemsSummary(bill) {
+        return (bill.items || []).map(i => i.name + ' (' + formatNum(i.qty) + ' ' + i.unit + ')').join(', ');
+      }
+
+      function getBillTotalQty(bill) {
+        return round2((bill.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0));
+      }
+
+      function getQueueAhead(bill) {
+        if (bill.status !== 'waiting') return 0;
+        const waitingBefore = state.bills.filter(b => b.status === 'waiting' && b.billNumber < bill.billNumber).length;
+        const processingCount = state.bills.filter(b => b.status === 'processing').length;
+        return waitingBefore + processingCount;
+      }
+
+      function getShortPublicName(name) {
+        if (!name) return 'ગ્રાહક';
+        const p = name.trim().split(/\s+/);
+        return p.length === 1 ? p[0] : p[0] + ' ' + p[1].charAt(0) + '.';
+      }
+
+      // ==================== HEADER, MODE & TABS ====================
+      function renderHeader() {
+        document.getElementById('header-shop-name').textContent = state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
+        document.getElementById('header-shop-tagline').textContent = state.shop.tagline || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ';
+        document.title = (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — બિલિંગ અને લાઈવ ટ્રેકિંગ';
+
+        const activeCount = state.bills.filter(b => b.status === 'waiting' || b.status === 'processing').length;
+        document.getElementById('stat-today-sales').textContent = formatINR(getTodaySales());
+        document.getElementById('stat-total-due').textContent = formatINR(getTotalDueAll());
+        document.getElementById('stat-active-queue').textContent = String(activeCount);
+        document.getElementById('stat-customer-count').textContent = String(state.customers.length);
+        document.getElementById('tab-badge-active').textContent = String(activeCount);
+        document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
+        document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔔' : '🔕';
+        document.getElementById('sound-label').textContent = state.soundEnabled ? 'એલર્ટ: ચાલુ' : 'એલર્ટ: બંધ';
+      }
+
+      function setMode(mode) {
+        appMode = mode;
+        document.getElementById('mode-btn-admin').classList.toggle('active', mode === 'admin');
+        document.getElementById('mode-btn-customer').classList.toggle('active', mode === 'customer');
+        document.getElementById('admin-nav-bar').classList.toggle('hidden', mode !== 'admin');
+        document.getElementById('admin-section').classList.toggle('hidden', mode !== 'admin');
+        document.getElementById('customer-section').classList.toggle('hidden', mode !== 'customer');
+        if (mode === 'customer') renderCustomerLiveView();
+        else switchAdminTab(adminTab);
+      }
+
+      function switchAdminTab(tab) {
+        adminTab = tab;
+        ['billing', 'tracker', 'customers', 'history', 'settings'].forEach(t => {
+          document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
+          document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        });
+        if (tab === 'billing') {
+          renderCustomerDropdown(document.getElementById('bill-customer-select').value);
+          renderBillItems();
+          updateBillSummary();
+        }
+        if (tab === 'tracker') renderAdminOrders();
+        if (tab === 'customers') renderCustomers();
+        if (tab === 'history') renderHistory();
+        if (tab === 'settings') renderSettings();
+      }
+
+      // ==================== BILLING ====================
+      function createDraftRow(rateObj) {
+        if (rateObj) {
+          return { rowId: uid('r'), rateId: rateObj.id, name: rateObj.name, unit: rateObj.unit, qty: '', rate: rateObj.rate };
+        }
+        return { rowId: uid('r'), rateId: 'custom', name: '', unit: 'કિલો', qty: '', rate: '' };
+      }
+
+      function renderCustomerDropdown(selectedId) {
+        const sel = document.getElementById('bill-customer-select');
+        const cur = selectedId !== undefined ? selectedId : sel.value;
+        let html = '<option value="">— રોકડ / નવો ગ્રાહક —</option>';
+        state.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'gu')).forEach(c => {
+          const bal = getCustomerStats(c.id).balance;
+          html += '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name + (c.phone ? ' (' + c.phone + ')' : '') + (bal > 0 ? ' — બાકી ' + formatINR(bal) : '')) + '</option>';
+        });
+        sel.innerHTML = html;
+        sel.value = (cur && state.customers.some(c => c.id === cur)) ? cur : '';
+        updateSelectedCustomerUI();
+      }
+
+      function updateSelectedCustomerUI() {
+        const cid = document.getElementById('bill-customer-select').value;
+        const walkin = document.getElementById('walkin-fields');
+        const banner = document.getElementById('selected-customer-info');
+        const prevBox = document.getElementById('prev-balance-box');
+
+        if (!cid) {
+          walkin.classList.remove('hidden');
+          banner.classList.add('hidden');
+          prevBox.classList.add('hidden');
+          document.getElementById('toggle-include-prev').checked = false;
+        } else {
+          const c = getCustomerById(cid);
+          if (!c) return;
+          const s = getCustomerStats(cid);
+          walkin.classList.add('hidden');
+          banner.classList.remove('hidden');
+          document.getElementById('sel-cust-title').textContent = c.name;
+          document.getElementById('sel-cust-meta').textContent = [c.phone ? 'મો: ' + c.phone : '', c.address, c.note].filter(Boolean).join(' • ') || 'નિયમિત ગ્રાહક';
+          const pill = document.getElementById('sel-cust-balance-pill');
+          if (s.balance > 0) {
+            pill.className = 'px-3 py-1 rounded-full text-xs font-bold tabular-nums soft-error';
+            pill.textContent = 'અગાઉની બાકી: ' + formatINR(s.balance);
+            prevBox.classList.remove('hidden');
+            document.getElementById('sum-prev-balance-label').textContent = formatINR(s.balance);
+          } else {
+            pill.className = 'px-3 py-1 rounded-full text-xs font-bold tabular-nums soft-success';
+            pill.textContent = 'કોઈ બાકી નથી';
+            prevBox.classList.add('hidden');
+            document.getElementById('toggle-include-prev').checked = false;
+          }
+        }
+        updateBillSummary();
+      }
+
+      function renderBillItems() {
+        const container = document.getElementById('bill-items-container');
+        let html = '';
+        draftRows.forEach((row, idx) => {
+          let opts = '';
+          state.rates.forEach(r => {
+            opts += '<option value="' + escapeHtml(r.id) + '"' + (row.rateId === r.id ? ' selected' : '') + '>' + escapeHtml(r.name) + ' (' + formatINR(r.rate) + '/' + escapeHtml(r.unit) + ')</option>';
+          });
+          opts += '<option value="custom"' + (row.rateId === 'custom' ? ' selected' : '') + '>અન્ય વસ્તુ (જાતે લખો)</option>';
+          const lineAmt = round2((Number(row.qty) || 0) * (Number(row.rate) || 0));
+
+          html += '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2.5" data-row-id="' + row.rowId + '">';
+          html += '  <div class="flex items-center justify-between">';
+          html += '    <span class="text-xs font-bold text-[var(--muted-foreground)]">વસ્તુ #' + (idx + 1) + '</span>';
+          if (draftRows.length > 1) html += '<button type="button" class="app-btn-ghost app-btn-danger text-xs py-0.5 px-2 min-h-0" data-remove-row="' + row.rowId + '">દૂર કરો</button>';
+          html += '  </div>';
+          html += '  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">';
+          html += '    <div class="sm:col-span-5"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વસ્તુ પસંદ કરો</label><select class="app-input" data-field="rateId" data-row-id="' + row.rowId + '">' + opts + '</select></div>';
+          html += '    <div class="sm:col-span-3"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.1" class="app-input tabular-nums" placeholder="દા.ત. 10" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div class="sm:col-span-2"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ભાવ (₹)</label><input type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.rate) + '" data-field="rate" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div class="sm:col-span-2"><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">રકમ (₹)</div><div class="min-h-[42px] px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-end font-extrabold text-base tabular-nums text-[var(--primary)]" data-amount="' + row.rowId + '">' + formatINR(lineAmt) + '</div></div>';
+          html += '  </div>';
+          if (row.rateId === 'custom') {
+            html += '  <div class="grid grid-cols-3 gap-2"><input type="text" class="app-input col-span-2" placeholder="વસ્તુનું નામ લખો" value="' + escapeHtml(row.name) + '" data-field="name" data-row-id="' + row.rowId + '" /><input type="text" class="app-input" placeholder="એકમ (કિલો)" value="' + escapeHtml(row.unit) + '" data-field="unit" data-row-id="' + row.rowId + '" /></div>';
+          }
+          html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ઝડપી વજન:</span>';
+          [1, 2, 5, 10, 20, 40, 50].forEach(w => {
+            html += '<button type="button" class="qty-chip tabular-nums" data-quick-qty="' + w + '" data-row-id="' + row.rowId + '">' + w + '</button>';
+          });
+          html += '  </div></div>';
+        });
+        container.innerHTML = html;
+        document.getElementById('bill-items-count').textContent = String(draftRows.length);
+      }
+
+      function computeDraftTotals() {
+        let subtotal = 0, totalQty = 0;
+        draftRows.forEach(r => {
+          const q = Number(r.qty) || 0, p = Number(r.rate) || 0;
+          subtotal += round2(q * p);
+          totalQty += q;
+        });
+        subtotal = round2(subtotal);
+        const extra = Math.max(0, round2(document.getElementById('bill-extra-charge').value));
+        const discount = Math.max(0, round2(document.getElementById('bill-discount').value));
+        const currentTotal = Math.max(0, round2(subtotal + extra - discount));
+        const cid = document.getElementById('bill-customer-select').value;
+        const prevBalance = cid ? getCustomerStats(cid).balance : 0;
+        const includePrev = Boolean(cid && prevBalance > 0 && document.getElementById('toggle-include-prev').checked);
+        const grandTotal = includePrev ? round2(currentTotal + prevBalance) : currentTotal;
+        return { subtotal, extra, discount, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round2(totalQty) };
+      }
+
+      function updateBillSummary() {
+        const t = computeDraftTotals();
+        document.getElementById('bill-total-weight').textContent = formatNum(t.totalQty) + ' (કુલ)';
+        document.getElementById('sum-subtotal').textContent = formatINR(t.subtotal);
+
+        document.getElementById('sum-extra-row').classList.toggle('hidden', t.extra <= 0);
+        document.getElementById('sum-extra').textContent = formatINR(t.extra);
+        document.getElementById('sum-discount-row').classList.toggle('hidden', t.discount <= 0);
+        document.getElementById('sum-discount').textContent = '-' + formatINR(t.discount);
+        document.getElementById('sum-current-total').textContent = formatINR(t.currentTotal);
+
+        document.getElementById('total-payable-row').classList.toggle('hidden', !t.includePrev);
+        document.getElementById('sum-grand-total').textContent = formatINR(t.grandTotal);
+
+        if (!etaManuallyEdited && t.totalQty > 0) {
+          const queueLen = state.bills.filter(b => b.status === 'waiting' || b.status === 'processing').length;
+          document.getElementById('bill-eta-mins').value = String(Math.max(10, Math.round(t.totalQty * 1.2) + queueLen * 6));
+        }
+
+        const paidInp = document.getElementById('bill-paid-amount');
+        if ((currentPaymentMode === 'cash' || currentPaymentMode === 'online') && !paidManuallyEdited) {
+          paidInp.value = t.grandTotal > 0 ? String(t.grandTotal) : '0';
+        } else if (currentPaymentMode === 'udhaar') {
+          paidInp.value = '0';
+        }
+
+        const paid = Math.max(0, round2(paidInp.value));
+        const diff = round2(t.grandTotal - paid);
+        const box = document.getElementById('payment-outcome-box');
+        const lbl = document.getElementById('payment-outcome-label');
+        const val = document.getElementById('payment-outcome-value');
+
+        if (t.grandTotal === 0) {
+          box.className = 'rounded-xl p-3 flex items-center justify-between surface-muted border border-[var(--card-border)]';
+          lbl.textContent = 'વજન દાખલ કરો'; val.textContent = '₹0';
+        } else if (Math.abs(diff) <= 0.01) {
+          box.className = 'rounded-xl p-3 flex items-center justify-between soft-success';
+          lbl.textContent = 'પૂરું પેમેન્ટ જમા'; val.textContent = formatINR(paid);
+        } else if (diff > 0) {
+          box.className = 'rounded-xl p-3 flex items-center justify-between soft-error';
+          lbl.textContent = 'બાકી ઉધાર'; val.textContent = formatINR(diff);
+        } else {
+          box.className = 'rounded-xl p-3 flex items-center justify-between soft-warning';
+          lbl.textContent = 'ગ્રાહકને પરત આપો'; val.textContent = formatINR(Math.abs(diff));
+        }
+      }
+
+      function setPaymentMode(mode) {
+        currentPaymentMode = mode;
+        paidManuallyEdited = false;
+        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.toggle('active', b.getAttribute('data-pay-mode') === mode));
+        const paidInp = document.getElementById('bill-paid-amount');
+        const t = computeDraftTotals();
+        if (mode === 'cash' || mode === 'online') paidInp.value = String(t.grandTotal);
+        else if (mode === 'udhaar') paidInp.value = '0';
+        else if (mode === 'partial') {
+          if (Number(paidInp.value) >= t.grandTotal || Number(paidInp.value) === 0) paidInp.value = '';
+          paidInp.focus();
+        }
+        updateBillSummary();
+      }
+
+      function resetBillForm() {
+        draftRows = [createDraftRow(state.rates[0])];
+        document.getElementById('bill-customer-select').value = '';
+        document.getElementById('walkin-name').value = '';
+        document.getElementById('walkin-phone').value = '';
+        document.getElementById('walkin-save-customer').checked = false;
+        document.getElementById('bill-extra-charge').value = '';
+        document.getElementById('bill-discount').value = '';
+        document.getElementById('bill-note').value = '';
+        document.getElementById('bill-date').value = getTodayISO();
+        document.getElementById('bill-live-status').value = 'waiting';
+        document.getElementById('bill-eta-mins').value = '20';
+        document.getElementById('toggle-include-prev').checked = false;
+        currentPaymentMode = 'cash';
+        paidManuallyEdited = false;
+        etaManuallyEdited = false;
+        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.toggle('active', b.getAttribute('data-pay-mode') === 'cash'));
+        updateSelectedCustomerUI();
+        renderBillItems();
+        updateBillSummary();
+      }
+
+      function saveCurrentBill(openReceipt) {
+        const validItems = [];
+        draftRows.forEach(r => {
+          const qty = round2(r.qty), rate = round2(r.rate);
+          if (qty > 0) {
+            validItems.push({
+              rateId: r.rateId,
+              name: (r.name && r.name.trim()) ? r.name.trim() : 'અન્ય વસ્તુ',
+              unit: (r.unit || 'કિલો').trim(),
+              qty, rate, amount: round2(qty * rate)
+            });
+          }
+        });
+        if (validItems.length === 0) { showToast('કૃપા કરીને ઓછામાં ઓછી એક વસ્તુનું વજન લખો'); return; }
+
+        const t = computeDraftTotals();
+        let cid = document.getElementById('bill-customer-select').value;
+        let customer = cid ? getCustomerById(cid) : null;
+        let custName = customer ? customer.name : document.getElementById('walkin-name').value.trim();
+        const custPhone = customer ? customer.phone : document.getElementById('walkin-phone').value.trim();
+        const custAddress = customer ? customer.address : '';
+
+        if (!customer && custName && document.getElementById('walkin-save-customer').checked) {
+          cid = uid('cust');
+          customer = { id: cid, name: custName, phone: custPhone, address: '', openingBalance: 0, note: '', createdAt: getTodayISO() };
+          state.customers.unshift(customer);
+        }
+        if (!custName) custName = 'રોકડ ગ્રાહક';
+
+        const rawPaid = Math.max(0, round2(document.getElementById('bill-paid-amount').value));
+        const effectivePaid = Math.min(rawPaid, t.grandTotal);
+        const paidOnBill = Math.min(t.currentTotal, effectivePaid);
+        const settledOldOnBill = t.includePrev ? Math.max(0, round2(effectivePaid - paidOnBill)) : 0;
+
+        const billDue = Math.max(0, round2(t.currentTotal - paidOnBill));
+        let storedMode = currentPaymentMode;
+        if (billDue <= 0.01 && (storedMode === 'udhaar' || storedMode === 'partial')) storedMode = 'cash';
+        else if (billDue > 0.01 && paidOnBill > 0) storedMode = 'partial';
+        else if (billDue > 0.01 && paidOnBill === 0) storedMode = 'udhaar';
+
+        const billNumber = state.nextBillNumber++;
+        const billDate = document.getElementById('bill-date').value || getTodayISO();
+        const status = document.getElementById('bill-live-status').value || 'waiting';
+        const etaMins = Math.max(5, parseInt(document.getElementById('bill-eta-mins').value, 10) || 20);
+        const ts = nowISO();
+
+        const bill = {
+          id: uid('bill'),
+          billNumber,
+          date: billDate,
+          createdAt: ts,
+          customerId: customer ? customer.id : null,
+          customerName: custName,
+          customerPhone: custPhone,
+          customerAddress: custAddress,
+          items: validItems,
+          subtotal: t.subtotal,
+          extraCharge: t.extra,
+          discount: t.discount,
+          currentTotal: t.currentTotal,
+          prevBalanceAtBill: t.prevBalance,
+          includedPrevBalance: t.includePrev,
+          paidOnBill,
+          settledOldOnBill,
+          paymentMode: storedMode,
+          status,
+          etaMins,
+          waitingAt: ts,
+          processingAt: (status === 'processing' || status === 'completed' || status === 'delivered') ? ts : null,
+          completedAt: (status === 'completed' || status === 'delivered') ? ts : null,
+          deliveredAt: status === 'delivered' ? ts : null,
+          updatedAt: ts,
+          note: document.getElementById('bill-note').value.trim()
+        };
+
+        state.bills.unshift(bill);
+
+        if (customer && settledOldOnBill > 0) {
+          state.payments.unshift({
+            id: uid('pay'),
+            customerId: customer.id,
+            billId: bill.id,
+            date: billDate,
+            createdAt: ts,
+            amount: settledOldOnBill,
+            mode: currentPaymentMode === 'online' ? 'ઓનલાઇન / UPI' : 'રોકડ',
+            note: 'અગાઉની બાકી જમા (બિલ #' + billNumber + ' સાથે)'
+          });
+        }
+
+        trackedQuery = String(billNumber);
+        saveState(true);
+        renderHeader();
+        showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
+        resetBillForm();
+        if (openReceipt) openReceiptModal(bill.id);
+      }
+
+      // ==================== LIVE TRACKER STATUS UPDATES ====================
+      function updateOrderStatus(billId, newStatus) {
+        const b = state.bills.find(x => x.id === billId);
+        if (!b || b.status === newStatus) return;
+        const ts = nowISO();
+        b.status = newStatus;
+        b.updatedAt = ts;
+        if (newStatus === 'waiting' && !b.waitingAt) b.waitingAt = ts;
+        if (newStatus === 'processing') { b.processingAt = ts; b.completedAt = null; b.deliveredAt = null; }
+        if (newStatus === 'completed') { if (!b.processingAt) b.processingAt = ts; b.completedAt = ts; b.deliveredAt = null; playReadyChime(); }
+        if (newStatus === 'delivered') { if (!b.completedAt) b.completedAt = ts; b.deliveredAt = ts; }
+
+        saveState(true);
+        renderHeader();
+        if (adminTab === 'tracker') renderAdminOrders();
+        if (adminTab === 'history') renderHistory();
+        if (adminTab === 'customers') renderCustomers();
+        if (appMode === 'customer') renderCustomerLiveView();
+        showToast('ટોકન #' + b.billNumber + ' → ' + STATUS_META[newStatus].label);
+      }
+
+      function renderAdminOrders() {
+        const counts = { waiting: 0, processing: 0, completed: 0, delivered: 0 };
+        state.bills.forEach(b => { if (counts[b.status] !== undefined) counts[b.status]++; });
+        document.getElementById('count-waiting').textContent = String(counts.waiting);
+        document.getElementById('count-processing').textContent = String(counts.processing);
+        document.getElementById('count-completed').textContent = String(counts.completed);
+        document.getElementById('count-delivered').textContent = String(counts.delivered);
+
+        const q = document.getElementById('tracker-search').value.trim().toLowerCase();
+        const filtered = state.bills.filter(b => {
+          const st = b.status || 'waiting';
+          if (orderFilter === 'active' && st === 'delivered') return false;
+          if (orderFilter !== 'all' && orderFilter !== 'active' && st !== orderFilter) return false;
+          if (!q) return true;
+          return String(b.billNumber).includes(q) || (b.customerName || '').toLowerCase().includes(q) || (b.customerPhone || '').toLowerCase().includes(q);
+        });
+
+        const orderRank = { processing: 0, completed: 1, waiting: 2, delivered: 3 };
+        filtered.sort((a, b) => {
+          const ra = orderRank[a.status || 'waiting'], rb = orderRank[b.status || 'waiting'];
+          return ra !== rb ? ra - rb : a.billNumber - b.billNumber;
+        });
+
+        const container = document.getElementById('admin-orders-container');
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="md:col-span-2 text-center py-10 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)]"><p class="text-sm font-semibold">આ ફિલ્ટરમાં કોઈ ઓર્ડર નથી</p><p class="text-xs text-[var(--muted-foreground)] mt-1">"નવું બિલ / ટોકન" ટેબમાંથી નવું બિલ બનાવો.</p></div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(b => {
+          const m = STATUS_META[b.status || 'waiting'];
+          const paySt = getBillPayStatus(b);
+          return (
+            '<article class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 flex flex-col justify-between gap-3">' +
+            '  <div class="space-y-2.5">' +
+            '    <div class="flex items-start justify-between gap-2">' +
+            '      <div class="flex items-center gap-2.5 min-w-0">' +
+            '        <div class="px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] font-extrabold text-base tabular-nums shrink-0">#' + b.billNumber + '</div>' +
+            '        <div class="min-w-0"><div class="font-bold text-base truncate">' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)] truncate">' + (b.customerPhone ? '📞 ' + escapeHtml(b.customerPhone) + ' • ' : '') + formatTimeGU(b.createdAt) + '</div></div>' +
+            '      </div>' +
+            '      <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 inline-flex items-center gap-1.5 ' + m.cls + '">' +
+                     (b.status === 'processing' ? '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:7px;height:7px;"></span>' : '') +
+                     m.label + '</span>' +
+            '    </div>' +
+            '    <div class="status-bar-track"><div class="status-bar-fill" style="width:' + m.percent + '%;background-color:' + m.barColor + ';"></div></div>' +
+            '    <div class="text-sm font-medium">' + escapeHtml(getItemsSummary(b)) + '</div>' +
+                 (b.note ? '<div class="text-xs text-[var(--muted-foreground)] italic">નોંધ: ' + escapeHtml(b.note) + '</div>' : '') +
+            '    <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">' +
+            '      <div class="flex items-center gap-1.5"><span class="px-2 py-0.5 rounded-full font-bold ' + paySt.cls + '">' + (paySt.due <= 0.01 ? 'જમા: ' + formatINR(b.currentTotal) : 'બાકી: ' + formatINR(paySt.due)) + '</span>' +
+                     (paySt.due > 0.01 ? '<button type="button" class="underline text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" data-bill-pay="' + b.id + '">જમા કરો</button>' : '') +
+            '      </div>' +
+            '      <span class="text-[var(--muted-foreground)] tabular-nums">અંદાજિત: ' + (b.etaMins || 15) + ' મિનિટ</span>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="pt-2.5 border-t border-[var(--card-border)] flex flex-wrap items-center gap-1.5">' +
+                 (b.status === 'waiting'
+                   ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" data-set-status="processing" data-bill-id="' + b.id + '">▶ પ્રોસેસિંગ શરૂ કરો</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="completed" data-bill-id="' + b.id + '">✓ તૈયાર</button>'
+                   : b.status === 'processing'
+                     ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" style="background-color:var(--success);color:#ffffff;" data-set-status="completed" data-bill-id="' + b.id + '">✓ તૈયાર / કમ્પ્લીટ</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="waiting" data-bill-id="' + b.id + '">↩ વેઇટિંગ</button>'
+                     : b.status === 'completed'
+                       ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" data-set-status="delivered" data-bill-id="' + b.id + '">📦 ડિલિવર થયું</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="processing" data-bill-id="' + b.id + '">↩ પ્રોસેસિંગ</button>'
+                       : '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="completed" data-bill-id="' + b.id + '">↩ તૈયારમાં લાવો</button>') +
+            '    <div class="flex items-center gap-1 ml-auto">' +
+            '      <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2" data-bill-view="' + b.id + '">રસીદ</button>' +
+            '      <button type="button" class="app-btn-ghost text-xs min-h-[34px] py-1 px-2" data-live-track-token="' + b.billNumber + '">લાઈવ</button>' +
+            '    </div>' +
+            '  </div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      // ==================== CUSTOMER LIVE TRACKING VIEW ====================
+      function renderCustomerLiveView() {
+        document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(nowISO());
+        const activeOrders = state.bills.filter(b => b.status !== 'delivered').sort((a, b) => a.billNumber - b.billNumber);
+
+        const quickEl = document.getElementById('quick-track-tokens');
+        quickEl.innerHTML = activeOrders.length
+          ? '<span class="text-xs text-[var(--muted-foreground)]">લાઈવ ટોકન:</span>' + activeOrders.map(b => {
+              const active = String(b.billNumber) === String(trackedQuery).trim().replace(/^#/, '');
+              return '<button type="button" class="filter-chip tabular-nums ' + (active ? 'active' : '') + '" data-quick-track="' + b.billNumber + '">#' + b.billNumber + ' · ' + STATUS_META[b.status || 'waiting'].label + '</button>';
+            }).join('')
+          : '';
+
+        const q = String(trackedQuery || '').trim().replace(/^#/, '').toLowerCase();
+        document.getElementById('track-query-input').value = trackedQuery || '';
+        const resultEl = document.getElementById('tracked-order-result');
+
+        if (!q) {
+          resultEl.innerHTML = '';
+        } else {
+          const digits = q.replace(/\D/g, '');
+          const matches = state.bills.filter(b =>
+            String(b.billNumber) === q ||
+            (b.customerPhone && digits.length >= 4 && b.customerPhone.replace(/\D/g, '') === digits) ||
+            (b.customerName || '').toLowerCase().includes(q)
+          );
+          if (matches.length === 0) {
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1"><div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div><div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર તપાસો અથવા નીચે લાઈવ ટોકન બોર્ડમાંથી પસંદ કરો.</div></div>';
+          } else {
+            const bill = matches.sort((a, b) => b.billNumber - a.billNumber)[0];
+            resultEl.innerHTML = buildTrackedOrderCard(bill);
+          }
+        }
+
+        const proc = state.bills.filter(b => b.status === 'processing').sort((a, b) => a.billNumber - b.billNumber);
+        const wait = state.bills.filter(b => b.status === 'waiting').sort((a, b) => a.billNumber - b.billNumber);
+        const comp = state.bills.filter(b => b.status === 'completed').sort((a, b) => b.billNumber - a.billNumber);
+
+        document.getElementById('board-count-processing').textContent = String(proc.length);
+        document.getElementById('board-count-waiting').textContent = String(wait.length);
+        document.getElementById('board-count-completed').textContent = String(comp.length);
+
+        document.getElementById('board-col-processing').innerHTML = renderPublicColumn(proc, 'અત્યારે કોઈ ઓર્ડર પ્રોસેસિંગમાં નથી');
+        document.getElementById('board-col-waiting').innerHTML = renderPublicColumn(wait, 'અત્યારે કતાર ખાલી છે');
+        document.getElementById('board-col-completed').innerHTML = renderPublicColumn(comp, 'હમણાં કોઈ ઓર્ડર પિકઅપ માટે તૈયાર નથી');
+      }
+
+      function renderPublicColumn(orders, emptyMsg) {
+        if (!orders.length) return '<div class="text-xs text-[var(--muted-foreground)] text-center py-6 px-2 rounded-xl surface-muted border border-dashed border-[var(--card-border)]">' + emptyMsg + '</div>';
+        return orders.map(b => {
+          const selected = String(b.billNumber) === String(trackedQuery).trim().replace(/^#/, '');
+          const m = STATUS_META[b.status || 'waiting'];
+          return (
+            '<button type="button" class="w-full text-left rounded-xl p-3 border transition cursor-pointer ' +
+            (selected ? 'border-[var(--primary)] soft-primary' : 'border-[var(--card-border)] surface-muted hover:border-[var(--primary)]') +
+            '" data-quick-track="' + b.billNumber + '">' +
+            '  <div class="flex items-center justify-between gap-2"><span class="text-lg font-extrabold tabular-nums">#' + b.billNumber + '</span><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + m.cls + '">' + formatNum(getBillTotalQty(b)) + ' કિલો</span></div>' +
+            '  <div class="text-sm font-semibold mt-0.5 truncate">' + escapeHtml(getShortPublicName(b.customerName)) + '</div>' +
+            '  <div class="text-xs text-[var(--muted-foreground)] truncate">' + escapeHtml((b.items || []).map(i => i.name).join(', ')) + '</div>' +
+            '</button>'
+          );
+        }).join('');
+      }
+
+      function buildTrackedOrderCard(bill) {
+        const m = STATUS_META[bill.status || 'waiting'];
+        const ahead = getQueueAhead(bill);
+        const paySt = getBillPayStatus(bill);
+        const steps = [
+          { key: 'waiting', title: 'વેઇટિંગમાં', sub: bill.waitingAt ? formatTimeGU(bill.waitingAt) : 'કતારમાં', done: true, active: bill.status === 'waiting' },
+          { key: 'processing', title: 'પ્રોસેસિંગમાં', sub: bill.processingAt ? formatTimeGU(bill.processingAt) : 'દળણાઈ બાકી', done: ['processing', 'completed', 'delivered'].includes(bill.status), active: bill.status === 'processing' },
+          { key: 'completed', title: 'તૈયાર / કમ્પ્લીટ', sub: bill.completedAt ? formatTimeGU(bill.completedAt) : 'ટૂંકમાં તૈયાર', done: ['completed', 'delivered'].includes(bill.status), active: ['completed', 'delivered'].includes(bill.status) }
+        ];
+
+        return (
+          '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
+          '  <div class="flex flex-wrap items-start justify-between gap-3">' +
+          '    <div><div class="text-xs font-semibold text-[var(--muted-foreground)]">બિલ / ટોકન નંબર</div><div class="flex items-center gap-2.5 mt-0.5"><span class="text-3xl font-extrabold tabular-nums">#' + bill.billNumber + '</span><span class="text-base font-bold">' + escapeHtml(bill.customerName) + '</span></div></div>' +
+          '    <span class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ' + m.cls + '">' +
+                 (bill.status === 'processing' ? '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;"></span>' : '') + m.label + '</span>' +
+          '  </div>' +
+          '  <div class="rounded-xl p-3.5 text-sm font-medium ' + m.cls + ' space-y-0.5">' +
+          '    <div class="font-bold">' + m.fullLabel + '</div><div class="text-xs opacity-90">' + m.desc + '</div>' +
+               (bill.status === 'waiting' && ahead > 0 ? '<div class="text-xs font-bold pt-1">તમારાથી પહેલા કતારમાં ' + ahead + ' ઓર્ડર છે (અંદાજિત સમય: ~' + (bill.etaMins || 15) + ' મિનિટ)</div>' : '') +
+               (bill.status === 'processing' ? '<div class="text-xs font-bold pt-1">અંદાજે ' + (bill.etaMins || 15) + ' મિનિટમાં તૈયાર થઈ શકે છે</div>' : '') +
+          '  </div>' +
+          '  <div class="space-y-2">' +
+          '    <div class="status-bar-track"><div class="status-bar-fill" style="width:' + m.percent + '%;background-color:' + m.barColor + ';"></div></div>' +
+          '    <div class="grid grid-cols-3 gap-2 text-center">' +
+                 steps.map((s, idx) => {
+                   const cls = s.active
+                     ? (s.key === 'completed' ? 'soft-success' : s.key === 'processing' ? 'soft-primary' : 'soft-warning')
+                     : (s.done ? 'soft-success' : 'bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]');
+                   const icon = (s.key === 'completed' && s.done) ? '✓' : (s.active && s.key === 'processing' ? '⟳' : String(idx + 1));
+                   return '<div class="flex flex-col items-center gap-1"><div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-sm ' + cls + (s.active && s.key === 'processing' ? ' pulse-primary' : '') + '">' + icon + '</div><div class="text-xs font-bold leading-tight">' + s.title + '</div><div class="text-xs text-[var(--muted-foreground)] tabular-nums">' + s.sub + '</div></div>';
+                 }).join('') +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-3.5 space-y-2 text-sm">' +
+          '    <div class="text-xs font-bold text-[var(--muted-foreground)]">બિલ / ઓર્ડર વિગત</div>' +
+               (bill.items || []).map(i => '<div class="flex justify-between gap-2 text-xs sm:text-sm"><span>' + escapeHtml(i.name) + ' (' + formatNum(i.qty) + ' ' + escapeHtml(i.unit) + ' × ₹' + formatNum(i.rate) + ')</span><span class="font-bold tabular-nums">' + formatINR(i.amount) + '</span></div>').join('') +
+          '    <div class="flex justify-between pt-2 border-t border-[var(--card-border)] font-bold"><span>કુલ બિલ</span><span class="tabular-nums text-[var(--primary)]">' + formatINR(bill.currentTotal) + (paySt.due <= 0.01 ? ' <span class="text-xs text-[var(--success)]">(જમા)</span>' : ' <span class="text-xs text-[var(--error)]">(બાકી ' + formatINR(paySt.due) + ')</span>') + '</span></div>' +
+               (bill.note ? '<div class="text-xs text-[var(--muted-foreground)]">નોંધ: ' + escapeHtml(bill.note) + '</div>' : '') +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      // ==================== CUSTOMERS TAB ====================
+      function renderCustomers() {
+        const container = document.getElementById('customers-list-container');
+        const q = document.getElementById('customer-search').value.trim().toLowerCase();
+        const list = state.customers.filter(c => {
+          const s = getCustomerStats(c.id);
+          if (customerFilter === 'due' && s.balance <= 0) return false;
+          if (!q) return true;
+          return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q) || (c.address || '').toLowerCase().includes(q);
+        });
+
+        if (!list.length) {
+          container.innerHTML = '<div class="md:col-span-2 text-center py-10 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)]"><p class="text-sm font-semibold">કોઈ ગ્રાહક મળ્યો નથી</p><p class="text-xs text-[var(--muted-foreground)] mt-1">ઉપર "+ નવો ગ્રાહક ઉમેરો" બટન દબાવો.</p></div>';
+          return;
+        }
+
+        container.innerHTML = list.map(c => {
+          const s = getCustomerStats(c.id);
+          const act = s.activeOrder;
+          return (
+            '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-4 flex flex-col justify-between gap-3">' +
+            '  <div class="flex items-start justify-between gap-2">' +
+            '    <div class="min-w-0">' +
+            '      <div class="font-bold text-base truncate">' + escapeHtml(c.name) + '</div>' +
+                   (c.phone ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">📞 ' + escapeHtml(c.phone) + '</div>' : '') +
+                   (c.address ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5">📍 ' + escapeHtml(c.address) + '</div>' : '') +
+                   (c.note ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5 italic">' + escapeHtml(c.note) + '</div>' : '') +
+            '    </div>' +
+            '    <span class="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0 ' + (s.balance > 0 ? 'soft-error' : 'soft-success') + '">' + (s.balance > 0 ? 'બાકી: ' + formatINR(s.balance) : 'હિસાબ ચોખ્ખો') + '</span>' +
+            '  </div>' +
+               (act ? '<div class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-between"><span>ચાલુ ટોકન <strong>#' + act.billNumber + '</strong></span><span class="px-2 py-0.5 rounded-full font-bold ' + STATUS_META[act.status].cls + '">' + STATUS_META[act.status].label + '</span></div>' : '') +
+            '  <div class="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[var(--card-border)]"><div><span class="text-[var(--muted-foreground)]">કુલ બિલ:</span> <strong class="tabular-nums">' + s.billCount + '</strong></div><div class="text-right"><span class="text-[var(--muted-foreground)]">કુલ વ્યવહાર:</span> <strong class="tabular-nums">' + formatINR(s.totalBilled) + '</strong></div></div>' +
+            '  <div class="flex flex-wrap items-center gap-1.5 pt-1">' +
+            '    <button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-2.5" data-cust-bill="' + c.id + '">નવું બિલ</button>' +
+                 (s.balance > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-pay="' + c.id + '">જમા કરો</button>' : '') +
+                 (act ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-live-track-token="' + act.billNumber + '">લાઈવ</button>' : '') +
+            '    <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-ledger="' + c.id + '">ખાતું</button>' +
+            '    <button type="button" class="app-btn-ghost text-xs min-h-[34px] py-1 px-2" data-cust-edit="' + c.id + '">એડિટ</button>' +
+            '    <button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[34px] py-1 px-2 ml-auto" data-cust-del="' + c.id + '">દૂર કરો</button>' +
+            '  </div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function openCustomerModal(custId) {
+        document.getElementById('customer-form').reset();
+        if (custId) {
+          const c = getCustomerById(custId);
+          if (!c) return;
+          document.getElementById('customer-modal-title').textContent = 'ગ્રાહકની માહિતી બદલો';
+          document.getElementById('cust-form-id').value = c.id;
+          document.getElementById('cust-form-name').value = c.name || '';
+          document.getElementById('cust-form-phone').value = c.phone || '';
+          document.getElementById('cust-form-address').value = c.address || '';
+          document.getElementById('cust-form-opening').value = c.openingBalance || '';
+          document.getElementById('cust-form-note').value = c.note || '';
+        } else {
+          document.getElementById('customer-modal-title').textContent = 'નવો ગ્રાહક ઉમેરો';
+          document.getElementById('cust-form-id').value = '';
+        }
+        openModal('customer-modal');
+        setTimeout(() => document.getElementById('cust-form-name').focus(), 40);
+      }
+
+      function openPaymentModal(customerId, billId) {
+        document.getElementById('payment-form').reset();
+        document.getElementById('pay-form-customer-id').value = customerId || '';
+        document.getElementById('pay-form-bill-id').value = billId || '';
+        let due = 0, info = '';
+        if (billId) {
+          const b = state.bills.find(x => x.id === billId);
+          if (!b) return;
+          due = getBillPayStatus(b).due;
+          info = '<div class="font-bold">બિલ #' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">કુલ: ' + formatINR(b.currentTotal) + ' | જમા: ' + formatINR(b.paidOnBill) + ' | <strong class="text-[var(--error)]">બાકી: ' + formatINR(due) + '</strong></div>';
+        } else if (customerId) {
+          const c = getCustomerById(customerId);
+          if (!c) return;
+          due = getCustomerStats(customerId).balance;
+          info = '<div class="font-bold">' + escapeHtml(c.name) + '</div><div class="text-xs text-[var(--muted-foreground)]">કુલ બાકી ઉધાર: <strong class="text-[var(--error)] tabular-nums">' + formatINR(due) + '</strong></div>';
+        }
+        if (due <= 0) { showToast('કોઈ બાકી રકમ નથી'); return; }
+        document.getElementById('pay-modal-info').innerHTML = info;
+        document.getElementById('pay-form-amount').value = String(due);
+        document.getElementById('pay-form-amount').max = String(due);
+        openModal('payment-modal');
+        setTimeout(() => document.getElementById('pay-form-amount').focus(), 40);
+      }
+
+      function openLedgerModal(customerId) {
+        const c = getCustomerById(customerId);
+        if (!c) return;
+        const s = getCustomerStats(customerId);
+        document.getElementById('ledger-modal-title').textContent = c.name + ' — ખાતા વિગત';
+        document.getElementById('ledger-modal-subtitle').textContent = [c.phone, c.address].filter(Boolean).join(' • ') || 'ગ્રાહક હિસ્ટ્રી';
+        document.getElementById('ledger-modal-summary').innerHTML =
+          '<div class="surface-muted border border-[var(--card-border)] rounded-xl p-2.5 text-center"><div class="text-xs text-[var(--muted-foreground)]">કુલ બિલ + જૂની બાકી</div><div class="text-sm font-extrabold tabular-nums">' + formatINR(s.totalBilled + s.opening) + '</div></div>' +
+          '<div class="surface-muted border border-[var(--card-border)] rounded-xl p-2.5 text-center"><div class="text-xs text-[var(--muted-foreground)]">કુલ જમા</div><div class="text-sm font-extrabold tabular-nums text-[var(--success)]">' + formatINR(s.totalPaid) + '</div></div>' +
+          '<div class="surface-muted border border-[var(--card-border)] rounded-xl p-2.5 text-center"><div class="text-xs text-[var(--muted-foreground)]">બાકી ઉધાર</div><div class="text-sm font-extrabold tabular-nums ' + (s.balance > 0 ? 'text-[var(--error)]' : 'text-[var(--success)]') + '">' + formatINR(s.balance) + '</div></div>';
+
+        const entries = [];
+        if (s.opening > 0) entries.push({ type: 'opening', date: c.createdAt || '', title: 'ઓપનિંગ બેલેન્સ (જૂની બાકી)', amount: s.opening });
+        s.bills.forEach(b => entries.push({ type: 'bill', date: b.date, id: b.id, status: b.status, title: 'બિલ #' + b.billNumber + ' (' + b.items.length + ' વસ્તુ)', total: b.currentTotal, paid: b.paidOnBill }));
+        s.payments.forEach(p => entries.push({ type: 'payment', date: p.date, title: 'ઉધાર જમા (' + (p.mode || 'રોકડ') + ')', note: p.note || '', amount: p.amount }));
+        entries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+        document.getElementById('ledger-modal-body').innerHTML = entries.length ? entries.map(e => {
+          if (e.type === 'bill') {
+            return '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div><div class="font-semibold">' + escapeHtml(e.title) + ' <span class="ml-1 px-2 py-0.5 rounded-full text-xs ' + STATUS_META[e.status || 'waiting'].cls + '">' + STATUS_META[e.status || 'waiting'].label + '</span></div><div class="text-xs text-[var(--muted-foreground)]">' + formatDateGU(e.date) + ' • જમા: ' + formatINR(e.paid) + '</div></div><div class="flex items-center gap-2"><span class="font-bold tabular-nums">' + formatINR(e.total) + '</span><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-ledger-receipt="' + e.id + '">રસીદ</button></div></div>';
+          }
+          if (e.type === 'payment') {
+            return '<div class="rounded-xl soft-success border border-[var(--card-border)] p-3 flex items-center justify-between gap-2 text-sm"><div><div class="font-semibold">' + escapeHtml(e.title) + '</div><div class="text-xs opacity-80">' + formatDateGU(e.date) + (e.note ? ' • ' + escapeHtml(e.note) : '') + '</div></div><span class="font-extrabold tabular-nums">+' + formatINR(e.amount) + '</span></div>';
+          }
+          return '<div class="rounded-xl soft-warning border border-[var(--card-border)] p-3 flex items-center justify-between gap-2 text-sm"><div class="font-semibold">' + escapeHtml(e.title) + '</div><span class="font-extrabold tabular-nums">' + formatINR(e.amount) + '</span></div>';
+        }).join('') : '<p class="text-center text-sm text-[var(--muted-foreground)] py-6">હજુ સુધી કોઈ લેવડદેવડ નથી.</p>';
+        openModal('ledger-modal');
+      }
+
+      // ==================== HISTORY TAB ====================
+      function getFilteredBills() {
+        const q = document.getElementById('history-search').value.trim().toLowerCase();
+        const stF = document.getElementById('history-status-filter').value;
+        const dtF = document.getElementById('history-date-filter').value;
+        const today = getTodayISO(), month = today.slice(0, 7);
+        return state.bills.filter(b => {
+          const ps = getBillPayStatus(b);
+          if (stF !== 'all' && ps.key !== stF) return false;
+          if (dtF === 'today' && b.date !== today) return false;
+          if (dtF === 'month' && !(b.date || '').startsWith(month)) return false;
+          if (!q) return true;
+          return String(b.billNumber).includes(q) || (b.customerName || '').toLowerCase().includes(q) || (b.customerPhone || '').toLowerCase().includes(q);
+        });
+      }
+
+      function renderHistory() {
+        const bills = getFilteredBills();
+        document.getElementById('hist-stat-count').textContent = String(bills.length);
+        document.getElementById('hist-stat-sales').textContent = formatINR(round2(bills.reduce((s, b) => s + round2(b.currentTotal), 0)));
+        document.getElementById('hist-stat-received').textContent = formatINR(round2(bills.reduce((s, b) => s + round2(b.paidOnBill), 0)));
+        document.getElementById('hist-stat-due').textContent = formatINR(round2(bills.reduce((s, b) => s + getBillPayStatus(b).due, 0)));
+
+        const container = document.getElementById('bills-history-container');
+        if (!bills.length) {
+          container.innerHTML = '<div class="text-center py-10 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)]"><p class="text-sm font-semibold">કોઈ બિલ મળ્યું નથી</p></div>';
+          return;
+        }
+
+        let html = '<div class="hidden md:block overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="text-left text-xs text-[var(--muted-foreground)] border-b border-[var(--card-border)]"><th class="py-2.5 px-2">ટોકન #</th><th class="py-2.5 px-2">તારીખ</th><th class="py-2.5 px-2">ગ્રાહક</th><th class="py-2.5 px-2">લાઈવ સ્થિતિ</th><th class="py-2.5 px-2 text-right">કુલ</th><th class="py-2.5 px-2 text-right">જમા</th><th class="py-2.5 px-2 text-center">પેમેન્ટ</th><th class="py-2.5 px-2 text-right">એક્શન</th></tr></thead><tbody>';
+        bills.forEach(b => {
+          const ps = getBillPayStatus(b), lm = STATUS_META[b.status || 'waiting'];
+          html += '<tr class="border-b border-[var(--card-border)] hover:bg-[var(--content)]">' +
+            '<td class="py-2.5 px-2 font-bold tabular-nums">#' + b.billNumber + '</td>' +
+            '<td class="py-2.5 px-2 text-xs text-[var(--muted-foreground)] tabular-nums">' + formatDateGU(b.date) + '</td>' +
+            '<td class="py-2.5 px-2"><div class="font-semibold">' + escapeHtml(b.customerName) + '</div>' + (b.customerPhone ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(b.customerPhone) + '</div>' : '') + '</td>' +
+            '<td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span></td>' +
+            '<td class="py-2.5 px-2 text-right font-bold tabular-nums">' + formatINR(b.currentTotal) + '</td>' +
+            '<td class="py-2.5 px-2 text-right tabular-nums text-[var(--success)] font-semibold">' + formatINR(b.paidOnBill) + '</td>' +
+            '<td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + ps.cls + '">' + ps.label + '</span></td>' +
+            '<td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button> ' +
+            (ps.due > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-pay="' + b.id + '">જમા</button> ' : '') +
+            '<button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[30px] py-0.5 px-2" data-bill-del="' + b.id + '">દૂર</button></td></tr>';
+        });
+        html += '</tbody></table></div>';
+
+        html += '<div class="md:hidden space-y-2.5">' + bills.map(b => {
+          const ps = getBillPayStatus(b), lm = STATUS_META[b.status || 'waiting'];
+          return '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3.5 space-y-2"><div class="flex items-start justify-between gap-2"><div><div class="font-bold">#' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">' + formatDateGU(b.date) + '</div></div><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span></div><div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(getItemsSummary(b)) + '</div><div class="flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-sm"><div>કુલ: <strong class="tabular-nums">' + formatINR(b.currentTotal) + '</strong> <span class="text-xs font-bold ml-1 px-1.5 py-0.5 rounded-full ' + ps.cls + '">' + ps.label + '</span></div><div class="flex gap-1"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button>' + (ps.due > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-pay="' + b.id + '">જમા</button>' : '') + '<button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[30px] py-0.5 px-2" data-bill-del="' + b.id + '">✕</button></div></div></div>';
+        }).join('') + '</div>';
+
+        container.innerHTML = html;
+      }
+
+      // ==================== RECEIPT / TOKEN SLIP & WHATSAPP ====================
+      function openReceiptModal(billId) {
+        const b = state.bills.find(x => x.id === billId);
+        if (!b) return;
+        activeReceiptBillId = billId;
+        const lm = STATUS_META[b.status || 'waiting'];
+        const totalPaidNow = round2(b.paidOnBill + (b.settledOldOnBill || 0));
+        const payable = b.includedPrevBalance ? round2(b.currentTotal + (b.prevBalanceAtBill || 0)) : b.currentTotal;
+        const remaining = Math.max(0, round2(payable - totalPaidNow));
+
+        let html = '<div class="text-center border-b border-dashed border-[var(--border)] pb-3 space-y-0.5">' +
+          '<div class="text-lg font-extrabold">' + escapeHtml(state.shop.name) + '</div>' +
+          (state.shop.tagline ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.tagline) + '</div>' : '') +
+          (state.shop.address ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.address) + '</div>' : '') +
+          (state.shop.phone ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">મોબાઇલ: ' + escapeHtml(state.shop.phone) + '</div>' : '') +
+          '</div>';
+
+        html += '<div class="text-center py-2 rounded-xl surface-muted border border-[var(--card-border)]">' +
+          '<div class="text-xs text-[var(--muted-foreground)]">બિલ / લાઈવ ટ્રેકિંગ ટોકન</div>' +
+          '<div class="text-3xl font-extrabold tabular-nums">#' + b.billNumber + '</div>' +
+          '<span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span>' +
+          '</div>';
+
+        html += '<div class="flex justify-between text-xs gap-2"><div><div><strong>ગ્રાહક:</strong> ' + escapeHtml(b.customerName) + '</div>' +
+          (b.customerPhone ? '<div><strong>મો:</strong> ' + escapeHtml(b.customerPhone) + '</div>' : '') +
+          (b.customerAddress ? '<div><strong>સરનામું:</strong> ' + escapeHtml(b.customerAddress) + '</div>' : '') +
+          '</div><div class="text-right tabular-nums"><div><strong>તારીખ:</strong> ' + formatDateGU(b.date) + '</div><div><strong>સમય:</strong> ' + formatTimeGU(b.createdAt) + '</div></div></div>';
+
+        html += '<table class="w-full text-xs border-collapse border-t border-dashed border-[var(--border)]"><thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]"><th class="text-left py-1.5">વસ્તુ</th><th class="text-right py-1.5">જથ્થો</th><th class="text-right py-1.5">ભાવ</th><th class="text-right py-1.5">રકમ</th></tr></thead><tbody>' +
+          (b.items || []).map(i => '<tr class="border-b border-dashed border-[var(--card-border)]"><td class="py-1.5 font-medium">' + escapeHtml(i.name) + '</td><td class="py-1.5 text-right tabular-nums">' + formatNum(i.qty) + ' ' + escapeHtml(i.unit) + '</td><td class="py-1.5 text-right tabular-nums">₹' + formatNum(i.rate) + '</td><td class="py-1.5 text-right tabular-nums font-semibold">₹' + formatNum(i.amount) + '</td></tr>').join('') +
+          '</tbody></table>';
+
+        html += '<div class="space-y-1 text-xs pt-1 border-t border-dashed border-[var(--border)]">' +
+          '<div class="flex justify-between"><span>વસ્તુ કુલ</span><span class="tabular-nums font-semibold">' + formatINR(b.subtotal) + '</span></div>' +
+          (b.extraCharge > 0 ? '<div class="flex justify-between"><span>+ અન્ય ચાર્જ</span><span class="tabular-nums">' + formatINR(b.extraCharge) + '</span></div>' : '') +
+          (b.discount > 0 ? '<div class="flex justify-between"><span>- વળતર</span><span class="tabular-nums">-' + formatINR(b.discount) + '</span></div>' : '') +
+          '<div class="flex justify-between text-sm font-extrabold pt-1 border-t border-[var(--border)]"><span>આજનું કુલ બિલ</span><span class="tabular-nums">' + formatINR(b.currentTotal) + '</span></div>' +
+          (b.includedPrevBalance && b.prevBalanceAtBill > 0 ? '<div class="flex justify-between"><span>+ અગાઉની બાકી</span><span class="tabular-nums">' + formatINR(b.prevBalanceAtBill) + '</span></div><div class="flex justify-between font-bold"><span>કુલ ચૂકવવાપાત્ર</span><span class="tabular-nums">' + formatINR(payable) + '</span></div>' : '') +
+          '<div class="flex justify-between"><span>જમા (' + getPaymentModeLabel(b.paymentMode) + ')</span><span class="tabular-nums font-semibold">' + formatINR(totalPaidNow) + '</span></div>' +
+          (remaining > 0.01 ? '<div class="flex justify-between font-bold text-[var(--error)]"><span>બાકી ઉધાર</span><span class="tabular-nums">' + formatINR(remaining) + '</span></div>' : '<div class="flex justify-between font-bold text-[var(--success)]"><span>સ્થિતિ</span><span>પૂરું પેમેન્ટ મળી ગયું</span></div>') +
+          '</div>';
+
+        if (b.note) html += '<div class="text-xs text-[var(--muted-foreground)] border-t border-dashed border-[var(--border)] pt-2"><strong>નોંધ:</strong> ' + escapeHtml(b.note) + '</div>';
+        html += '<div class="text-center text-xs text-[var(--muted-foreground)] pt-2 border-t border-dashed border-[var(--border)]">ટોકન #' + b.billNumber + ' થી લાઈવ સ્ટેટસ જુઓ. ' + escapeHtml(state.shop.footer || 'આભાર! ફરી પધારજો.') + '</div>';
+
+        document.getElementById('receipt-print-area').innerHTML = html;
+        openModal('receipt-modal');
+      }
+
+      function buildWhatsAppText(b) {
+        const lm = STATUS_META[b.status || 'waiting'];
+        const totalPaid = round2(b.paidOnBill + (b.settledOldOnBill || 0));
+        const payable = b.includedPrevBalance ? b.currentTotal + b.prevBalanceAtBill : b.currentTotal;
+        const due = Math.max(0, round2(payable - totalPaid));
+        const lines = [
+          '*' + state.shop.name + '*',
+          ...(state.shop.phone ? ['મોબાઇલ: ' + state.shop.phone] : []),
+          '------------------------',
+          'બિલ / ટોકન: *#' + b.billNumber + '* | ' + formatDateGU(b.date),
+          'ગ્રાહક: ' + b.customerName,
+          'લાઈવ સ્ટેટસ: *' + lm.label + '*',
+          '------------------------',
+          ...(b.items || []).map(i => '• ' + i.name + ': ' + formatNum(i.qty) + ' ' + i.unit + ' × ₹' + formatNum(i.rate) + ' = ' + formatINR(i.amount)),
+          '------------------------',
+          ...(b.extraCharge > 0 ? ['અન્ય ચાર્જ: ' + formatINR(b.extraCharge)] : []),
+          ...(b.discount > 0 ? ['વળતર: -' + formatINR(b.discount)] : []),
+          '*કુલ બિલ: ' + formatINR(b.currentTotal) + '*',
+          ...(b.includedPrevBalance && b.prevBalanceAtBill > 0 ? ['અગાઉની બાકી: ' + formatINR(b.prevBalanceAtBill), 'કુલ ચૂકવવાપાત્ર: ' + formatINR(payable)] : []),
+          'જમા: ' + formatINR(totalPaid),
+          ...(due > 0.01 ? ['*બાકી ઉધાર: ' + formatINR(due) + '*'] : ['પેમેન્ટ: પૂરું જમા ✓']),
+          ...(b.status === 'waiting' ? ['અંદાજિત સમય: ~' + (b.etaMins || 15) + ' મિનિટ'] : []),
+          ...(b.status === 'completed' ? ['તમારો માલ તૈયાર છે! દુકાન પરથી લઈ જઈ શકો છો.'] : []),
+          ...(location.protocol.startsWith('http') ? ['લાઈવ ટ્રેક લિંક: ' + location.href.split('?')[0].split('#')[0] + '?track=' + b.billNumber] : []),
+          state.shop.footer || 'આભાર! ફરી પધારજો.'
+        ];
+        return lines.join('\n');
+      }
+
+      // ==================== SETTINGS & EXPORT ====================
+      function renderSettings() {
+        document.getElementById('set-shop-name').value = state.shop.name || '';
+        document.getElementById('set-shop-tagline').value = state.shop.tagline || '';
+        document.getElementById('set-shop-phone').value = state.shop.phone || '';
+        document.getElementById('set-shop-address').value = state.shop.address || '';
+        document.getElementById('set-shop-footer').value = state.shop.footer || '';
+        document.getElementById('rate-list-container').innerHTML = state.rates.map(r => (
+          '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex items-center justify-between gap-2.5">' +
+          '  <div class="min-w-0"><div class="font-semibold text-sm truncate">' + escapeHtml(r.name) + '</div><div class="text-xs text-[var(--muted-foreground)]">એકમ: ' + escapeHtml(r.unit) + '</div></div>' +
+          '  <div class="flex items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)]">₹</span><input type="number" inputmode="decimal" min="0" step="0.5" class="app-input w-24 min-h-[36px] py-1 tabular-nums text-right font-bold" value="' + escapeHtml(r.rate) + '" data-edit-rate="' + r.id + '" /><button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[36px] px-2" data-del-rate="' + r.id + '">દૂર કરો</button></div>' +
+          '</div>'
+        )).join('');
+      }
+
+      function exportCSV() {
+        const bills = getFilteredBills();
+        if (!bills.length) { showToast('એક્સપોર્ટ કરવા માટે કોઈ બિલ નથી'); return; }
+        const rows = [['બિલ/ટોકન નંબર', 'તારીખ', 'ગ્રાહકનું નામ', 'મોબાઇલ', 'વસ્તુઓ', 'લાઈવ સ્થિતિ', 'કુલ રકમ', 'અન્ય ચાર્જ', 'વળતર', 'જમા રકમ', 'બાકી ઉધાર', 'પેમેન્ટ સ્થિતિ']];
+        bills.forEach(b => {
+          const ps = getBillPayStatus(b);
+          const lm = STATUS_META[b.status || 'waiting'];
+          rows.push([b.billNumber, b.date, b.customerName, b.customerPhone || '', (b.items || []).map(i => i.name + ' ' + i.qty + i.unit + '@' + i.rate).join(' | '), lm.label, b.currentTotal, b.extraCharge, b.discount, b.paidOnBill, ps.due, ps.label]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'bismillah-flour-mill-gu-' + getTodayISO() + '.csv'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV ફાઇલ ડાઉનલોડ થઈ ગઈ');
+      }
+
+      // ==================== EVENTS ====================
+      function bindEvents() {
+        document.querySelectorAll('.mode-switch-btn').forEach(b => b.addEventListener('click', () => setMode(b.getAttribute('data-mode'))));
+        document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchAdminTab(b.getAttribute('data-tab'))));
+
+        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          saveState(false); renderHeader();
+          showToast(state.soundEnabled ? 'એલર્ટ અવાજ ચાલુ' : 'એલર્ટ અવાજ બંધ');
+        });
+
+        // Billing events
+        document.getElementById('bill-customer-select').addEventListener('change', () => { paidManuallyEdited = false; updateSelectedCustomerUI(); });
+        document.getElementById('btn-billing-add-customer').addEventListener('click', () => openCustomerModal(null));
+        document.getElementById('toggle-include-prev').addEventListener('change', () => { paidManuallyEdited = false; updateBillSummary(); });
+        document.getElementById('bill-eta-mins').addEventListener('input', () => { etaManuallyEdited = true; });
+
+        const itemsEl = document.getElementById('bill-items-container');
+        itemsEl.addEventListener('change', (e) => {
+          const rid = e.target.getAttribute('data-row-id');
+          if (e.target.getAttribute('data-field') !== 'rateId' || !rid) return;
+          const row = draftRows.find(r => r.rowId === rid);
+          if (!row) return;
+          row.rateId = e.target.value;
+          if (row.rateId === 'custom') { row.name = ''; row.unit = 'કિલો'; row.rate = ''; }
+          else {
+            const f = state.rates.find(r => r.id === row.rateId);
+            if (f) { row.name = f.name; row.unit = f.unit; row.rate = f.rate; }
+          }
+          renderBillItems(); updateBillSummary();
+        });
+        itemsEl.addEventListener('input', (e) => {
+          const rid = e.target.getAttribute('data-row-id'), field = e.target.getAttribute('data-field');
+          if (!rid || !field) return;
+          const row = draftRows.find(r => r.rowId === rid);
+          if (!row) return;
+          row[field] = e.target.value;
+          if (field === 'unit') {
+            const ul = itemsEl.querySelector('[data-unit-label="' + rid + '"]');
+            if (ul) ul.textContent = e.target.value || 'કિલો';
+          }
+          const ae = itemsEl.querySelector('[data-amount="' + rid + '"]');
+          if (ae) ae.textContent = formatINR(round2((Number(row.qty) || 0) * (Number(row.rate) || 0)));
+          updateBillSummary();
+        });
+        itemsEl.addEventListener('click', (e) => {
+          const rem = e.target.closest('[data-remove-row]');
+          if (rem && draftRows.length > 1) {
+            draftRows = draftRows.filter(r => r.rowId !== rem.getAttribute('data-remove-row'));
+            renderBillItems(); updateBillSummary(); return;
+          }
+          const qc = e.target.closest('[data-quick-qty]');
+          if (qc) {
+            const rid = qc.getAttribute('data-row-id'), w = qc.getAttribute('data-quick-qty');
+            const row = draftRows.find(r => r.rowId === rid);
+            if (!row) return;
+            row.qty = w;
+            const inp = itemsEl.querySelector('input[data-field="qty"][data-row-id="' + rid + '"]');
+            if (inp) inp.value = w;
+            const ae = itemsEl.querySelector('[data-amount="' + rid + '"]');
+            if (ae) ae.textContent = formatINR(round2((Number(w) || 0) * (Number(row.rate) || 0)));
+            updateBillSummary();
+          }
+        });
+
+        document.getElementById('btn-add-item-row').addEventListener('click', () => {
+          draftRows.push(createDraftRow(state.rates[draftRows.length % state.rates.length] || state.rates[0]));
+          renderBillItems(); updateBillSummary();
+        });
+        document.getElementById('bill-extra-charge').addEventListener('input', updateBillSummary);
+        document.getElementById('bill-discount').addEventListener('input', updateBillSummary);
+        document.getElementById('bill-paid-amount').addEventListener('input', () => { paidManuallyEdited = true; updateBillSummary(); });
+        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.addEventListener('click', () => setPaymentMode(b.getAttribute('data-pay-mode'))));
+        document.getElementById('btn-reset-bill').addEventListener('click', () => { resetBillForm(); showToast('બિલ ફોર્મ રીસેટ થઈ ગયું'); });
+        document.getElementById('btn-save-and-print').addEventListener('click', () => saveCurrentBill(true));
+        document.getElementById('btn-save-only').addEventListener('click', () => saveCurrentBill(false));
+
+        // Live Order Board events
+        document.querySelectorAll('[data-quick-status-filter]').forEach(b => b.addEventListener('click', () => {
+          orderFilter = b.getAttribute('data-quick-status-filter');
+          document.querySelectorAll('[data-order-filter]').forEach(c => c.classList.toggle('active', c.getAttribute('data-order-filter') === orderFilter));
+          renderAdminOrders();
+        }));
+        document.querySelectorAll('[data-order-filter]').forEach(b => b.addEventListener('click', () => {
+          orderFilter = b.getAttribute('data-order-filter');
+          document.querySelectorAll('[data-order-filter]').forEach(c => c.classList.toggle('active', c === b));
+          renderAdminOrders();
+        }));
+        document.getElementById('tracker-search').addEventListener('input', renderAdminOrders);
+        document.getElementById('admin-orders-container').addEventListener('click', (e) => {
+          const stBtn = e.target.closest('[data-set-status]');
+          if (stBtn) { updateOrderStatus(stBtn.getAttribute('data-bill-id'), stBtn.getAttribute('data-set-status')); return; }
+          const viewBtn = e.target.closest('[data-bill-view]');
+          if (viewBtn) { openReceiptModal(viewBtn.getAttribute('data-bill-view')); return; }
+          const payBtn = e.target.closest('[data-bill-pay]');
+          if (payBtn) { const b = state.bills.find(x => x.id === payBtn.getAttribute('data-bill-pay')); if (b) openPaymentModal(b.customerId, b.id); return; }
+          const ltBtn = e.target.closest('[data-live-track-token]');
+          if (ltBtn) { trackedQuery = ltBtn.getAttribute('data-live-track-token'); setMode('customer'); }
+        });
+
+        // Customer Live Tracking search
+        document.getElementById('track-search-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          trackedQuery = document.getElementById('track-query-input').value.trim();
+          renderCustomerLiveView();
+        });
+        document.getElementById('customer-section').addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-quick-track]');
+          if (chip) {
+            trackedQuery = chip.getAttribute('data-quick-track');
+            renderCustomerLiveView();
+            const card = document.getElementById('tracked-order-result');
+            if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+
+        // Customers tab
+        document.getElementById('btn-open-new-customer').addEventListener('click', () => openCustomerModal(null));
+        document.getElementById('customer-search').addEventListener('input', renderCustomers);
+        document.querySelectorAll('.cust-filter-btn').forEach(b => b.addEventListener('click', () => {
+          customerFilter = b.getAttribute('data-cust-filter');
+          document.querySelectorAll('.cust-filter-btn').forEach(x => x.classList.toggle('active', x === b));
+          renderCustomers();
+        }));
+        document.getElementById('customers-list-container').addEventListener('click', (e) => {
+          const bb = e.target.closest('[data-cust-bill]');
+          if (bb) { switchAdminTab('billing'); renderCustomerDropdown(bb.getAttribute('data-cust-bill')); showToast('ગ્રાહક બિલિંગ માટે પસંદ થઈ ગયો'); return; }
+          const pb = e.target.closest('[data-cust-pay]');
+          if (pb) { openPaymentModal(pb.getAttribute('data-cust-pay'), null); return; }
+          const lt = e.target.closest('[data-live-track-token]');
+          if (lt) { trackedQuery = lt.getAttribute('data-live-track-token'); setMode('customer'); return; }
+          const lb = e.target.closest('[data-cust-ledger]');
+          if (lb) { openLedgerModal(lb.getAttribute('data-cust-ledger')); return; }
+          const eb = e.target.closest('[data-cust-edit]');
+          if (eb) { openCustomerModal(eb.getAttribute('data-cust-edit')); return; }
+          const db = e.target.closest('[data-cust-del]');
+          if (db) {
+            const cid = db.getAttribute('data-cust-del');
+            const c = getCustomerById(cid);
+            if (!c) return;
+            askConfirm('ગ્રાહક દૂર કરવો છે?', 'શું તમે "' + c.name + '" ને ગ્રાહક લિસ્ટમાંથી દૂર કરવા માંગો છો? (જૂના બિલ રેકોર્ડમાં રહેશે.)', () => {
+              state.customers = state.customers.filter(x => x.id !== cid);
+              saveState(true); renderHeader(); renderCustomers(); renderCustomerDropdown('');
+              showToast('ગ્રાહક દૂર કરી દેવામાં આવ્યો');
+            });
+          }
+        });
+
+        document.getElementById('customer-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('cust-form-id').value;
+          const name = document.getElementById('cust-form-name').value.trim();
+          const phone = document.getElementById('cust-form-phone').value.trim();
+          const address = document.getElementById('cust-form-address').value.trim();
+          const opening = Math.max(0, round2(document.getElementById('cust-form-opening').value));
+          const note = document.getElementById('cust-form-note').value.trim();
+          if (!name) return;
+
+          let savedId = id;
+          if (id) {
+            const ex = getCustomerById(id);
+            if (ex) { ex.name = name; ex.phone = phone; ex.address = address; ex.openingBalance = opening; ex.note = note; }
+            showToast('ગ્રાહકની માહિતી અપડેટ થઈ ગઈ');
+          } else {
+            savedId = uid('cust');
+            state.customers.unshift({ id: savedId, name, phone, address, openingBalance: opening, note, createdAt: getTodayISO() });
+            showToast('નવો ગ્રાહક "' + name + '" ઉમેરાઈ ગયો!');
+          }
+          saveState(true); closeModal('customer-modal'); renderHeader(); renderCustomers();
+          if (adminTab === 'billing') renderCustomerDropdown(savedId);
+        });
+
+        document.getElementById('payment-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const cid = document.getElementById('pay-form-customer-id').value;
+          const bid = document.getElementById('pay-form-bill-id').value;
+          const amt = round2(document.getElementById('pay-form-amount').value);
+          const mode = document.getElementById('pay-form-mode').value;
+          const note = document.getElementById('pay-form-note').value.trim();
+          if (amt <= 0) { showToast('કૃપા કરીને સાચી રકમ લખો'); return; }
+
+          if (bid) {
+            const b = state.bills.find(x => x.id === bid);
+            if (!b) return;
+            const due = getBillPayStatus(b).due;
+            const payAmt = Math.min(amt, due);
+            b.paidOnBill = round2(round2(b.paidOnBill) + payAmt);
+            b.paymentMode = getBillPayStatus(b).due <= 0.01 ? (mode.includes('UPI') ? 'online' : 'cash') : 'partial';
+            b.updatedAt = nowISO();
+            showToast('બિલ #' + b.billNumber + ' માં ' + formatINR(payAmt) + ' જમા થયા');
+          } else if (cid) {
+            const payAmt = Math.min(amt, getCustomerStats(cid).balance);
+            state.payments.unshift({ id: uid('pay'), customerId: cid, billId: null, date: getTodayISO(), createdAt: nowISO(), amount: payAmt, mode, note: note || 'ઉધાર જમા' });
+            showToast(formatINR(payAmt) + ' ઉધાર ખાતામાં જમા થયા!');
+          }
+          saveState(true); closeModal('payment-modal'); renderHeader();
+          if (adminTab === 'customers') renderCustomers();
+          if (adminTab === 'history') renderHistory();
+          if (adminTab === 'tracker') renderAdminOrders();
+          if (adminTab === 'billing') updateSelectedCustomerUI();
+        });
+
+        document.getElementById('ledger-modal-body').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-ledger-receipt]');
+          if (btn) { closeModal('ledger-modal'); openReceiptModal(btn.getAttribute('data-ledger-receipt')); }
+        });
+
+        // History tab
+        document.getElementById('history-search').addEventListener('input', renderHistory);
+        document.getElementById('history-status-filter').addEventListener('change', renderHistory);
+        document.getElementById('history-date-filter').addEventListener('change', renderHistory);
+        document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+        document.getElementById('bills-history-container').addEventListener('click', (e) => {
+          const vb = e.target.closest('[data-bill-view]');
+          if (vb) { openReceiptModal(vb.getAttribute('data-bill-view')); return; }
+          const pb = e.target.closest('[data-bill-pay]');
+          if (pb) { const b = state.bills.find(x => x.id === pb.getAttribute('data-bill-pay')); if (b) openPaymentModal(b.customerId, b.id); return; }
+          const db = e.target.closest('[data-bill-del]');
+          if (db) {
+            const bid = db.getAttribute('data-bill-del');
+            const b = state.bills.find(x => x.id === bid);
+            if (!b) return;
+            askConfirm('બિલ દૂર કરવું છે?', 'શું તમે બિલ #' + b.billNumber + ' (' + b.customerName + ') ને કાયમ માટે દૂર કરવા માંગો છો?', () => {
+              state.bills = state.bills.filter(x => x.id !== bid);
+              state.payments = state.payments.filter(p => p.billId !== bid);
+              saveState(true); renderHeader(); renderHistory(); renderAdminOrders();
+              showToast('બિલ #' + b.billNumber + ' દૂર કરી દેવામાં આવ્યું');
+            });
+          }
+        });
+
+        // Receipt actions
+        document.getElementById('btn-print-receipt').addEventListener('click', () => window.print());
+        document.getElementById('btn-copy-whatsapp').addEventListener('click', () => {
+          const b = state.bills.find(x => x.id === activeReceiptBillId);
+          if (!b) return;
+          const txt = buildWhatsAppText(b);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => showToast('વોટ્સએપ બિલ અને ટોકન કોપી થઈ ગયું!')).catch(() => fallbackCopy(txt));
+          } else fallbackCopy(txt);
+        });
+        document.getElementById('btn-open-live-from-receipt').addEventListener('click', () => {
+          const b = state.bills.find(x => x.id === activeReceiptBillId);
+          if (b) trackedQuery = String(b.billNumber);
+          closeModal('receipt-modal');
+          setMode('customer');
+        });
+        function fallbackCopy(t) {
+          const ta = document.createElement('textarea');
+          ta.value = t; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); showToast('વોટ્સએપ મેસેજ કોપી થઈ ગયો!'); } catch (e) { showToast('કોપી થઈ શક્યું નહીં'); }
+          document.body.removeChild(ta);
+        }
+
+        // Settings
+        document.getElementById('shop-settings-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          state.shop.name = document.getElementById('set-shop-name').value.trim() || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
+          state.shop.tagline = document.getElementById('set-shop-tagline').value.trim();
+          state.shop.phone = document.getElementById('set-shop-phone').value.trim();
+          state.shop.address = document.getElementById('set-shop-address').value.trim();
+          state.shop.footer = document.getElementById('set-shop-footer').value.trim() || 'આભાર! ફરી પધારજો.';
+          saveState(true); renderHeader(); showToast('દુકાનની માહિતી સેવ થઈ ગઈ');
+        });
+        document.getElementById('add-rate-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('new-rate-name').value.trim();
+          const unit = document.getElementById('new-rate-unit').value;
+          const rate = Math.max(0, round2(document.getElementById('new-rate-price').value));
+          if (!name) return;
+          state.rates.push({ id: uid('rate'), name, unit, rate });
+          saveState(true); e.target.reset(); renderSettings(); showToast('"' + name + '" રેટ લિસ્ટમાં ઉમેરાઈ ગયું');
+        });
+        document.getElementById('rate-list-container').addEventListener('change', (e) => {
+          const rid = e.target.getAttribute('data-edit-rate');
+          if (!rid) return;
+          const item = state.rates.find(r => r.id === rid);
+          if (!item) return;
+          item.rate = Math.max(0, round2(e.target.value));
+          saveState(true); showToast(item.name + ' નો નવો ભાવ: ' + formatINR(item.rate));
+        });
+        document.getElementById('rate-list-container').addEventListener('click', (e) => {
+          const del = e.target.closest('[data-del-rate]');
+          if (!del) return;
+          if (state.rates.length <= 1) { showToast('ઓછામાં ઓછી એક વસ્તુ રહેવી જરૂરી છે'); return; }
+          state.rates = state.rates.filter(r => r.id !== del.getAttribute('data-del-rate'));
+          saveState(true); renderSettings(); showToast('વસ્તુ દૂર કરી દેવામાં આવી');
+        });
+        document.getElementById('btn-backup-export').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'bismillah-allinone-gu-backup-' + getTodayISO() + '.json'; a.click();
+          URL.revokeObjectURL(url); showToast('બેકઅપ ડાઉનલોડ થઈ ગયો');
+        });
+        document.getElementById('input-backup-import').addEventListener('change', (e) => {
+          const f = e.target.files[0]; if (!f) return;
+          const r = new FileReader();
+          r.onload = (ev) => {
+            try {
+              const p = JSON.parse(ev.target.result);
+              if (!p || !p.bills || !p.customers || !p.rates) { showToast('સાચી બેકઅપ ફાઇલ પસંદ કરો'); return; }
+              state = p; saveState(true); renderHeader(); renderSettings(); renderCustomerDropdown('');
+              showToast('બેકઅપ પાછો આવી ગયો!');
+            } catch (err) { showToast('ફાઇલ વાંચવામાં ભૂલ આવી'); }
+          };
+          r.readAsText(f); e.target.value = '';
+        });
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          askConfirm('બધા બિલ અને ગ્રાહકો સાફ કરવા છે?', 'બધા ગ્રાહકો, બિલ, ખાતું અને લાઈવ ઓર્ડર દૂર થઈ જશે. રેટ લિસ્ટ અને દુકાનનું નામ સુરક્ષિત રહેશે.', () => {
+            state.customers = []; state.bills = []; state.payments = []; state.nextBillNumber = 1001; trackedQuery = '';
+            saveState(true); renderHeader(); resetBillForm(); showToast('બધા બિલ અને ગ્રાહકો સાફ થઈ ગયા');
+          }, 'હા, સાફ કરો');
+        });
+
+        // Modals close
+        document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal'))));
+        document.querySelectorAll('.modal-backdrop').forEach(bd => bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.add('hidden'); }));
+        document.getElementById('btn-confirm-cancel').addEventListener('click', () => { confirmCallback = null; closeModal('confirm-modal'); });
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirm-modal'); if (cb) cb(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
+      }
+
+      function checkUrlTrackParam() {
+        try {
+          const p = new URLSearchParams(window.location.search).get('track');
+          if (p) { trackedQuery = p; setMode('customer'); return; }
+          const h = (window.location.hash || '').match(/track=([^&]+)/);
+          if (h && h[1]) { trackedQuery = decodeURIComponent(h[1]); setMode('customer'); }
+        } catch (e) {}
+      }
+
+      function init() {
+        document.getElementById('bill-date').value = getTodayISO();
+        renderHeader();
+        renderCustomerDropdown('');
+        renderBillItems();
+        updateBillSummary();
+        bindEvents();
+        checkUrlTrackParam();
+      }
+      init();
+
+      // ==================== THEME, INSTALL & SERVICE WORKER ====================
+      (function setupPWA() {
+        const themeKey = 'bismillah_theme_v1';
+        const btnTheme = document.getElementById('btn-theme-toggle');
+        function applyTheme(t) {
+          if (t === 'dark' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          const isDark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (btnTheme) btnTheme.textContent = isDark ? '☀️' : '🌙';
+        }
+        try { applyTheme(localStorage.getItem(themeKey)); } catch (e) { applyTheme(null); }
+        if (btnTheme) {
+          btnTheme.addEventListener('click', () => {
+            const cur = document.documentElement.getAttribute('data-theme');
+            const isDark = cur === 'dark' || (!cur && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            const next = isDark ? 'light' : 'dark';
+            try { localStorage.setItem(themeKey, next); } catch (e) {}
+            applyTheme(next);
+          });
+        }
+
+        let deferredPrompt = null;
+        const installBtn = document.getElementById('btn-install-pwa');
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          if (installBtn) installBtn.classList.remove('hidden');
+        });
+        if (installBtn) {
+          installBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            try { await deferredPrompt.userChoice; } catch (e) {}
+            deferredPrompt = null;
+            installBtn.classList.add('hidden');
+          });
+        }
+
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      })();
+
+    })();
+  </script>
+</body>
+</html>
