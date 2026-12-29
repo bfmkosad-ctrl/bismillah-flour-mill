@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Tip: Replace the line inside isAdmin() with your own email for maximum security:
+    //   return request.auth != null && request.auth.token.email == "yourshop@gmail.com";
+    function isAdmin() {
+      return request.auth != null;
+    }
+
+    // Public shop header info (name, tagline, optional shop address/phone)
+    match /publicShop/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Public live order tracking (NO customer phone plaintext, address, or udhaar balance)
+    match /publicOrders/{token} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Private shopkeeper-only collections (requires Firebase Auth login)
+    match /privateSettings/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /privateCustomers/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /privateBills/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /privatePayments/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

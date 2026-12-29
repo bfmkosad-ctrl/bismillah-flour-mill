@@ -1,8 +1,10 @@
-const CACHE_NAME = 'bismillah-flour-mill-v2';
+const CACHE_NAME = 'bismillah-flour-mill-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './firebase-config.js',
+  './cloud.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -28,6 +30,27 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
+
+  // Network-first for HTML & firebase-config.js so live updates & config changes appear immediately
+  const isFresh = reqUrl.pathname.endsWith('.html') ||
+    reqUrl.pathname.endsWith('/') ||
+    reqUrl.pathname.endsWith('firebase-config.js') ||
+    reqUrl.pathname.endsWith('cloud.js');
+
+  if (isFresh) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

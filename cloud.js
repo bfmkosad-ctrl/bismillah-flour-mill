@@ -1,0 +1,453 @@
+/* ==========================================================================
+   બિસ્મિલ્લાહ ફ્લોર મિલ — Firebase Cloud Sync Layer (Auth + Firestore)
+   - Zero-crash fallback when window.FIREBASE_CONFIG is null (Local Mode)
+   - Public live tracking docs contain NO plaintext phone, address, or udhaar
+   - Mobile lookup uses SHA-256 phone hash
+   - Private shopkeeper collections require Firebase Auth Admin Login
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const FIREBASE_SDK_VERSION = '13.5.1';
+  const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
+  const PUBLIC_STATUSES = ['waiting', 'processing', 'completed'];
+
+  let initialized = false;
+  let initPromise = null;
+  let app = null;
+  let auth = null;
+  let db = null;
+  let currentUser = null;
+  let adminUnsubs = [];
+  let publicUnsubs = [];
+
+  function isConfigured() {
+    const cfg = window.FIREBASE_CONFIG;
+    return Boolean(cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId && cfg.appId);
+  }
+
+  function isAllowedAdmin(user) {
+    if (!user) return false;
+    const allow = Array.isArray(window.ADMIN_EMAILS)
+      ? window.ADMIN_EMAILS.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (allow.length === 0) return true;
+    return allow.includes(String(user.email || '').trim().toLowerCase());
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src="' + src + '"]');
+      if (existing) {
+        if (existing.dataset.loaded === '1') { resolve(); return; }
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('SDK load failed: ' + src)), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+      s.onerror = () => reject(new Error('SDK load failed: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function init() {
+    if (!isConfigured()) return false;
+    if (initialized) return true;
+    if (initPromise) return initPromise;
+
+    initPromise = (async () => {
+      await loadScript(SDK_BASE + 'firebase-app-compat.js');
+      await loadScript(SDK_BASE + 'firebase-auth-compat.js');
+      await loadScript(SDK_BASE + 'firebase-firestore-compat.js');
+
+      if (!window.firebase.apps || window.firebase.apps.length === 0) {
+        app = window.firebase.initializeApp(window.FIREBASE_CONFIG);
+      } else {
+        app = window.firebase.app();
+      }
+      auth = window.firebase.auth();
+      db = window.firebase.firestore();
+
+      try {
+        await db.enablePersistence({ synchronizeTabs: true });
+      } catch (e) {
+        // Safe fallback (private browsing / multi-tab unsupported)
+      }
+
+      initialized = true;
+      return true;
+    })();
+
+    try {
+      return await initPromise;
+    } catch (err) {
+      initPromise = null;
+      throw err;
+    }
+  }
+
+  function normalizePhoneDigits(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length < 10) return '';
+    return digits.slice(-10);
+  }
+
+  async function hashPhone(raw) {
+    const last10 = normalizePhoneDigits(raw);
+    if (!last10) return '';
+    try {
+      if (window.crypto && window.crypto.subtle) {
+        const enc = new TextEncoder().encode('bfm-v1:' + last10);
+        const buf = await window.crypto.subtle.digest('SHA-256', enc);
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function shortPublicName(name) {
+    if (!name) return 'ગ્રાહક';
+    const p = String(name).trim().split(/\s+/);
+    return p.length === 1 ? p[0] : p[0] + ' ' + p[1].charAt(0) + '.';
+  }
+
+  async function toPublicOrder(bill) {
+    const items = Array.isArray(bill.items) ? bill.items : [];
+    const totalQty = Math.round(items.reduce((s, i) => s + (Number(i.qty) || 0), 0) * 100) / 100;
+    const itemNames = items.map((i) => String(i.name || '').trim()).filter(Boolean);
+    const itemsSummary = items
+      .map((i) => String(i.name || '').trim() + ' (' + (Number(i.qty) || 0) + ' ' + String(i.unit || 'કિલો').trim() + ')')
+      .join(', ');
+    const phoneHash = await hashPhone(bill.customerPhone);
+
+    return {
+      billNumber: Number(bill.billNumber),
+      date: bill.date || '',
+      shortName: shortPublicName(bill.customerName),
+      itemNames: itemNames,
+      itemsSummary: itemsSummary,
+      totalQty: totalQty,
+      status: bill.status || 'waiting',
+      etaMins: Number(bill.etaMins) || 15,
+      waitingAt: bill.waitingAt || bill.createdAt || null,
+      processingAt: bill.processingAt || null,
+      completedAt: bill.completedAt || null,
+      deliveredAt: bill.deliveredAt || null,
+      updatedAt: bill.updatedAt || new Date().toISOString(),
+      phoneHash: phoneHash
+    };
+  }
+
+  function toPublicShop(shop) {
+    return {
+      name: (shop && shop.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ',
+      tagline: (shop && shop.tagline) || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
+      phone: (shop && shop.phone) || '',
+      address: (shop && shop.address) || ''
+    };
+  }
+
+  function clearUnsubs(list) {
+    while (list.length) {
+      const fn = list.pop();
+      try { if (typeof fn === 'function') fn(); } catch (e) {}
+    }
+  }
+
+  function startPublicListeners(callbacks) {
+    if (!db) return;
+    clearUnsubs(publicUnsubs);
+
+    const unsubShop = db.collection('publicShop').doc('info').onSnapshot(
+      (snap) => {
+        if (snap.exists && callbacks.onPublicShop) {
+          callbacks.onPublicShop(snap.data());
+        }
+      },
+      (err) => { if (callbacks.onError) callbacks.onError(err); }
+    );
+    publicUnsubs.push(unsubShop);
+
+    const unsubOrders = db.collection('publicOrders')
+      .where('status', 'in', PUBLIC_STATUSES)
+      .onSnapshot(
+        (snap) => {
+          const orders = [];
+          snap.forEach((doc) => orders.push(doc.data()));
+          if (callbacks.onPublicOrders) callbacks.onPublicOrders(orders);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      );
+    publicUnsubs.push(unsubOrders);
+  }
+
+  function stopPublicListeners() {
+    clearUnsubs(publicUnsubs);
+  }
+
+  function startAdminListeners(callbacks) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    clearUnsubs(adminUnsubs);
+
+    adminUnsubs.push(
+      db.collection('privateSettings').doc('main').onSnapshot(
+        (snap) => {
+          if (callbacks.onSettings) callbacks.onSettings(snap.exists ? snap.data() : null);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+
+    adminUnsubs.push(
+      db.collection('privateCustomers').onSnapshot(
+        (snap) => {
+          const list = [];
+          snap.forEach((d) => list.push(d.data()));
+          if (callbacks.onCustomers) callbacks.onCustomers(list);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+
+    adminUnsubs.push(
+      db.collection('privateBills').onSnapshot(
+        (snap) => {
+          const list = [];
+          snap.forEach((d) => list.push(d.data()));
+          list.sort((a, b) => (Number(b.billNumber) || 0) - (Number(a.billNumber) || 0));
+          if (callbacks.onBills) callbacks.onBills(list);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+
+    adminUnsubs.push(
+      db.collection('privatePayments').onSnapshot(
+        (snap) => {
+          const list = [];
+          snap.forEach((d) => list.push(d.data()));
+          list.sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+          if (callbacks.onPayments) callbacks.onPayments(list);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+  }
+
+  function stopAdminListeners() {
+    clearUnsubs(adminUnsubs);
+  }
+
+  async function lookupPublicOrder(rawQuery) {
+    if (!db) return null;
+    const cleaned = String(rawQuery || '').trim().replace(/^#/, '');
+    if (!cleaned) return null;
+
+    if (/^\d{1,6}$/.test(cleaned)) {
+      const snap = await db.collection('publicOrders').doc(cleaned).get();
+      if (snap.exists) return [snap.data()];
+      return [];
+    }
+
+    const phoneHash = await hashPhone(cleaned);
+    if (phoneHash) {
+      const qSnap = await db.collection('publicOrders').where('phoneHash', '==', phoneHash).get();
+      const rows = [];
+      qSnap.forEach((d) => rows.push(d.data()));
+      rows.sort((a, b) => (Number(b.billNumber) || 0) - (Number(a.billNumber) || 0));
+      return rows;
+    }
+
+    return [];
+  }
+
+  async function saveSettings(stateObj) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const batch = db.batch();
+    batch.set(db.collection('privateSettings').doc('main'), {
+      shop: stateObj.shop,
+      rates: stateObj.rates,
+      nextBillNumber: Number(stateObj.nextBillNumber) || 1001,
+      soundEnabled: Boolean(stateObj.soundEnabled),
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    batch.set(db.collection('publicShop').doc('info'), toPublicShop(stateObj.shop));
+    await batch.commit();
+  }
+
+  async function saveCustomer(customer) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('privateCustomers').doc(customer.id).set(customer);
+  }
+
+  async function deleteCustomer(customerId) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('privateCustomers').doc(customerId).delete();
+  }
+
+  async function saveBill(bill, extraCustomer, extraPayment, nextBillNumber) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const batch = db.batch();
+    if (extraCustomer) {
+      batch.set(db.collection('privateCustomers').doc(extraCustomer.id), extraCustomer);
+    }
+    batch.set(db.collection('privateBills').doc(bill.id), bill);
+    const pubDoc = await toPublicOrder(bill);
+    batch.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc);
+    if (extraPayment) {
+      batch.set(db.collection('privatePayments').doc(extraPayment.id), extraPayment);
+    }
+    if (nextBillNumber) {
+      batch.set(db.collection('privateSettings').doc('main'), { nextBillNumber: Number(nextBillNumber) }, { merge: true });
+    }
+    await batch.commit();
+  }
+
+  async function updateBillStatus(bill) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const batch = db.batch();
+    batch.update(db.collection('privateBills').doc(bill.id), {
+      status: bill.status,
+      waitingAt: bill.waitingAt || null,
+      processingAt: bill.processingAt || null,
+      completedAt: bill.completedAt || null,
+      deliveredAt: bill.deliveredAt || null,
+      updatedAt: bill.updatedAt
+    });
+    const pubDoc = await toPublicOrder(bill);
+    batch.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc);
+    await batch.commit();
+  }
+
+  async function updateBillPayment(bill) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('privateBills').doc(bill.id).update({
+      paidOnBill: bill.paidOnBill,
+      paymentMode: bill.paymentMode,
+      updatedAt: bill.updatedAt
+    });
+  }
+
+  async function deleteBill(bill, paymentIds) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const batch = db.batch();
+    batch.delete(db.collection('privateBills').doc(bill.id));
+    batch.delete(db.collection('publicOrders').doc(String(bill.billNumber)));
+    (paymentIds || []).forEach((pid) => {
+      batch.delete(db.collection('privatePayments').doc(pid));
+    });
+    await batch.commit();
+  }
+
+  async function savePayment(payment) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('privatePayments').doc(payment.id).set(payment);
+  }
+
+  async function commitOpsInChunks(ops) {
+    const CHUNK = 350;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const batch = db.batch();
+      ops.slice(i, i + CHUNK).forEach((fn) => fn(batch));
+      await batch.commit();
+    }
+  }
+
+  async function uploadFullState(stateObj) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const ops = [];
+    ops.push((b) => b.set(db.collection('privateSettings').doc('main'), {
+      shop: stateObj.shop,
+      rates: stateObj.rates,
+      nextBillNumber: Number(stateObj.nextBillNumber) || 1001,
+      soundEnabled: Boolean(stateObj.soundEnabled),
+      updatedAt: new Date().toISOString()
+    }));
+    ops.push((b) => b.set(db.collection('publicShop').doc('info'), toPublicShop(stateObj.shop)));
+
+    (stateObj.customers || []).forEach((c) => {
+      ops.push((b) => b.set(db.collection('privateCustomers').doc(c.id), c));
+    });
+    for (const bill of (stateObj.bills || [])) {
+      const pubDoc = await toPublicOrder(bill);
+      ops.push((b) => b.set(db.collection('privateBills').doc(bill.id), bill));
+      ops.push((b) => b.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc));
+    }
+    (stateObj.payments || []).forEach((p) => {
+      ops.push((b) => b.set(db.collection('privatePayments').doc(p.id), p));
+    });
+    await commitOpsInChunks(ops);
+  }
+
+  async function clearOrdersAndCustomers(bills, customers, payments, settingsState) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const ops = [];
+    (bills || []).forEach((bill) => {
+      ops.push((b) => b.delete(db.collection('privateBills').doc(bill.id)));
+      ops.push((b) => b.delete(db.collection('publicOrders').doc(String(bill.billNumber))));
+    });
+    (customers || []).forEach((c) => {
+      ops.push((b) => b.delete(db.collection('privateCustomers').doc(c.id)));
+    });
+    (payments || []).forEach((p) => {
+      ops.push((b) => b.delete(db.collection('privatePayments').doc(p.id)));
+    });
+    ops.push((b) => b.set(db.collection('privateSettings').doc('main'), {
+      nextBillNumber: 1001,
+      shop: settingsState.shop,
+      rates: settingsState.rates,
+      soundEnabled: Boolean(settingsState.soundEnabled),
+      updatedAt: new Date().toISOString()
+    }, { merge: true }));
+    await commitOpsInChunks(ops);
+  }
+
+  window.MillCloud = {
+    isConfigured,
+    isReady: () => initialized,
+    getCurrentUser: () => currentUser,
+    isAllowedAdmin,
+    init,
+    onAuthChanged(cb) {
+      if (!auth) return () => {};
+      return auth.onAuthStateChanged((user) => {
+        currentUser = user || null;
+        cb(currentUser, isAllowedAdmin(currentUser));
+      });
+    },
+    async signIn(email, password) {
+      if (!auth) throw new Error('Firebase તૈયાર નથી');
+      const cred = await auth.signInWithEmailAndPassword(email, password);
+      if (!isAllowedAdmin(cred.user)) {
+        await auth.signOut();
+        throw new Error('આ ઈમેલને દુકાનદાર પેનલની પરવાનગી નથી');
+      }
+      return cred.user;
+    },
+    async signOut() {
+      stopAdminListeners();
+      if (auth) await auth.signOut();
+      currentUser = null;
+    },
+    startPublicListeners,
+    stopPublicListeners,
+    startAdminListeners,
+    stopAdminListeners,
+    lookupPublicOrder,
+    saveSettings,
+    saveCustomer,
+    deleteCustomer,
+    saveBill,
+    updateBillStatus,
+    updateBillPayment,
+    deleteBill,
+    savePayment,
+    uploadFullState,
+    clearOrdersAndCustomers,
+    shortPublicName
+  };
+})();

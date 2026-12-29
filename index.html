@@ -28,9 +28,9 @@
             </h1>
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
               <span id="header-shop-tagline">બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ</span>
-              <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--success)]">
+              <span id="cloud-status-badge" class="inline-flex items-center gap-1.5 font-semibold text-[var(--success)]">
                 <span class="live-dot pulse-success"></span>
-                લાઈવ ચાલુ
+                <span id="cloud-status-text">લોકલ મોડ</span>
               </span>
             </div>
           </div>
@@ -99,13 +99,39 @@
             </button>
           </nav>
 
-          <button id="btn-sound-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5 ml-auto" title="ઓર્ડર તૈયાર થાય ત્યારે એલર્ટ અવાજ">
-            <span id="sound-icon">🔔</span>
-            <span id="sound-label">એલર્ટ: ચાલુ</span>
-          </button>
+          <div class="flex items-center gap-1.5 ml-auto">
+            <button id="btn-sound-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="ઓર્ડર તૈયાર થાય ત્યારે એલર્ટ અવાજ">
+              <span id="sound-icon">🔔</span>
+              <span id="sound-label">એલર્ટ: ચાલુ</span>
+            </button>
+            <button id="btn-admin-logout" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5 hidden">લૉગઆઉટ</button>
+          </div>
         </div>
       </div>
     </header>
+
+    <!-- ==================== ADMIN LOGIN GATE (CLOUD MODE) ==================== -->
+    <section id="admin-login-section" class="hidden max-w-md mx-auto bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+      <div class="text-center space-y-1">
+        <h2 class="text-lg font-extrabold text-[var(--foreground)]">દુકાનદાર લોગિન</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">બિલિંગ, ગ્રાહક ખાતું અને લાઈવ સ્ટેટસ બદલવા માટે તમારા Firebase એડમિન ઈમેલ-પાસવર્ડથી લોગિન કરો.</p>
+      </div>
+      <form id="admin-login-form" class="space-y-3">
+        <div>
+          <label for="login-email" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">એડમિન ઈમેલ</label>
+          <input id="login-email" type="email" autocomplete="username" class="app-input" placeholder="shop@gmail.com" required />
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">પાસવર્ડ</label>
+          <input id="login-password" type="password" autocomplete="current-password" class="app-input" placeholder="••••••••" required />
+        </div>
+        <div id="login-error-msg" class="hidden text-xs font-semibold text-[var(--error)]"></div>
+        <button id="btn-login-submit" type="submit" class="app-btn-primary w-full">લોગિન કરો</button>
+      </form>
+      <div class="text-center pt-2 border-t border-[var(--card-border)]">
+        <button id="btn-go-public-tracker" type="button" class="app-btn-ghost text-xs">ગ્રાહક છો? લાઈવ ટ્રેકિંગ જુઓ →</button>
+      </div>
+    </section>
 
     <!-- ==================== ADMIN MODE ==================== -->
     <main id="admin-section" class="space-y-4">
@@ -461,6 +487,15 @@
           </div>
 
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-[var(--foreground)]">ક્લાઉડ લાઈવ ટ્રેકિંગ (Firebase)</h2>
+              <span id="settings-cloud-pill" class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning">લોકલ મોડ</span>
+            </div>
+            <p id="settings-cloud-desc" class="text-xs text-[var(--muted-foreground)]">અત્યારે ડેટા ફક્ત આ જ બ્રાઉઝરમાં સેવ થાય છે. બધા ગ્રાહકોના મોબાઇલ પર લાઈવ ટ્રેકિંગ માટે <code>firebase-config.js</code> માં તમારું ફ્રી Firebase config ઉમેરો (જુઓ <code>FIREBASE_SETUP_HI.md</code>).</p>
+            <button id="btn-upload-local-to-cloud" type="button" class="app-btn-secondary w-full hidden">લોકલ ડેટા Firebase Cloud માં અપલોડ કરો</button>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
             <h2 class="text-base font-bold text-[var(--foreground)]">ડેટા બેકઅપ અને સુરક્ષા</h2>
             <p class="text-xs text-[var(--muted-foreground)]">બધા બિલ, ગ્રાહકો, ખાતું અને લાઈવ ઓર્ડર આ જ બ્રાઉઝરમાં સુરક્ષિત રહે છે.</p>
             <div class="grid grid-cols-2 gap-2">
@@ -703,6 +738,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="./firebase-config.js"></script>
+  <script src="./cloud.js"></script>
   <script>
     (function () {
       'use strict';
@@ -932,6 +969,13 @@
       }
 
       let state = loadState();
+      let cloudEnabled = Boolean(window.MillCloud && window.MillCloud.isConfigured());
+      let cloudReady = false;
+      let cloudUser = null;
+      let cloudIsAdmin = false;
+      let cloudPublicShop = null;
+      let cloudPublicOrders = [];
+      let cloudLookupState = { query: '', loading: false, results: null };
       let appMode = 'admin';
       let adminTab = 'billing';
       let customerFilter = 'all';
@@ -944,6 +988,18 @@
       let confirmCallback = null;
       let toastTimer = null;
       let draftRows = [createDraftRow(state.rates[0])];
+
+      function isCloudAdmin() {
+        return Boolean(cloudEnabled && cloudReady && cloudIsAdmin && cloudUser);
+      }
+
+      function cloudSafeRun(promise, errLabel) {
+        if (!promise || typeof promise.catch !== 'function') return;
+        promise.catch((err) => {
+          console.error(errLabel || 'Cloud sync error:', err);
+          showToast((errLabel || 'Cloud સિંક ભૂલ') + ': ' + (err && err.message ? err.message : ''));
+        });
+      }
 
       function saveState(broadcast) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -1106,9 +1162,27 @@
 
       // ==================== HEADER, MODE & TABS ====================
       function renderHeader() {
-        document.getElementById('header-shop-name').textContent = state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
-        document.getElementById('header-shop-tagline').textContent = state.shop.tagline || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ';
-        document.title = (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — બિલિંગ અને લાઈવ ટ્રેકિંગ';
+        const displayShop = (appMode === 'customer' && cloudEnabled && !isCloudAdmin() && cloudPublicShop) ? cloudPublicShop : state.shop;
+        document.getElementById('header-shop-name').textContent = displayShop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
+        document.getElementById('header-shop-tagline').textContent = displayShop.tagline || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ';
+        document.title = (displayShop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — બિલિંગ અને લાઈવ ટ્રેકિંગ';
+
+        const cText = document.getElementById('cloud-status-text');
+        const cBadge = document.getElementById('cloud-status-badge');
+        if (cText && cBadge) {
+          if (cloudEnabled && cloudReady) {
+            cText.textContent = isCloudAdmin() ? 'ક્લાઉડ લાઈવ (એડમિન)' : 'ક્લાઉડ લાઈવ';
+            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--success)]';
+          } else if (cloudEnabled && !cloudReady) {
+            cText.textContent = 'ક્લાઉડ જોડાઈ રહ્યું છે...';
+            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--warning)]';
+          } else {
+            cText.textContent = 'લોકલ મોડ';
+            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--muted-foreground)]';
+          }
+        }
+        const logoutBtn = document.getElementById('btn-admin-logout');
+        if (logoutBtn) logoutBtn.classList.toggle('hidden', !isCloudAdmin());
 
         const activeCount = state.bills.filter(b => b.status === 'waiting' || b.status === 'processing').length;
         document.getElementById('stat-today-sales').textContent = formatINR(getTodaySales());
@@ -1123,13 +1197,16 @@
 
       function setMode(mode) {
         appMode = mode;
+        const needsLogin = (mode === 'admin' && cloudEnabled && !isCloudAdmin());
         document.getElementById('mode-btn-admin').classList.toggle('active', mode === 'admin');
         document.getElementById('mode-btn-customer').classList.toggle('active', mode === 'customer');
-        document.getElementById('admin-nav-bar').classList.toggle('hidden', mode !== 'admin');
-        document.getElementById('admin-section').classList.toggle('hidden', mode !== 'admin');
+        document.getElementById('admin-login-section').classList.toggle('hidden', !needsLogin);
+        document.getElementById('admin-nav-bar').classList.toggle('hidden', mode !== 'admin' || needsLogin);
+        document.getElementById('admin-section').classList.toggle('hidden', mode !== 'admin' || needsLogin);
         document.getElementById('customer-section').classList.toggle('hidden', mode !== 'customer');
+        renderHeader();
         if (mode === 'customer') renderCustomerLiveView();
-        else switchAdminTab(adminTab);
+        else if (!needsLogin) switchAdminTab(adminTab);
       }
 
       function switchAdminTab(tab) {
@@ -1360,6 +1437,7 @@
         const t = computeDraftTotals();
         let cid = document.getElementById('bill-customer-select').value;
         let customer = cid ? getCustomerById(cid) : null;
+        let createdCustomerForCloud = null;
         let custName = customer ? customer.name : document.getElementById('walkin-name').value.trim();
         const custPhone = customer ? customer.phone : document.getElementById('walkin-phone').value.trim();
         const custAddress = customer ? customer.address : '';
@@ -1367,6 +1445,7 @@
         if (!customer && custName && document.getElementById('walkin-save-customer').checked) {
           cid = uid('cust');
           customer = { id: cid, name: custName, phone: custPhone, address: '', openingBalance: 0, note: '', createdAt: getTodayISO() };
+          createdCustomerForCloud = customer;
           state.customers.unshift(customer);
         }
         if (!custName) custName = 'રોકડ ગ્રાહક';
@@ -1419,8 +1498,9 @@
 
         state.bills.unshift(bill);
 
+        let settledPaymentObj = null;
         if (customer && settledOldOnBill > 0) {
-          state.payments.unshift({
+          settledPaymentObj = {
             id: uid('pay'),
             customerId: customer.id,
             billId: bill.id,
@@ -1429,11 +1509,15 @@
             amount: settledOldOnBill,
             mode: currentPaymentMode === 'online' ? 'ઓનલાઇન / UPI' : 'રોકડ',
             note: 'અગાઉની બાકી જમા (બિલ #' + billNumber + ' સાથે)'
-          });
+          };
+          state.payments.unshift(settledPaymentObj);
         }
 
         trackedQuery = String(billNumber);
         saveState(true);
+        if (isCloudAdmin()) {
+          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, state.nextBillNumber), 'બિલ Cloud સેવ ભૂલ');
+        }
         renderHeader();
         showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
         resetBillForm();
@@ -1453,6 +1537,9 @@
         if (newStatus === 'delivered') { if (!b.completedAt) b.completedAt = ts; b.deliveredAt = ts; }
 
         saveState(true);
+        if (isCloudAdmin()) {
+          cloudSafeRun(window.MillCloud.updateBillStatus(b), 'સ્ટેટસ Cloud અપડેટ ભૂલ');
+        }
         renderHeader();
         if (adminTab === 'tracker') renderAdminOrders();
         if (adminTab === 'history') renderHistory();
@@ -1534,9 +1621,15 @@
       }
 
       // ==================== CUSTOMER LIVE TRACKING VIEW ====================
+      function getLivePublicList() {
+        if (cloudEnabled && !isCloudAdmin()) return cloudPublicOrders;
+        return state.bills.filter(b => b.status !== 'delivered');
+      }
+
       function renderCustomerLiveView() {
         document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(nowISO());
-        const activeOrders = state.bills.filter(b => b.status !== 'delivered').sort((a, b) => a.billNumber - b.billNumber);
+        const useCloudPublic = Boolean(cloudEnabled && !isCloudAdmin());
+        const activeOrders = getLivePublicList().filter(b => b.status !== 'delivered').sort((a, b) => a.billNumber - b.billNumber);
 
         const quickEl = document.getElementById('quick-track-tokens');
         quickEl.innerHTML = activeOrders.length
@@ -1552,6 +1645,29 @@
 
         if (!q) {
           resultEl.innerHTML = '';
+        } else if (useCloudPublic) {
+          const activeHit = activeOrders.find(b => String(b.billNumber) === q);
+          if (activeHit) {
+            resultEl.innerHTML = buildTrackedOrderCard(activeHit, true);
+          } else if (cloudLookupState.loading && cloudLookupState.query === q) {
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--card-border)] p-5 text-center text-sm text-[var(--muted-foreground)]">ઓર્ડર શોધાઈ રહ્યો છે...</div>';
+          } else if (cloudLookupState.query === q && Array.isArray(cloudLookupState.results)) {
+            if (cloudLookupState.results.length === 0) {
+              resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1"><div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div><div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર અથવા પૂરો 10 અંકનો મોબાઇલ નંબર નાખો.</div></div>';
+            } else {
+              resultEl.innerHTML = buildTrackedOrderCard(cloudLookupState.results[0], true);
+            }
+          } else if (cloudReady) {
+            cloudLookupState = { query: q, loading: true, results: null };
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--card-border)] p-5 text-center text-sm text-[var(--muted-foreground)]">ઓર્ડર શોધાઈ રહ્યો છે...</div>';
+            window.MillCloud.lookupPublicOrder(q).then((rows) => {
+              cloudLookupState = { query: q, loading: false, results: rows || [] };
+              if (appMode === 'customer') renderCustomerLiveView();
+            }).catch(() => {
+              cloudLookupState = { query: q, loading: false, results: [] };
+              if (appMode === 'customer') renderCustomerLiveView();
+            });
+          }
         } else {
           const digits = q.replace(/\D/g, '');
           const matches = state.bills.filter(b =>
@@ -1563,13 +1679,14 @@
             resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1"><div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div><div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર તપાસો અથવા નીચે લાઈવ ટોકન બોર્ડમાંથી પસંદ કરો.</div></div>';
           } else {
             const bill = matches.sort((a, b) => b.billNumber - a.billNumber)[0];
-            resultEl.innerHTML = buildTrackedOrderCard(bill);
+            resultEl.innerHTML = buildTrackedOrderCard(bill, false);
           }
         }
 
-        const proc = state.bills.filter(b => b.status === 'processing').sort((a, b) => a.billNumber - b.billNumber);
-        const wait = state.bills.filter(b => b.status === 'waiting').sort((a, b) => a.billNumber - b.billNumber);
-        const comp = state.bills.filter(b => b.status === 'completed').sort((a, b) => b.billNumber - a.billNumber);
+        const sourceForBoard = useCloudPublic ? cloudPublicOrders : state.bills;
+        const proc = sourceForBoard.filter(b => b.status === 'processing').sort((a, b) => a.billNumber - b.billNumber);
+        const wait = sourceForBoard.filter(b => b.status === 'waiting').sort((a, b) => a.billNumber - b.billNumber);
+        const comp = sourceForBoard.filter(b => b.status === 'completed').sort((a, b) => b.billNumber - a.billNumber);
 
         document.getElementById('board-count-processing').textContent = String(proc.length);
         document.getElementById('board-count-waiting').textContent = String(wait.length);
@@ -1585,22 +1702,29 @@
         return orders.map(b => {
           const selected = String(b.billNumber) === String(trackedQuery).trim().replace(/^#/, '');
           const m = STATUS_META[b.status || 'waiting'];
+          const qtyVal = b.totalQty !== undefined ? b.totalQty : getBillTotalQty(b);
+          const nameVal = b.shortName || getShortPublicName(b.customerName);
+          const itemLine = Array.isArray(b.itemNames) ? b.itemNames.join(', ') : (b.items || []).map(i => i.name).join(', ');
           return (
             '<button type="button" class="w-full text-left rounded-xl p-3 border transition cursor-pointer ' +
             (selected ? 'border-[var(--primary)] soft-primary' : 'border-[var(--card-border)] surface-muted hover:border-[var(--primary)]') +
             '" data-quick-track="' + b.billNumber + '">' +
-            '  <div class="flex items-center justify-between gap-2"><span class="text-lg font-extrabold tabular-nums">#' + b.billNumber + '</span><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + m.cls + '">' + formatNum(getBillTotalQty(b)) + ' કિલો</span></div>' +
-            '  <div class="text-sm font-semibold mt-0.5 truncate">' + escapeHtml(getShortPublicName(b.customerName)) + '</div>' +
-            '  <div class="text-xs text-[var(--muted-foreground)] truncate">' + escapeHtml((b.items || []).map(i => i.name).join(', ')) + '</div>' +
+            '  <div class="flex items-center justify-between gap-2"><span class="text-lg font-extrabold tabular-nums">#' + b.billNumber + '</span><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + m.cls + '">' + formatNum(qtyVal) + ' કિલો</span></div>' +
+            '  <div class="text-sm font-semibold mt-0.5 truncate">' + escapeHtml(nameVal) + '</div>' +
+            '  <div class="text-xs text-[var(--muted-foreground)] truncate">' + escapeHtml(itemLine) + '</div>' +
             '</button>'
           );
         }).join('');
       }
 
-      function buildTrackedOrderCard(bill) {
+      function buildTrackedOrderCard(bill, isPublicView) {
         const m = STATUS_META[bill.status || 'waiting'];
-        const ahead = getQueueAhead(bill);
-        const paySt = getBillPayStatus(bill);
+        const boardSource = (cloudEnabled && !isCloudAdmin()) ? cloudPublicOrders : state.bills;
+        const ahead = bill.status === 'waiting'
+          ? boardSource.filter(x => x.status === 'waiting' && x.billNumber < bill.billNumber).length + boardSource.filter(x => x.status === 'processing').length
+          : 0;
+        const paySt = isPublicView ? null : getBillPayStatus(bill);
+        const dispName = isPublicView ? (bill.shortName || getShortPublicName(bill.customerName)) : bill.customerName;
         const steps = [
           { key: 'waiting', title: 'વેઇટિંગમાં', sub: bill.waitingAt ? formatTimeGU(bill.waitingAt) : 'કતારમાં', done: true, active: bill.status === 'waiting' },
           { key: 'processing', title: 'પ્રોસેસિંગમાં', sub: bill.processingAt ? formatTimeGU(bill.processingAt) : 'દળણાઈ બાકી', done: ['processing', 'completed', 'delivered'].includes(bill.status), active: bill.status === 'processing' },
@@ -1610,7 +1734,7 @@
         return (
           '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
           '  <div class="flex flex-wrap items-start justify-between gap-3">' +
-          '    <div><div class="text-xs font-semibold text-[var(--muted-foreground)]">બિલ / ટોકન નંબર</div><div class="flex items-center gap-2.5 mt-0.5"><span class="text-3xl font-extrabold tabular-nums">#' + bill.billNumber + '</span><span class="text-base font-bold">' + escapeHtml(bill.customerName) + '</span></div></div>' +
+          '    <div><div class="text-xs font-semibold text-[var(--muted-foreground)]">બિલ / ટોકન નંબર</div><div class="flex items-center gap-2.5 mt-0.5"><span class="text-3xl font-extrabold tabular-nums">#' + bill.billNumber + '</span><span class="text-base font-bold">' + escapeHtml(dispName) + '</span></div></div>' +
           '    <span class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ' + m.cls + '">' +
                  (bill.status === 'processing' ? '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;"></span>' : '') + m.label + '</span>' +
           '  </div>' +
@@ -1632,10 +1756,12 @@
           '    </div>' +
           '  </div>' +
           '  <div class="rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-3.5 space-y-2 text-sm">' +
-          '    <div class="text-xs font-bold text-[var(--muted-foreground)]">બિલ / ઓર્ડર વિગત</div>' +
-               (bill.items || []).map(i => '<div class="flex justify-between gap-2 text-xs sm:text-sm"><span>' + escapeHtml(i.name) + ' (' + formatNum(i.qty) + ' ' + escapeHtml(i.unit) + ' × ₹' + formatNum(i.rate) + ')</span><span class="font-bold tabular-nums">' + formatINR(i.amount) + '</span></div>').join('') +
-          '    <div class="flex justify-between pt-2 border-t border-[var(--card-border)] font-bold"><span>કુલ બિલ</span><span class="tabular-nums text-[var(--primary)]">' + formatINR(bill.currentTotal) + (paySt.due <= 0.01 ? ' <span class="text-xs text-[var(--success)]">(જમા)</span>' : ' <span class="text-xs text-[var(--error)]">(બાકી ' + formatINR(paySt.due) + ')</span>') + '</span></div>' +
-               (bill.note ? '<div class="text-xs text-[var(--muted-foreground)]">નોંધ: ' + escapeHtml(bill.note) + '</div>' : '') +
+          '    <div class="text-xs font-bold text-[var(--muted-foreground)]">' + (isPublicView ? 'ઓર્ડર વિગત' : 'બિલ / ઓર્ડર વિગત') + '</div>' +
+               (isPublicView
+                 ? '<div class="text-sm font-medium">' + escapeHtml(bill.itemsSummary || '') + '</div><div class="text-xs text-[var(--muted-foreground)]">કુલ વજન: <strong class="tabular-nums">' + formatNum(bill.totalQty || 0) + ' કિલો</strong>' + (bill.date ? ' • તારીખ: ' + formatDateGU(bill.date) : '') + '</div>'
+                 : (bill.items || []).map(i => '<div class="flex justify-between gap-2 text-xs sm:text-sm"><span>' + escapeHtml(i.name) + ' (' + formatNum(i.qty) + ' ' + escapeHtml(i.unit) + ' × ₹' + formatNum(i.rate) + ')</span><span class="font-bold tabular-nums">' + formatINR(i.amount) + '</span></div>').join('') +
+                   '<div class="flex justify-between pt-2 border-t border-[var(--card-border)] font-bold"><span>કુલ બિલ</span><span class="tabular-nums text-[var(--primary)]">' + formatINR(bill.currentTotal) + (paySt.due <= 0.01 ? ' <span class="text-xs text-[var(--success)]">(જમા)</span>' : ' <span class="text-xs text-[var(--error)]">(બાકી ' + formatINR(paySt.due) + ')</span>') + '</span></div>' +
+                   (bill.note ? '<div class="text-xs text-[var(--muted-foreground)]">નોંધ: ' + escapeHtml(bill.note) + '</div>' : '')) +
           '  </div>' +
           '</div>'
         );
@@ -1893,6 +2019,22 @@
 
       // ==================== SETTINGS & EXPORT ====================
       function renderSettings() {
+        const pill = document.getElementById('settings-cloud-pill');
+        const desc = document.getElementById('settings-cloud-desc');
+        const upBtn = document.getElementById('btn-upload-local-to-cloud');
+        if (pill && desc && upBtn) {
+          if (isCloudAdmin()) {
+            pill.className = 'px-2 py-0.5 rounded-full text-xs font-bold soft-success';
+            pill.textContent = 'જોડાયેલું છે';
+            desc.textContent = 'Firebase લાઈવ સિંક ચાલુ છે (' + (cloudUser.email || 'એડમિન') + '). ગ્રાહકો તેમના મોબાઇલ પરથી લાઈવ સ્ટેટસ જોઈ શકે છે.';
+            upBtn.classList.remove('hidden');
+          } else {
+            pill.className = 'px-2 py-0.5 rounded-full text-xs font-bold soft-warning';
+            pill.textContent = 'લોકલ મોડ';
+            desc.innerHTML = 'અત્યારે ડેટા ફક્ત આ જ બ્રાઉઝરમાં સેવ થાય છે. બધા ગ્રાહકોના મોબાઇલ પર લાઈવ ટ્રેકિંગ માટે <code>firebase-config.js</code> માં તમારું ફ્રી Firebase config ઉમેરો (જુઓ <code>FIREBASE_SETUP_HI.md</code>).';
+            upBtn.classList.add('hidden');
+          }
+        }
         document.getElementById('set-shop-name').value = state.shop.name || '';
         document.getElementById('set-shop-tagline').value = state.shop.tagline || '';
         document.getElementById('set-shop-phone').value = state.shop.phone || '';
@@ -1931,7 +2073,9 @@
 
         document.getElementById('btn-sound-toggle').addEventListener('click', () => {
           state.soundEnabled = !state.soundEnabled;
-          saveState(false); renderHeader();
+          saveState(false);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સેટિંગ્સ Cloud ભૂલ');
+          renderHeader();
           showToast(state.soundEnabled ? 'એલર્ટ અવાજ ચાલુ' : 'એલર્ટ અવાજ બંધ');
         });
 
@@ -2028,6 +2172,7 @@
         document.getElementById('track-search-form').addEventListener('submit', (e) => {
           e.preventDefault();
           trackedQuery = document.getElementById('track-query-input').value.trim();
+          cloudLookupState = { query: '', loading: false, results: null };
           renderCustomerLiveView();
         });
         document.getElementById('customer-section').addEventListener('click', (e) => {
@@ -2066,7 +2211,9 @@
             if (!c) return;
             askConfirm('ગ્રાહક દૂર કરવો છે?', 'શું તમે "' + c.name + '" ને ગ્રાહક લિસ્ટમાંથી દૂર કરવા માંગો છો? (જૂના બિલ રેકોર્ડમાં રહેશે.)', () => {
               state.customers = state.customers.filter(x => x.id !== cid);
-              saveState(true); renderHeader(); renderCustomers(); renderCustomerDropdown('');
+              saveState(true);
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteCustomer(cid), 'ગ્રાહક Cloud દૂર ભૂલ');
+              renderHeader(); renderCustomers(); renderCustomerDropdown('');
               showToast('ગ્રાહક દૂર કરી દેવામાં આવ્યો');
             });
           }
@@ -2092,7 +2239,12 @@
             state.customers.unshift({ id: savedId, name, phone, address, openingBalance: opening, note, createdAt: getTodayISO() });
             showToast('નવો ગ્રાહક "' + name + '" ઉમેરાઈ ગયો!');
           }
-          saveState(true); closeModal('customer-modal'); renderHeader(); renderCustomers();
+          saveState(true);
+          if (isCloudAdmin()) {
+            const custObj = getCustomerById(savedId);
+            if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj), 'ગ્રાહક Cloud સેવ ભૂલ');
+          }
+          closeModal('customer-modal'); renderHeader(); renderCustomers();
           if (adminTab === 'billing') renderCustomerDropdown(savedId);
         });
 
@@ -2113,10 +2265,13 @@
             b.paidOnBill = round2(round2(b.paidOnBill) + payAmt);
             b.paymentMode = getBillPayStatus(b).due <= 0.01 ? (mode.includes('UPI') ? 'online' : 'cash') : 'partial';
             b.updatedAt = nowISO();
+            if (isCloudAdmin()) cloudSafeRun(window.MillCloud.updateBillPayment(b), 'પેમેન્ટ Cloud ભૂલ');
             showToast('બિલ #' + b.billNumber + ' માં ' + formatINR(payAmt) + ' જમા થયા');
           } else if (cid) {
             const payAmt = Math.min(amt, getCustomerStats(cid).balance);
-            state.payments.unshift({ id: uid('pay'), customerId: cid, billId: null, date: getTodayISO(), createdAt: nowISO(), amount: payAmt, mode, note: note || 'ઉધાર જમા' });
+            const pObj = { id: uid('pay'), customerId: cid, billId: null, date: getTodayISO(), createdAt: nowISO(), amount: payAmt, mode, note: note || 'ઉધાર જમા' };
+            state.payments.unshift(pObj);
+            if (isCloudAdmin()) cloudSafeRun(window.MillCloud.savePayment(pObj), 'જમા Cloud ભૂલ');
             showToast(formatINR(payAmt) + ' ઉધાર ખાતામાં જમા થયા!');
           }
           saveState(true); closeModal('payment-modal'); renderHeader();
@@ -2147,9 +2302,12 @@
             const b = state.bills.find(x => x.id === bid);
             if (!b) return;
             askConfirm('બિલ દૂર કરવું છે?', 'શું તમે બિલ #' + b.billNumber + ' (' + b.customerName + ') ને કાયમ માટે દૂર કરવા માંગો છો?', () => {
+              const linkedPids = state.payments.filter(p => p.billId === bid).map(p => p.id);
               state.bills = state.bills.filter(x => x.id !== bid);
               state.payments = state.payments.filter(p => p.billId !== bid);
-              saveState(true); renderHeader(); renderHistory(); renderAdminOrders();
+              saveState(true);
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteBill(b, linkedPids), 'બિલ Cloud દૂર ભૂલ');
+              renderHeader(); renderHistory(); renderAdminOrders();
               showToast('બિલ #' + b.billNumber + ' દૂર કરી દેવામાં આવ્યું');
             });
           }
@@ -2187,7 +2345,9 @@
           state.shop.phone = document.getElementById('set-shop-phone').value.trim();
           state.shop.address = document.getElementById('set-shop-address').value.trim();
           state.shop.footer = document.getElementById('set-shop-footer').value.trim() || 'આભાર! ફરી પધારજો.';
-          saveState(true); renderHeader(); showToast('દુકાનની માહિતી સેવ થઈ ગઈ');
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સેટિંગ્સ Cloud ભૂલ');
+          renderHeader(); showToast('દુકાનની માહિતી સેવ થઈ ગઈ');
         });
         document.getElementById('add-rate-form').addEventListener('submit', (e) => {
           e.preventDefault();
@@ -2196,7 +2356,9 @@
           const rate = Math.max(0, round2(document.getElementById('new-rate-price').value));
           if (!name) return;
           state.rates.push({ id: uid('rate'), name, unit, rate });
-          saveState(true); e.target.reset(); renderSettings(); showToast('"' + name + '" રેટ લિસ્ટમાં ઉમેરાઈ ગયું');
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'રેટ Cloud ભૂલ');
+          e.target.reset(); renderSettings(); showToast('"' + name + '" રેટ લિસ્ટમાં ઉમેરાઈ ગયું');
         });
         document.getElementById('rate-list-container').addEventListener('change', (e) => {
           const rid = e.target.getAttribute('data-edit-rate');
@@ -2204,14 +2366,18 @@
           const item = state.rates.find(r => r.id === rid);
           if (!item) return;
           item.rate = Math.max(0, round2(e.target.value));
-          saveState(true); showToast(item.name + ' નો નવો ભાવ: ' + formatINR(item.rate));
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'રેટ Cloud ભૂલ');
+          showToast(item.name + ' નો નવો ભાવ: ' + formatINR(item.rate));
         });
         document.getElementById('rate-list-container').addEventListener('click', (e) => {
           const del = e.target.closest('[data-del-rate]');
           if (!del) return;
           if (state.rates.length <= 1) { showToast('ઓછામાં ઓછી એક વસ્તુ રહેવી જરૂરી છે'); return; }
           state.rates = state.rates.filter(r => r.id !== del.getAttribute('data-del-rate'));
-          saveState(true); renderSettings(); showToast('વસ્તુ દૂર કરી દેવામાં આવી');
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'રેટ Cloud ભૂલ');
+          renderSettings(); showToast('વસ્તુ દૂર કરી દેવામાં આવી');
         });
         document.getElementById('btn-backup-export').addEventListener('click', () => {
           const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -2227,7 +2393,9 @@
             try {
               const p = JSON.parse(ev.target.result);
               if (!p || !p.bills || !p.customers || !p.rates) { showToast('સાચી બેકઅપ ફાઇલ પસંદ કરો'); return; }
-              state = p; saveState(true); renderHeader(); renderSettings(); renderCustomerDropdown('');
+              state = p; saveState(true);
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.uploadFullState(state), 'બેકઅપ Cloud અપલોડ ભૂલ');
+              renderHeader(); renderSettings(); renderCustomerDropdown('');
               showToast('બેકઅપ પાછો આવી ગયો!');
             } catch (err) { showToast('ફાઇલ વાંચવામાં ભૂલ આવી'); }
           };
@@ -2235,8 +2403,11 @@
         });
         document.getElementById('btn-clear-all').addEventListener('click', () => {
           askConfirm('બધા બિલ અને ગ્રાહકો સાફ કરવા છે?', 'બધા ગ્રાહકો, બિલ, ખાતું અને લાઈવ ઓર્ડર દૂર થઈ જશે. રેટ લિસ્ટ અને દુકાનનું નામ સુરક્ષિત રહેશે.', () => {
+            const oldBills = state.bills.slice(), oldCusts = state.customers.slice(), oldPays = state.payments.slice();
             state.customers = []; state.bills = []; state.payments = []; state.nextBillNumber = 1001; trackedQuery = '';
-            saveState(true); renderHeader(); resetBillForm(); showToast('બધા બિલ અને ગ્રાહકો સાફ થઈ ગયા');
+            saveState(true);
+            if (isCloudAdmin()) cloudSafeRun(window.MillCloud.clearOrdersAndCustomers(oldBills, oldCusts, oldPays, state), 'Cloud સાફ ભૂલ');
+            renderHeader(); resetBillForm(); showToast('બધા બિલ અને ગ્રાહકો સાફ થઈ ગયા');
           }, 'હા, સાફ કરો');
         });
 
@@ -2245,6 +2416,51 @@
         document.querySelectorAll('.modal-backdrop').forEach(bd => bd.addEventListener('click', (e) => { if (e.target === bd) bd.classList.add('hidden'); }));
         document.getElementById('btn-confirm-cancel').addEventListener('click', () => { confirmCallback = null; closeModal('confirm-modal'); });
         document.getElementById('btn-confirm-ok').addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirm-modal'); if (cb) cb(); });
+        // Cloud Admin Login / Logout / Upload Local Data
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('login-email').value.trim();
+          const pwd = document.getElementById('login-password').value;
+          const errEl = document.getElementById('login-error-msg');
+          const submitBtn = document.getElementById('btn-login-submit');
+          errEl.classList.add('hidden');
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'લોગિન થઈ રહ્યું છે...';
+          try {
+            await window.MillCloud.signIn(email, pwd);
+            showToast('લોગિન સફળ!');
+          } catch (err) {
+            errEl.textContent = (err && err.message) ? err.message : 'ઈમેલ અથવા પાસવર્ડ ખોટો છે';
+            errEl.classList.remove('hidden');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'લોગિન કરો';
+          }
+        });
+        document.getElementById('btn-admin-logout').addEventListener('click', async () => {
+          await window.MillCloud.signOut();
+          showToast('લૉગઆઉટ થઈ ગયું');
+          setMode('customer');
+        });
+        document.getElementById('btn-go-public-tracker').addEventListener('click', () => setMode('customer'));
+        document.getElementById('btn-upload-local-to-cloud').addEventListener('click', async () => {
+          if (!isCloudAdmin()) return;
+          const localSnap = loadState();
+          askConfirm(
+            'લોકલ ડેટા Cloud માં અપલોડ કરવો છે?',
+            'આ બ્રાઉઝરના બધા બિલ (' + localSnap.bills.length + '), ગ્રાહકો (' + localSnap.customers.length + ') અને રેટ લિસ્ટ Firebase Cloud માં મોકલવામાં આવશે.',
+            async () => {
+              try {
+                await window.MillCloud.uploadFullState(localSnap);
+                showToast('બધો ડેટા Firebase Cloud માં અપલોડ થઈ ગયો!');
+              } catch (err) {
+                showToast('અપલોડ ભૂલ: ' + (err && err.message ? err.message : ''));
+              }
+            },
+            'હા, અપલોડ કરો'
+          );
+        });
+
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
       }
 
@@ -2273,6 +2489,81 @@
         } catch (e) {}
       }
 
+      async function bootstrapCloud() {
+        if (!cloudEnabled) return;
+        try {
+          await window.MillCloud.init();
+          cloudReady = true;
+          renderHeader();
+
+          window.MillCloud.startPublicListeners({
+            onPublicShop: (shopInfo) => {
+              cloudPublicShop = shopInfo;
+              renderHeader();
+            },
+            onPublicOrders: (orders) => {
+              cloudPublicOrders = orders;
+              if (appMode === 'customer') renderCustomerLiveView();
+            },
+            onError: (err) => console.warn('Public cloud listener:', err)
+          });
+
+          window.MillCloud.onAuthChanged((user, allowed) => {
+            cloudUser = user;
+            cloudIsAdmin = Boolean(user && allowed);
+            if (cloudIsAdmin) {
+              window.MillCloud.startAdminListeners({
+                onSettings: (cfg) => {
+                  if (!cfg) return;
+                  if (cfg.shop) state.shop = Object.assign(state.shop, cfg.shop);
+                  if (Array.isArray(cfg.rates) && cfg.rates.length) state.rates = cfg.rates;
+                  if (cfg.nextBillNumber) state.nextBillNumber = Math.max(Number(state.nextBillNumber) || 1001, Number(cfg.nextBillNumber));
+                  if (typeof cfg.soundEnabled === 'boolean') state.soundEnabled = cfg.soundEnabled;
+                  renderHeader();
+                  if (adminTab === 'settings') renderSettings();
+                },
+                onCustomers: (list) => {
+                  state.customers = list;
+                  renderHeader();
+                  if (adminTab === 'customers') renderCustomers();
+                  if (adminTab === 'billing') renderCustomerDropdown(document.getElementById('bill-customer-select').value);
+                },
+                onBills: (list) => {
+                  state.bills = list;
+                  const maxNo = list.reduce((m, b) => Math.max(m, Number(b.billNumber) || 0), 1000);
+                  if (maxNo >= state.nextBillNumber) state.nextBillNumber = maxNo + 1;
+                  renderHeader();
+                  if (adminTab === 'tracker') renderAdminOrders();
+                  if (adminTab === 'history') renderHistory();
+                  if (adminTab === 'customers') renderCustomers();
+                  if (appMode === 'customer') renderCustomerLiveView();
+                },
+                onPayments: (list) => {
+                  state.payments = list;
+                  renderHeader();
+                  if (adminTab === 'customers') renderCustomers();
+                  if (adminTab === 'billing') updateSelectedCustomerUI();
+                },
+                onError: (err) => {
+                  console.warn('Admin cloud listener:', err);
+                  showToast('Cloud ડેટા વાંચવામાં ભૂલ: Firestore Rules તપાસો');
+                }
+              });
+            } else {
+              window.MillCloud.stopAdminListeners();
+            }
+            setMode(appMode);
+          });
+
+          setMode(appMode);
+        } catch (err) {
+          cloudReady = false;
+          renderHeader();
+          console.error('Firebase init failed:', err);
+          showToast('Firebase કનેક્ટ થઈ શક્યું નહીં — લોકલ મોડ ચાલુ છે');
+        }
+      }
+
       function init() {
         document.getElementById('bill-date').value = getTodayISO();
         renderHeader();
@@ -2281,6 +2572,7 @@
         updateBillSummary();
         bindEvents();
         checkUrlTrackParam();
+        bootstrapCloud();
       }
       init();
 
