@@ -2250,10 +2250,26 @@
 
       function checkUrlTrackParam() {
         try {
-          const p = new URLSearchParams(window.location.search).get('track');
+          const sp = new URLSearchParams(window.location.search);
+          const p = sp.get('track');
+          const mode = sp.get('mode');
+          if (sp.has('track') && (!p || p === 'all' || p === 'board')) {
+            trackedQuery = '';
+            setMode('customer');
+            return;
+          }
+          if (mode === 'customer' || mode === 'live' || mode === 'track') {
+            trackedQuery = p || '';
+            setMode('customer');
+            return;
+          }
           if (p) { trackedQuery = p; setMode('customer'); return; }
           const h = (window.location.hash || '').match(/track=([^&]+)/);
-          if (h && h[1]) { trackedQuery = decodeURIComponent(h[1]); setMode('customer'); }
+          if (h && h[1]) {
+            const hv = decodeURIComponent(h[1]);
+            trackedQuery = (hv === 'all' || hv === 'board') ? '' : hv;
+            setMode('customer');
+          }
         } catch (e) {}
       }
 
