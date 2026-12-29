@@ -1,11 +1,13 @@
-const CACHE_NAME = 'bismillah-flour-mill-v4';
+const CACHE_NAME = 'bismillah-flour-mill-v5';
 const ASSETS = [
   './',
   './index.html',
+  './track.html',
   './styles.css',
   './firebase-config.js',
   './cloud.js',
   './manifest.json',
+  './track-manifest.json',
   './icon-192.png',
   './icon-512.png'
 ];
@@ -31,7 +33,6 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
 
-  // Network-first for HTML & firebase-config.js so live updates & config changes appear immediately
   const isFresh = reqUrl.pathname.endsWith('.html') ||
     reqUrl.pathname.endsWith('/') ||
     reqUrl.pathname.endsWith('firebase-config.js') ||

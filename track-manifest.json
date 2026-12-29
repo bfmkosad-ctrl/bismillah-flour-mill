@@ -1,0 +1,26 @@
+{
+  "name": "બિસ્મિલ્લાહ ફ્લોર મિલ — લાઈવ ટ્રેકિંગ",
+  "short_name": "લાઈવ ટ્રેકિંગ",
+  "description": "બિસ્મિલ્લાહ ફ્લોર મિલ પર તમારા ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ.",
+  "lang": "gu",
+  "start_url": "./track.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f4ef",
+  "theme_color": "#0f5132",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

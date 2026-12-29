@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>બિસ્મિલ્લાહ ફ્લોર મિલ — લાઈવ ઓર્ડર ટ્રેકિંગ</title>
+  <meta name="description" content="બિસ્મિલ્લાહ ફ્લોર મિલ પર તમારા દળણાના ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ — વેઇટિંગમાં, પ્રોસેસિંગમાં કે તૈયાર." />
+  <meta name="theme-color" content="#0f5132" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="લાઈવ ટ્રેકિંગ" />
+  <link rel="manifest" href="./track-manifest.json" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- Customer-Only Clean Header (NO Admin / Login / Billing buttons) -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border border-[var(--card-border)] shrink-0 overflow-hidden shadow-sm">
+            <img src="./icon-192.png" alt="બિસ્મિલ્લાહ ફ્લોર મિલ" class="brand-icon" />
+          </div>
+          <div class="min-w-0">
+            <h1 id="shop-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--foreground)] leading-snug">
+              બિસ્મિલ્લાહ ફ્લોર મિલ
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
+              <span id="shop-tagline">લાઈવ ઓર્ડર ટ્રેકિંગ</span>
+              <span id="live-badge" class="inline-flex items-center gap-2 font-semibold text-[var(--success)]" style="padding-left:2px;">
+                <span class="live-dot pulse-success"></span>
+                <span id="live-badge-text">લાઈવ</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-theme-toggle" type="button" class="app-btn-secondary text-xs min-h-[36px] px-2.5 shrink-0" aria-label="થીમ બદલો" title="લાઈટ / ડાર્ક થીમ">🌙</button>
+      </div>
+    </header>
+
+    <!-- Search Customer's Own Order -->
+    <main class="space-y-5">
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm">
+        <div class="text-center max-w-xl mx-auto space-y-1.5">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-[var(--foreground)]">તમારા ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ</h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            તમારો ટોકન નંબર (દા.ત. 1002) અથવા 10 અંકનો મોબાઇલ નંબર નાખીને તરત જુઓ કે તમારું દળણું વેઇટિંગમાં છે, પ્રોસેસિંગમાં છે કે તૈયાર થઈ ગયું છે.
+          </p>
+        </div>
+
+        <form id="track-search-form" class="max-w-lg mx-auto flex flex-col sm:flex-row gap-2.5">
+          <input id="track-query-input" type="text" inputmode="search" class="app-input text-base font-semibold text-center sm:text-left tabular-nums" placeholder="ટોકન નંબર અથવા મોબાઇલ નંબર લખો" />
+          <button type="submit" class="app-btn-primary shrink-0 px-6">
+            લાઈવ ટ્રેક કરો
+          </button>
+        </form>
+
+        <div id="quick-track-tokens" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
+        <div id="tracked-order-result" class="max-w-2xl mx-auto"></div>
+      </section>
+
+      <!-- Public Live Queue Board -->
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5">
+            <span class="live-dot pulse-success"></span>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">દુકાનનું લાઈવ ટોકન બોર્ડ</h2>
+          </div>
+          <span id="live-last-updated" class="text-xs text-[var(--muted-foreground)] tabular-nums">છેલ્લું અપડેટ: હમણાં</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--primary)]">
+                <svg class="spin-slow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                પ્રોસેસિંગમાં (દળણાઈ ચાલુ)
+              </div>
+              <span id="board-count-processing" class="px-2 py-0.5 rounded-full text-xs font-bold soft-primary tabular-nums">0</span>
+            </div>
+            <div id="board-col-processing" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--warning)]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                વેઇટિંગમાં (કતાર)
+              </div>
+              <span id="board-count-waiting" class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning tabular-nums">0</span>
+            </div>
+            <div id="board-col-waiting" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
+              <div class="flex items-center gap-2 font-bold text-sm text-[var(--success)]">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                તૈયાર / કમ્પ્લીટ
+              </div>
+              <span id="board-count-completed" class="px-2 py-0.5 rounded-full text-xs font-bold soft-success tabular-nums">0</span>
+            </div>
+            <div id="board-col-completed" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Clean Shop Contact Footer -->
+    <footer id="shop-footer" class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-4 space-y-1">
+      <div id="shop-contact-line"></div>
+      <div>કોઈપણ ટોકન પર ક્લિક કરીને તેનું લાઈવ સ્ટેટસ જુઓ. આ પેજ આપોઆપ અપડેટ થાય છે.</div>
+    </footer>
+  </div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./cloud.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const STATUS_META = {
+        waiting: {
+          label: 'વેઇટિંગમાં',
+          fullLabel: 'વેઇટિંગમાં (કતારમાં છે)',
+          desc: 'તમારું અનાજ જમા થઈ ગયું છે. ટૂંક સમયમાં દળણાઈ શરૂ થશે.',
+          cls: 'soft-warning',
+          barColor: 'var(--warning)',
+          percent: 33
+        },
+        processing: {
+          label: 'પ્રોસેસિંગમાં',
+          fullLabel: 'પ્રોસેસિંગમાં (દળણાઈ ચાલુ છે)',
+          desc: 'તમારો માલ અત્યારે ઘંટીમાં દળાઈ રહ્યો છે. કૃપા કરીને થોડી રાહ જુઓ.',
+          cls: 'soft-primary',
+          barColor: 'var(--primary)',
+          percent: 68
+        },
+        completed: {
+          label: 'તૈયાર / કમ્પ્લીટ',
+          fullLabel: 'તૈયાર છે! દુકાન પરથી લઈ જઈ શકો છો',
+          desc: 'તમારી દળણાઈ પૂરી થઈ ગઈ છે અને પેક થઈને તૈયાર છે.',
+          cls: 'soft-success',
+          barColor: 'var(--success)',
+          percent: 100
+        },
+        delivered: {
+          label: 'ડિલિવર થઈ ગયું',
+          fullLabel: 'ડિલિવર થઈ ગયું',
+          desc: 'તૈયાર લોટ / માલ લઈ જવામાં આવ્યો છે. આભાર!',
+          cls: 'surface-muted',
+          barColor: 'var(--muted-foreground)',
+          percent: 100
+        }
+      };
+
+      let shopInfo = {
+        name: 'બિસ્મિલ્લાહ ફ્લોર મિલ',
+        tagline: 'લાઈવ ઓર્ડર ટ્રેકિંગ',
+        phone: '',
+        address: ''
+      };
+      let publicOrders = [];
+      let cloudReady = false;
+      let trackedQuery = '';
+      let lookupState = { query: '', loading: false, results: null };
+      let cloudError = false;
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function formatNum(n) {
+        const v = Number(n);
+        if (!Number.isFinite(v)) return '0';
+        const r = Math.round(v * 100) / 100;
+        const dec = Math.abs(r - Math.round(r)) > 0.001;
+        return r.toLocaleString('en-IN', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: 2 });
+      }
+
+      function formatTimeGU(iso) {
+        if (!iso) return '';
+        try { return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }); }
+        catch (e) { return ''; }
+      }
+
+      function formatDateGU(iso) {
+        if (!iso) return '';
+        const d = iso.includes('T') ? iso.split('T')[0] : iso;
+        const p = d.split('-');
+        return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+      }
+
+      function renderShop() {
+        document.getElementById('shop-name').textContent = shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
+        document.getElementById('shop-tagline').textContent = shopInfo.tagline || 'લાઈવ ઓર્ડર ટ્રેકિંગ';
+        document.title = (shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — લાઈવ ઓર્ડર ટ્રેકિંગ';
+
+        const parts = [];
+        if (shopInfo.address) parts.push('📍 ' + escapeHtml(shopInfo.address));
+        if (shopInfo.phone) parts.push('📞 ' + escapeHtml(shopInfo.phone));
+        document.getElementById('shop-contact-line').innerHTML = parts.join(' • ');
+
+        const badge = document.getElementById('live-badge');
+        const badgeText = document.getElementById('live-badge-text');
+        if (cloudError) {
+          badge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--error)]';
+          badgeText.textContent = 'કનેક્શન ભૂલ';
+        } else if (cloudReady) {
+          badge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--success)]';
+          badgeText.textContent = 'લાઈવ';
+        } else {
+          badge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--warning)]';
+          badgeText.textContent = 'જોડાઈ રહ્યું છે...';
+        }
+      }
+
+      function renderColumn(orders, emptyMsg) {
+        if (!orders.length) {
+          return '<div class="text-xs text-[var(--muted-foreground)] text-center py-6 px-2 rounded-xl surface-muted border border-dashed border-[var(--card-border)]">' + emptyMsg + '</div>';
+        }
+        const curQ = String(trackedQuery || '').trim().replace(/^#/, '');
+        return orders.map((b) => {
+          const m = STATUS_META[b.status || 'waiting'] || STATUS_META.waiting;
+          const selected = curQ && String(b.billNumber) === curQ;
+          const itemLine = Array.isArray(b.itemNames) ? b.itemNames.join(', ') : (b.itemsSummary || '');
+          return (
+            '<button type="button" class="w-full text-left rounded-xl p-3 border transition cursor-pointer ' +
+            (selected ? 'border-[var(--primary)] soft-primary' : 'border-[var(--card-border)] surface-muted hover:border-[var(--primary)]') +
+            '" data-quick-track="' + escapeHtml(b.billNumber) + '">' +
+            '  <div class="flex items-center justify-between gap-2">' +
+            '    <span class="text-lg font-extrabold tabular-nums">#' + escapeHtml(b.billNumber) + '</span>' +
+            '    <span class="px-2 py-0.5 rounded-full text-xs font-bold ' + m.cls + '">' + formatNum(b.totalQty || 0) + ' કિલો</span>' +
+            '  </div>' +
+            '  <div class="text-sm font-semibold mt-0.5 truncate">' + escapeHtml(b.shortName || 'ગ્રાહક') + '</div>' +
+            '  <div class="text-xs text-[var(--muted-foreground)] truncate">' + escapeHtml(itemLine) + '</div>' +
+            '</button>'
+          );
+        }).join('');
+      }
+
+      function buildOrderCard(order) {
+        const m = STATUS_META[order.status || 'waiting'] || STATUS_META.waiting;
+        const ahead = order.status === 'waiting'
+          ? publicOrders.filter((x) => x.status === 'waiting' && Number(x.billNumber) < Number(order.billNumber)).length +
+            publicOrders.filter((x) => x.status === 'processing').length
+          : 0;
+
+        const steps = [
+          { key: 'waiting', title: 'વેઇટિંગમાં', sub: order.waitingAt ? formatTimeGU(order.waitingAt) : 'કતારમાં', done: true, active: order.status === 'waiting' },
+          { key: 'processing', title: 'પ્રોસેસિંગમાં', sub: order.processingAt ? formatTimeGU(order.processingAt) : 'દળણાઈ બાકી', done: ['processing', 'completed', 'delivered'].includes(order.status), active: order.status === 'processing' },
+          { key: 'completed', title: 'તૈયાર / કમ્પ્લીટ', sub: order.completedAt ? formatTimeGU(order.completedAt) : 'ટૂંકમાં તૈયાર', done: ['completed', 'delivered'].includes(order.status), active: ['completed', 'delivered'].includes(order.status) }
+        ];
+
+        return (
+          '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
+          '  <div class="flex flex-wrap items-start justify-between gap-3">' +
+          '    <div>' +
+          '      <div class="text-xs font-semibold text-[var(--muted-foreground)]">ટોકન નંબર</div>' +
+          '      <div class="flex items-center gap-2.5 mt-0.5">' +
+          '        <span class="text-3xl font-extrabold tabular-nums">#' + escapeHtml(order.billNumber) + '</span>' +
+          '        <span class="text-base font-bold">' + escapeHtml(order.shortName || 'ગ્રાહક') + '</span>' +
+          '      </div>' +
+          '    </div>' +
+          '    <span class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 ' + m.cls + '">' +
+                 (order.status === 'processing' ? '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;"></span>' : '') +
+                 m.label + '</span>' +
+          '  </div>' +
+          '  <div class="rounded-xl p-3.5 text-sm font-medium ' + m.cls + ' space-y-0.5">' +
+          '    <div class="font-bold">' + m.fullLabel + '</div>' +
+          '    <div class="text-xs opacity-90">' + m.desc + '</div>' +
+               (order.status === 'waiting' && ahead > 0 ? '<div class="text-xs font-bold pt-1">તમારાથી પહેલા કતારમાં ' + ahead + ' ઓર્ડર છે (અંદાજિત સમય: ~' + (Number(order.etaMins) || 15) + ' મિનિટ)</div>' : '') +
+               (order.status === 'processing' ? '<div class="text-xs font-bold pt-1">અંદાજે ' + (Number(order.etaMins) || 15) + ' મિનિટમાં તૈયાર થઈ શકે છે</div>' : '') +
+          '  </div>' +
+          '  <div class="space-y-2">' +
+          '    <div class="status-bar-track"><div class="status-bar-fill" style="width:' + m.percent + '%;background-color:' + m.barColor + ';"></div></div>' +
+          '    <div class="grid grid-cols-3 gap-2 text-center">' +
+                 steps.map((s, idx) => {
+                   const cls = s.active
+                     ? (s.key === 'completed' ? 'soft-success' : s.key === 'processing' ? 'soft-primary' : 'soft-warning')
+                     : (s.done ? 'soft-success' : 'bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]');
+                   const icon = (s.key === 'completed' && s.done) ? '✓' : (s.active && s.key === 'processing' ? '⟳' : String(idx + 1));
+                   return (
+                     '<div class="flex flex-col items-center gap-1">' +
+                     '  <div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-sm ' + cls + (s.active && s.key === 'processing' ? ' pulse-primary' : '') + '">' + icon + '</div>' +
+                     '  <div class="text-xs font-bold leading-tight">' + s.title + '</div>' +
+                     '  <div class="text-xs text-[var(--muted-foreground)] tabular-nums">' + s.sub + '</div>' +
+                     '</div>'
+                   );
+                 }).join('') +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-3.5 space-y-1.5 text-sm">' +
+          '    <div class="text-xs font-bold text-[var(--muted-foreground)]">ઓર્ડર વિગત</div>' +
+          '    <div class="text-sm font-medium">' + escapeHtml(order.itemsSummary || '') + '</div>' +
+          '    <div class="text-xs text-[var(--muted-foreground)]">કુલ વજન: <strong class="tabular-nums text-[var(--foreground)]">' + formatNum(order.totalQty || 0) + ' કિલો</strong>' +
+                 (order.date ? ' • તારીખ: ' + formatDateGU(order.date) : '') + '</div>' +
+          '  </div>' +
+          '</div>'
+        );
+      }
+
+      function renderBoard() {
+        document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(new Date().toISOString());
+
+        const active = publicOrders.slice().sort((a, b) => Number(a.billNumber) - Number(b.billNumber));
+        const quickEl = document.getElementById('quick-track-tokens');
+        const curQ = String(trackedQuery || '').trim().replace(/^#/, '');
+        quickEl.innerHTML = active.length
+          ? '<span class="text-xs text-[var(--muted-foreground)]">લાઈવ ટોકન:</span>' +
+            active.map((b) => {
+              const m = STATUS_META[b.status || 'waiting'] || STATUS_META.waiting;
+              return '<button type="button" class="filter-chip tabular-nums ' + (curQ && String(b.billNumber) === curQ ? 'active' : '') + '" data-quick-track="' + escapeHtml(b.billNumber) + '">#' + escapeHtml(b.billNumber) + ' · ' + m.label + '</button>';
+            }).join('')
+          : '';
+
+        const resultEl = document.getElementById('tracked-order-result');
+        document.getElementById('track-query-input').value = trackedQuery || '';
+
+        if (!curQ) {
+          resultEl.innerHTML = '';
+        } else {
+          const hit = active.find((b) => String(b.billNumber) === curQ);
+          if (hit) {
+            resultEl.innerHTML = buildOrderCard(hit);
+          } else if (lookupState.loading && lookupState.query === curQ) {
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--card-border)] p-5 text-center text-sm text-[var(--muted-foreground)]">ઓર્ડર શોધાઈ રહ્યો છે...</div>';
+          } else if (lookupState.query === curQ && Array.isArray(lookupState.results)) {
+            if (lookupState.results.length === 0) {
+              resultEl.innerHTML =
+                '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1">' +
+                '  <div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div>' +
+                '  <div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર અથવા પૂરો 10 અંકનો મોબાઇલ નંબર નાખો.</div>' +
+                '</div>';
+            } else {
+              resultEl.innerHTML = buildOrderCard(lookupState.results[0]);
+            }
+          } else if (cloudReady) {
+            lookupState = { query: curQ, loading: true, results: null };
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--card-border)] p-5 text-center text-sm text-[var(--muted-foreground)]">ઓર્ડર શોધાઈ રહ્યો છે...</div>';
+            window.MillCloud.lookupPublicOrder(curQ)
+              .then((rows) => { lookupState = { query: curQ, loading: false, results: rows || [] }; renderBoard(); })
+              .catch(() => { lookupState = { query: curQ, loading: false, results: [] }; renderBoard(); });
+          } else if (cloudError) {
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--border)] p-5 text-center text-sm text-[var(--error)]">સર્વર સાથે કનેક્ટ થઈ શક્યું નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.</div>';
+          } else {
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-[var(--card-border)] p-5 text-center text-sm text-[var(--muted-foreground)]">લાઈવ ડેટા લોડ થઈ રહ્યો છે...</div>';
+          }
+        }
+
+        const proc = publicOrders.filter((b) => b.status === 'processing').sort((a, b) => Number(a.billNumber) - Number(b.billNumber));
+        const wait = publicOrders.filter((b) => b.status === 'waiting').sort((a, b) => Number(a.billNumber) - Number(b.billNumber));
+        const comp = publicOrders.filter((b) => b.status === 'completed').sort((a, b) => Number(b.billNumber) - Number(a.billNumber));
+
+        document.getElementById('board-count-processing').textContent = String(proc.length);
+        document.getElementById('board-count-waiting').textContent = String(wait.length);
+        document.getElementById('board-count-completed').textContent = String(comp.length);
+
+        document.getElementById('board-col-processing').innerHTML = renderColumn(proc, 'અત્યારે કોઈ ઓર્ડર પ્રોસેસિંગમાં નથી');
+        document.getElementById('board-col-waiting').innerHTML = renderColumn(wait, 'અત્યારે કતાર ખાલી છે');
+        document.getElementById('board-col-completed').innerHTML = renderColumn(comp, 'હમણાં કોઈ ઓર્ડર પિકઅપ માટે તૈયાર નથી');
+      }
+
+      // Theme toggle
+      (function setupTheme() {
+        const key = 'bismillah_theme_v1';
+        const btn = document.getElementById('btn-theme-toggle');
+        function apply(t) {
+          if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+          else document.documentElement.removeAttribute('data-theme');
+          const dark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          btn.textContent = dark ? '☀️' : '🌙';
+        }
+        try { apply(localStorage.getItem(key)); } catch (e) { apply(null); }
+        btn.addEventListener('click', () => {
+          const cur = document.documentElement.getAttribute('data-theme');
+          const dark = cur === 'dark' || (!cur && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          const next = dark ? 'light' : 'dark';
+          try { localStorage.setItem(key, next); } catch (e) {}
+          apply(next);
+        });
+      })();
+
+      // Events
+      document.getElementById('track-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        trackedQuery = document.getElementById('track-query-input').value.trim();
+        lookupState = { query: '', loading: false, results: null };
+        renderBoard();
+      });
+
+      document.body.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-quick-track]');
+        if (!chip) return;
+        trackedQuery = chip.getAttribute('data-quick-track');
+        lookupState = { query: '', loading: false, results: null };
+        renderBoard();
+        const card = document.getElementById('tracked-order-result');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      // Read ?track=1002 or #track=1002
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const t = sp.get('track');
+        if (t && t !== 'all' && t !== 'board') trackedQuery = t;
+        else {
+          const m = (window.location.hash || '').match(/track=([^&]+)/);
+          if (m && m[1] && m[1] !== 'all' && m[1] !== 'board') trackedQuery = decodeURIComponent(m[1]);
+        }
+      } catch (e) {}
+
+      renderShop();
+      renderBoard();
+
+      async function connectCloud() {
+        if (!window.MillCloud || !window.MillCloud.isConfigured()) {
+          cloudError = true;
+          renderShop();
+          renderBoard();
+          return;
+        }
+        try {
+          await window.MillCloud.init();
+          cloudReady = true;
+          renderShop();
+          window.MillCloud.startPublicListeners({
+            onPublicShop: (info) => {
+              shopInfo = Object.assign(shopInfo, info || {});
+              renderShop();
+            },
+            onPublicOrders: (orders) => {
+              publicOrders = orders || [];
+              renderBoard();
+            },
+            onError: () => {
+              cloudError = true;
+              renderShop();
+            }
+          });
+          if (trackedQuery) renderBoard();
+        } catch (err) {
+          cloudError = true;
+          renderShop();
+          renderBoard();
+        }
+      }
+
+      connectCloud();
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>

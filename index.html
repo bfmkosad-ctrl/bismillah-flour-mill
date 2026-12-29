@@ -28,7 +28,7 @@
             </h1>
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
               <span id="header-shop-tagline">બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ</span>
-              <span id="cloud-status-badge" class="inline-flex items-center gap-1.5 font-semibold text-[var(--success)]">
+              <span id="cloud-status-badge" class="inline-flex items-center gap-2 font-semibold text-[var(--success)]" style="padding-left:4px;">
                 <span class="live-dot pulse-success"></span>
                 <span id="cloud-status-text">લોકલ મોડ</span>
               </span>
@@ -362,8 +362,8 @@
               <button type="button" class="filter-chip" data-order-filter="delivered">ડિલિવર</button>
               <button type="button" class="filter-chip" data-order-filter="all">બધા</button>
             </div>
-            <div class="sm:w-72">
-              <input id="tracker-search" type="search" class="app-input min-h-[38px] text-sm" placeholder="ટોકન #, નામ કે મોબાઇલ શોધો..." />
+            <div class="flex-1 sm:flex-initial" style="min-width:260px;">
+              <div class="flex items-center gap-2"><input id="tracker-search" type="search" class="app-input min-h-[38px] text-sm flex-1" placeholder="ટોકન #, નામ કે મોબાઇલ શોધો..." /><button id="btn-copy-customer-link" type="button" class="app-btn-secondary text-xs min-h-[38px] px-3 whitespace-nowrap">🔗 કસ્ટમર લિંક</button></div>
             </div>
           </div>
 
@@ -1172,13 +1172,13 @@
         if (cText && cBadge) {
           if (cloudEnabled && cloudReady) {
             cText.textContent = isCloudAdmin() ? 'ક્લાઉડ લાઈવ (એડમિન)' : 'ક્લાઉડ લાઈવ';
-            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--success)]';
+            cBadge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--success)]';
           } else if (cloudEnabled && !cloudReady) {
             cText.textContent = 'ક્લાઉડ જોડાઈ રહ્યું છે...';
-            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--warning)]';
+            cBadge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--warning)]';
           } else {
             cText.textContent = 'લોકલ મોડ';
-            cBadge.className = 'inline-flex items-center gap-1.5 font-semibold text-[var(--muted-foreground)]';
+            cBadge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--muted-foreground)]';
           }
         }
         const logoutBtn = document.getElementById('btn-admin-logout');
@@ -2011,7 +2011,7 @@
           ...(due > 0.01 ? ['*બાકી ઉધાર: ' + formatINR(due) + '*'] : ['પેમેન્ટ: પૂરું જમા ✓']),
           ...(b.status === 'waiting' ? ['અંદાજિત સમય: ~' + (b.etaMins || 15) + ' મિનિટ'] : []),
           ...(b.status === 'completed' ? ['તમારો માલ તૈયાર છે! દુકાન પરથી લઈ જઈ શકો છો.'] : []),
-          ...(location.protocol.startsWith('http') ? ['લાઈવ ટ્રેક લિંક: ' + location.href.split('?')[0].split('#')[0] + '?track=' + b.billNumber] : []),
+          ...(location.protocol.startsWith('http') ? ['લાઈવ ટ્રેક લિંક: ' + new URL('./track.html?track=' + b.billNumber, location.href).href] : []),
           state.shop.footer || 'આભાર! ફરી પધારજો.'
         ];
         return lines.join('\n');
@@ -2442,7 +2442,16 @@
           showToast('લૉગઆઉટ થઈ ગયું');
           setMode('customer');
         });
-        document.getElementById('btn-go-public-tracker').addEventListener('click', () => setMode('customer'));
+        document.getElementById('btn-go-public-tracker').addEventListener('click', () => { location.href = './track.html'; });
+        const copyCustBtn = document.getElementById('btn-copy-customer-link');
+        if (copyCustBtn) {
+          copyCustBtn.addEventListener('click', () => {
+            const url = location.protocol.startsWith('http') ? new URL('./track.html', location.href).href : 'https://bfmkosad-ctrl.github.io/bismillah-flour-mill/track.html';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).then(() => showToast('કસ્ટમર લાઈવ ટ્રેકિંગ લિંક કોપી થઈ ગઈ!')).catch(() => fallbackCopy(url));
+            } else fallbackCopy(url);
+          });
+        }
         document.getElementById('btn-upload-local-to-cloud').addEventListener('click', async () => {
           if (!isCloudAdmin()) return;
           const localSnap = loadState();
@@ -2469,22 +2478,16 @@
           const sp = new URLSearchParams(window.location.search);
           const p = sp.get('track');
           const mode = sp.get('mode');
-          if (sp.has('track') && (!p || p === 'all' || p === 'board')) {
-            trackedQuery = '';
-            setMode('customer');
-            return;
-          }
-          if (mode === 'customer' || mode === 'live' || mode === 'track') {
-            trackedQuery = p || '';
-            setMode('customer');
-            return;
-          }
-          if (p) { trackedQuery = p; setMode('customer'); return; }
           const h = (window.location.hash || '').match(/track=([^&]+)/);
+          if (sp.has('track') || mode === 'customer' || mode === 'live' || mode === 'track') {
+            const targetToken = (p && p !== 'all' && p !== 'board') ? ('?track=' + encodeURIComponent(p)) : '';
+            location.replace('./track.html' + targetToken);
+            return;
+          }
           if (h && h[1]) {
             const hv = decodeURIComponent(h[1]);
-            trackedQuery = (hv === 'all' || hv === 'board') ? '' : hv;
-            setMode('customer');
+            const targetToken = (hv && hv !== 'all' && hv !== 'board') ? ('?track=' + encodeURIComponent(hv)) : '';
+            location.replace('./track.html' + targetToken);
           }
         } catch (e) {}
       }
