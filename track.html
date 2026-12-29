@@ -114,6 +114,18 @@
           </div>
         </div>
       </section>
+
+      <!-- Top 10 Customers Ranking Leaderboard -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">🏆 ટોપ 10 ગ્રાહક રેન્કિંગ</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">સૌથી વધુ અનાજ દળાવનાર / લાવનાર ટોપ 10 ગ્રાહકો</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold soft-warning">લાઈવ રેન્કિંગ</span>
+        </div>
+        <div id="top10-leaderboard-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </section>
     </main>
 
     <!-- Clean Shop Contact Footer -->
@@ -196,7 +208,8 @@
         address: '',
         openTime: '08:00',
         closeTime: '21:00',
-        hoursNote: ''
+        hoursNote: '',
+        topCustomers: []
       };
       let publicOrders = [];
       let cloudReady = false;
@@ -271,6 +284,42 @@
           badge.className = 'inline-flex items-center gap-2 font-semibold text-[var(--warning)]';
           badgeText.textContent = 'જોડાઈ રહ્યું છે...';
         }
+
+        renderTop10(Array.isArray(shopInfo.topCustomers) ? shopInfo.topCustomers : []);
+      }
+
+      function renderTop10(list) {
+        const el = document.getElementById('top10-leaderboard-list');
+        if (!el) return;
+        if (!Array.isArray(list) || list.length === 0) {
+          el.innerHTML = '<div class="md:col-span-2 text-center py-6 px-3 rounded-xl surface-muted border border-dashed border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">હજુ સુધી કોઈ રેન્કિંગ ડેટા નથી. બિલ બનતા જ ટોપ 10 ગ્રાહકો અહીં આપોઆપ દેખાશે.</div>';
+          return;
+        }
+        const maxKg = Math.max(1, Number(list[0].totalKg) || 1);
+        el.innerHTML = list.map((item, idx) => {
+          const rank = item.rank || (idx + 1);
+          const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : String(rank)));
+          const badgeCls = rank === 1 ? 'soft-warning' : (rank === 2 ? 'surface-muted border border-[var(--border)]' : (rank === 3 ? 'soft-primary' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'));
+          const pct = Math.max(6, Math.round(((Number(item.totalKg) || 0) / maxKg) * 100));
+          const barColor = rank === 1 ? 'var(--accent)' : (rank <= 3 ? 'var(--primary)' : 'var(--success)');
+          return (
+            '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">' +
+            '  <div class="flex items-center justify-between gap-2.5">' +
+            '    <div class="flex items-center gap-2.5 min-w-0">' +
+            '      <div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ' + badgeCls + '">' + medal + '</div>' +
+            '      <div class="min-w-0">' +
+            '        <div class="font-bold text-sm text-[var(--foreground)] truncate">' + escapeHtml(item.name || 'ગ્રાહક') + '</div>' +
+            '        <div class="text-xs text-[var(--muted-foreground)] tabular-nums">' + (Number(item.orderCount) || 0) + ' ઓર્ડર</div>' +
+            '      </div>' +
+            '    </div>' +
+            '    <div class="text-right shrink-0">' +
+            '      <div class="text-sm font-extrabold tabular-nums text-[var(--primary)]">' + formatNum(item.totalKg || 0) + ' કિલો</div>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="status-bar-track"><div class="status-bar-fill" style="width:' + pct + '%;background-color:' + barColor + ';"></div></div>' +
+            '</div>'
+          );
+        }).join('');
       }
 
       function renderColumn(orders, emptyMsg) {

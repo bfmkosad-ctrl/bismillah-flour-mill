@@ -154,6 +154,53 @@
     };
   }
 
+  function round3(n) {
+    const v = Number(n);
+    return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0;
+  }
+
+  function computeTopCustomers(bills, customers) {
+    const custMap = new Map();
+    (customers || []).forEach((c) => {
+      if (c && c.id) custMap.set(c.id, c);
+    });
+
+    const totals = new Map();
+    (bills || []).forEach((b) => {
+      if (!b) return;
+      const linked = b.customerId ? custMap.get(b.customerId) : null;
+      const rawName = String((linked && linked.name) || b.customerName || '').trim();
+      if (!rawName || rawName === 'રોકડ ગ્રાહક') return;
+
+      let kg = 0;
+      (b.items || []).forEach((item) => {
+        const qty = Math.max(0, Number(item && item.qty) || 0);
+        const unit = String((item && item.unit) || 'કિલો').trim();
+        if (unit === 'ક્વિન્ટલ') kg += qty * 100;
+        else if (unit === 'કિલો' || !unit) kg += qty;
+      });
+      if (kg <= 0) return;
+
+      const key = b.customerId ? ('id:' + b.customerId) : ('nm:' + rawName.toLowerCase());
+      const prev = totals.get(key) || { name: shortPublicName(rawName), totalKg: 0, orderCount: 0 };
+      prev.name = shortPublicName(rawName);
+      prev.totalKg = round3(prev.totalKg + kg);
+      prev.orderCount += 1;
+      totals.set(key, prev);
+    });
+
+    return Array.from(totals.values())
+      .filter((x) => x.totalKg > 0)
+      .sort((a, b) => (b.totalKg - a.totalKg) || (b.orderCount - a.orderCount) || a.name.localeCompare(b.name, 'gu'))
+      .slice(0, 10)
+      .map((entry, idx) => ({
+        rank: idx + 1,
+        name: entry.name,
+        totalKg: round3(entry.totalKg),
+        orderCount: entry.orderCount
+      }));
+  }
+
   function parseHHMM(hhmm) {
     const m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
     if (!m) return null;
@@ -316,13 +363,26 @@
       soundEnabled: Boolean(stateObj.soundEnabled),
       updatedAt: new Date().toISOString()
     }, { merge: true });
-    batch.set(db.collection('publicShop').doc('info'), toPublicShop(stateObj.shop));
+    const pubShopData = toPublicShop(stateObj.shop);
+    if (Array.isArray(stateObj.bills)) {
+      pubShopData.topCustomers = computeTopCustomers(stateObj.bills, stateObj.customers || []);
+      pubShopData.topUpdatedAt = new Date().toISOString();
+    }
+    batch.set(db.collection('publicShop').doc('info'), pubShopData, { merge: true });
     await batch.commit();
   }
 
-  async function saveCustomer(customer) {
+  async function saveCustomer(customer, topCustomers) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
-    await db.collection('privateCustomers').doc(customer.id).set(customer);
+    const batch = db.batch();
+    batch.set(db.collection('privateCustomers').doc(customer.id), customer);
+    if (Array.isArray(topCustomers)) {
+      batch.set(db.collection('publicShop').doc('info'), {
+        topCustomers: topCustomers,
+        topUpdatedAt: new Date().toISOString()
+      }, { merge: true });
+    }
+    await batch.commit();
   }
 
   async function deleteCustomer(customerId) {
@@ -330,7 +390,7 @@
     await db.collection('privateCustomers').doc(customerId).delete();
   }
 
-  async function saveBill(bill, extraCustomer, extraPayment, nextBillNumber) {
+  async function saveBill(bill, extraCustomer, extraPayment, nextBillNumber, topCustomers) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     const batch = db.batch();
     if (extraCustomer) {
@@ -344,6 +404,12 @@
     }
     if (nextBillNumber) {
       batch.set(db.collection('privateSettings').doc('main'), { nextBillNumber: Number(nextBillNumber) }, { merge: true });
+    }
+    if (Array.isArray(topCustomers)) {
+      batch.set(db.collection('publicShop').doc('info'), {
+        topCustomers: topCustomers,
+        topUpdatedAt: new Date().toISOString()
+      }, { merge: true });
     }
     await batch.commit();
   }
@@ -373,7 +439,7 @@
     });
   }
 
-  async function deleteBill(bill, paymentIds) {
+  async function deleteBill(bill, paymentIds, topCustomers) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     const batch = db.batch();
     batch.delete(db.collection('privateBills').doc(bill.id));
@@ -381,6 +447,12 @@
     (paymentIds || []).forEach((pid) => {
       batch.delete(db.collection('privatePayments').doc(pid));
     });
+    if (Array.isArray(topCustomers)) {
+      batch.set(db.collection('publicShop').doc('info'), {
+        topCustomers: topCustomers,
+        topUpdatedAt: new Date().toISOString()
+      }, { merge: true });
+    }
     await batch.commit();
   }
 
@@ -408,7 +480,10 @@
       soundEnabled: Boolean(stateObj.soundEnabled),
       updatedAt: new Date().toISOString()
     }));
-    ops.push((b) => b.set(db.collection('publicShop').doc('info'), toPublicShop(stateObj.shop)));
+    const fullPubShop = toPublicShop(stateObj.shop);
+    fullPubShop.topCustomers = computeTopCustomers(stateObj.bills || [], stateObj.customers || []);
+    fullPubShop.topUpdatedAt = new Date().toISOString();
+    ops.push((b) => b.set(db.collection('publicShop').doc('info'), fullPubShop, { merge: true }));
 
     (stateObj.customers || []).forEach((c) => {
       ops.push((b) => b.set(db.collection('privateCustomers').doc(c.id), c));
@@ -443,6 +518,10 @@
       rates: settingsState.rates,
       soundEnabled: Boolean(settingsState.soundEnabled),
       updatedAt: new Date().toISOString()
+    }, { merge: true }));
+    ops.push((b) => b.set(db.collection('publicShop').doc('info'), {
+      topCustomers: [],
+      topUpdatedAt: new Date().toISOString()
     }, { merge: true }));
     await commitOpsInChunks(ops);
   }
@@ -491,6 +570,7 @@
     clearOrdersAndCustomers,
     shortPublicName,
     formatTimeGU12,
-    getShopOpenStatus
+    getShopOpenStatus,
+    computeTopCustomers
   };
 })();

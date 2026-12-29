@@ -626,6 +626,18 @@
         </div>
       </section>
 
+      <!-- Top 10 Customers Leaderboard (Preview) -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">🏆 ટોપ 10 ગ્રાહક રેન્કિંગ</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">સૌથી વધુ અનાજ દળાવનાર / લાવનાર ટોપ 10 ગ્રાહકો</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold soft-warning">લાઈવ રેન્કિંગ</span>
+        </div>
+        <div id="preview-top10-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </section>
+
       <div class="text-center text-xs text-[var(--muted-foreground)] px-2 pb-2">
         કોઈપણ ટોકન પર ક્લિક કરીને તેનું પૂરું લાઈવ સ્ટેટસ અને બિલ વિગત જુઓ. (એક જ બ્રાઉઝર/ડિવાઇસની બધી વિન્ડોમાં અપડેટ્સ તરત લાઈવ દેખાય છે.)
       </div>
@@ -1600,7 +1612,7 @@
         trackedQuery = String(billNumber);
         saveState(true);
         if (isCloudAdmin()) {
-          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, state.nextBillNumber), 'બિલ Cloud સેવ ભૂલ');
+          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'બિલ Cloud સેવ ભૂલ');
         }
         renderHeader();
         showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
@@ -1805,6 +1817,45 @@
         document.getElementById('board-col-processing').innerHTML = renderPublicColumn(proc, 'અત્યારે કોઈ ઓર્ડર પ્રોસેસિંગમાં નથી');
         document.getElementById('board-col-waiting').innerHTML = renderPublicColumn(wait, 'અત્યારે કતાર ખાલી છે');
         document.getElementById('board-col-completed').innerHTML = renderPublicColumn(comp, 'હમણાં કોઈ ઓર્ડર પિકઅપ માટે તૈયાર નથી');
+
+        const topEl = document.getElementById('preview-top10-list');
+        if (topEl) {
+          const topList = (useCloudPublic && cloudPublicShop && Array.isArray(cloudPublicShop.topCustomers))
+            ? cloudPublicShop.topCustomers
+            : (window.MillCloud && window.MillCloud.computeTopCustomers ? window.MillCloud.computeTopCustomers(state.bills, state.customers) : []);
+          topEl.innerHTML = renderTop10Html(topList);
+        }
+      }
+
+      function renderTop10Html(list) {
+        if (!Array.isArray(list) || list.length === 0) {
+          return '<div class="md:col-span-2 text-center py-6 px-3 rounded-xl surface-muted border border-dashed border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">હજુ સુધી કોઈ રેન્કિંગ ડેટા નથી.</div>';
+        }
+        const maxKg = Math.max(1, Number(list[0].totalKg) || 1);
+        return list.map((item, idx) => {
+          const rank = item.rank || (idx + 1);
+          const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : String(rank)));
+          const badgeCls = rank === 1 ? 'soft-warning' : (rank === 2 ? 'surface-muted border border-[var(--border)]' : (rank === 3 ? 'soft-primary' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'));
+          const pct = Math.max(6, Math.round(((Number(item.totalKg) || 0) / maxKg) * 100));
+          const barColor = rank === 1 ? 'var(--accent)' : (rank <= 3 ? 'var(--primary)' : 'var(--success)');
+          return (
+            '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">' +
+            '  <div class="flex items-center justify-between gap-2.5">' +
+            '    <div class="flex items-center gap-2.5 min-w-0">' +
+            '      <div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ' + badgeCls + '">' + medal + '</div>' +
+            '      <div class="min-w-0">' +
+            '        <div class="font-bold text-sm text-[var(--foreground)] truncate">' + escapeHtml(item.name || 'ગ્રાહક') + '</div>' +
+            '        <div class="text-xs text-[var(--muted-foreground)] tabular-nums">' + (Number(item.orderCount) || 0) + ' ઓર્ડર</div>' +
+            '      </div>' +
+            '    </div>' +
+            '    <div class="text-right shrink-0">' +
+            '      <div class="text-sm font-extrabold tabular-nums text-[var(--primary)]">' + formatKg(item.totalKg || 0) + ' કિલો</div>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="status-bar-track"><div class="status-bar-fill" style="width:' + pct + '%;background-color:' + barColor + ';"></div></div>' +
+            '</div>'
+          );
+        }).join('');
       }
 
       function renderPublicColumn(orders, emptyMsg) {
@@ -2417,7 +2468,7 @@
           saveState(true);
           if (isCloudAdmin()) {
             const custObj = getCustomerById(savedId);
-            if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj), 'ગ્રાહક Cloud સેવ ભૂલ');
+            if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'ગ્રાહક Cloud સેવ ભૂલ');
           }
           closeModal('customer-modal'); renderHeader(); renderCustomers();
           if (adminTab === 'billing') { renderCustomerDropdown(savedId); renderBillItems(); updateBillSummary(); }
@@ -2481,7 +2532,7 @@
               state.bills = state.bills.filter(x => x.id !== bid);
               state.payments = state.payments.filter(p => p.billId !== bid);
               saveState(true);
-              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteBill(b, linkedPids), 'બિલ Cloud દૂર ભૂલ');
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteBill(b, linkedPids, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'બિલ Cloud દૂર ભૂલ');
               renderHeader(); renderHistory(); renderAdminOrders();
               showToast('બિલ #' + b.billNumber + ' દૂર કરી દેવામાં આવ્યું');
             });
