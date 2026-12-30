@@ -153,8 +153,17 @@
     '6': 'શનિવાર'
   };
 
+  function shiftToPMIfLegacy(hhmm, minH, maxH) {
+    const p = parseHHMM(hhmm);
+    if (!p) return hhmm || '';
+    if (p.h >= minH && p.h <= maxH) {
+      return String(p.h + 12).padStart(2, '0') + ':' + String(p.min).padStart(2, '0');
+    }
+    return String(p.h).padStart(2, '0') + ':' + String(p.min).padStart(2, '0');
+  }
+
   function getDefaultWeeklySchedule() {
-    const base = { closed: false, s1Start: '08:00', s1End: '13:00', s2Start: '16:00', s2End: '21:00' };
+    const base = { closed: false, s1Start: '09:00', s1End: '12:30', s2Start: '15:30', s2End: '21:00', v: 2 };
     const ws = {};
     WEEK_DAY_ORDER.forEach((k) => { ws[k] = Object.assign({}, base); });
     return ws;
@@ -167,15 +176,34 @@
     WEEK_DAY_ORDER.forEach((k) => {
       const row = hasCustom && ws[k] && typeof ws[k] === 'object' ? ws[k] : null;
       if (row) {
+        const isV2 = Number(row.v) >= 2;
+        let s1Start = typeof row.s1Start === 'string' ? row.s1Start : '';
+        let s1End = typeof row.s1End === 'string' ? row.s1End : '';
+        let s2Start = typeof row.s2Start === 'string' ? row.s2Start : '';
+        let s2End = typeof row.s2End === 'string' ? row.s2End : '';
+
+        if (!isV2) {
+          // Legacy fix: native <input type="time"> often got saved as AM instead of PM
+          // e.g. Sunday s1End "01:00" -> "13:00", Shift 2 "03:30"-"09:00" -> "15:30"-"21:00"
+          const p1s = parseHHMM(s1Start);
+          const p1e = parseHHMM(s1End);
+          if (p1s && p1e && p1s.h >= 4 && p1s.h <= 11 && p1e.h >= 0 && p1e.h <= 3) {
+            s1End = String(p1e.h + 12).padStart(2, '0') + ':' + String(p1e.min).padStart(2, '0');
+          }
+          if (s2Start) s2Start = shiftToPMIfLegacy(s2Start, 1, 11);
+          if (s2End) s2End = shiftToPMIfLegacy(s2End, 1, 11);
+        }
+
         out[k] = {
           closed: Boolean(row.closed),
-          s1Start: typeof row.s1Start === 'string' ? row.s1Start : '',
-          s1End: typeof row.s1End === 'string' ? row.s1End : '',
-          s2Start: typeof row.s2Start === 'string' ? row.s2Start : '',
-          s2End: typeof row.s2End === 'string' ? row.s2End : ''
+          s1Start,
+          s1End,
+          s2Start,
+          s2End,
+          v: 2
         };
       } else if (!hasCustom && fallbackOpen && fallbackClose) {
-        out[k] = { closed: false, s1Start: fallbackOpen, s1End: fallbackClose, s2Start: '', s2End: '' };
+        out[k] = { closed: false, s1Start: fallbackOpen, s1End: fallbackClose, s2Start: '', s2End: '', v: 2 };
       } else {
         out[k] = Object.assign({}, def[k]);
       }

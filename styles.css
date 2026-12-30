@@ -651,3 +651,8 @@ table { border-spacing: 0; }
   background-color: color-mix(in srgb, var(--success) 13%, transparent);
   color: var(--success);
 }
+
+.shift-inputs select.app-input {
+  font-size: 0.78rem;
+  padding: 0.35rem 0.3rem;
+}
