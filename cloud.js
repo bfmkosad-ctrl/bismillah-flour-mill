@@ -479,6 +479,22 @@
         (err) => { if (callbacks.onError) callbacks.onError(err); }
       )
     );
+
+    if (callbacks.onComplaints) {
+      adminUnsubs.push(
+        db.collection('publicComplaints').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((d) => list.push(d.data()));
+            list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            callbacks.onComplaints(list);
+          },
+          (err) => {
+            if (callbacks.onComplaintsError) callbacks.onComplaintsError(err);
+          }
+        )
+      );
+    }
   }
 
   function stopAdminListeners() {
@@ -519,6 +535,13 @@
       updatedAt: new Date().toISOString()
     }, { merge: true });
     const pubShopData = toPublicShop(stateObj.shop);
+    if (Array.isArray(stateObj.rates)) {
+      pubShopData.publicRates = stateObj.rates.map((r) => ({
+        name: String(r.name || '').trim(),
+        unit: String(r.unit || 'કિલો').trim(),
+        rate: Number(r.rate) || 0
+      })).filter((r) => r.name);
+    }
     if (Array.isArray(stateObj.bills)) {
       pubShopData.topCustomers = computeTopCustomers(stateObj.bills, stateObj.customers || []);
       pubShopData.topUpdatedAt = new Date().toISOString();
@@ -632,6 +655,40 @@
     await db.collection('privatePayments').doc(payment.id).set(payment);
   }
 
+  async function submitComplaint(payload) {
+    if (!db) throw new Error('Firebase તૈયાર નથી');
+    const id = 'cmp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const ticketNum = String(Math.floor(1000 + Math.random() * 9000));
+    const doc = {
+      id: id,
+      ticket: 'CMP-' + ticketNum,
+      name: String(payload.name || '').trim().slice(0, 80),
+      phone: String(payload.phone || '').trim().slice(0, 20),
+      token: String(payload.token || '').trim().replace(/^#/, '').slice(0, 12),
+      category: String(payload.category || 'અન્ય ફરિયાદ').trim().slice(0, 60),
+      message: String(payload.message || '').trim().slice(0, 1000),
+      status: 'open',
+      createdAt: new Date().toISOString(),
+      lang: String(payload.lang || 'gu').slice(0, 8)
+    };
+    await db.collection('publicComplaints').doc(id).set(doc);
+    return doc;
+  }
+
+  async function updateComplaint(complaintId, status, adminNote) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('publicComplaints').doc(complaintId).update({
+      status: status === 'resolved' ? 'resolved' : 'open',
+      adminNote: String(adminNote || '').trim().slice(0, 500),
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  async function deleteComplaint(complaintId) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('publicComplaints').doc(complaintId).delete();
+  }
+
   async function commitOpsInChunks(ops) {
     const CHUNK = 350;
     for (let i = 0; i < ops.length; i += CHUNK) {
@@ -652,6 +709,13 @@
       updatedAt: new Date().toISOString()
     }));
     const fullPubShop = toPublicShop(stateObj.shop);
+    if (Array.isArray(stateObj.rates)) {
+      fullPubShop.publicRates = stateObj.rates.map((r) => ({
+        name: String(r.name || '').trim(),
+        unit: String(r.unit || 'કિલો').trim(),
+        rate: Number(r.rate) || 0
+      })).filter((r) => r.name);
+    }
     fullPubShop.topCustomers = computeTopCustomers(stateObj.bills || [], stateObj.customers || []);
     fullPubShop.topUpdatedAt = new Date().toISOString();
     ops.push((b) => b.set(db.collection('publicShop').doc('info'), fullPubShop, { merge: true }));
@@ -738,6 +802,9 @@
     updateBillPayment,
     deleteBill,
     savePayment,
+    submitComplaint,
+    updateComplaint,
+    deleteComplaint,
     uploadFullState,
     clearOrdersAndCustomers,
     shortPublicName,

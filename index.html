@@ -93,6 +93,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
               બિલ રેકોર્ડ
             </button>
+            <button id="tab-btn-complaints" type="button" class="tab-btn" data-tab="complaints">
+              💬 ફરિયાદો
+              <span id="tab-badge-complaints" class="px-1.5 py-0.2 rounded-full text-xs font-bold soft-error tabular-nums hidden">0</span>
+            </button>
             <button id="tab-btn-settings" type="button" class="tab-btn" data-tab="settings">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               રેટ લિસ્ટ અને સેટિંગ્સ
@@ -453,6 +457,27 @@
           </div>
 
           <div id="bills-history-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4.5: CUSTOMER COMPLAINTS INBOX (ADMIN ONLY) -->
+      <section id="view-complaints" class="hidden space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[var(--foreground)]">💬 ગ્રાહક ફરિયાદો (ખાનગી ઇનબોક્સ)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">ચેટબોટથી આવેલી બધી ફરિયાદો ફક્ત તમને જ દેખાશે</p>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" class="filter-chip active cmp-filter-btn" data-cmp-filter="all">બધી</button>
+              <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="open">નવી (બાકી)</button>
+              <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="resolved">ઉકેલાઈ ગઈ</button>
+            </div>
+          </div>
+          <div id="complaints-rules-hint" class="hidden rounded-xl soft-warning p-3 text-xs font-semibold">
+            ફરિયાદો જોવા માટે Firebase Console → Firestore → Rules માં <code>firestore.rules</code> નો નવો કોડ Publish કરો.
+          </div>
+          <div id="complaints-list-container" class="space-y-3"></div>
         </div>
       </section>
 
@@ -1066,6 +1091,9 @@
       let cloudPublicShop = null;
       let cloudPublicOrders = [];
       let cloudLookupState = { query: '', loading: false, results: null };
+      let complaintsList = [];
+      let complaintsFilter = 'all';
+      let complaintsPermError = false;
       let appMode = 'admin';
       let adminTab = 'billing';
       let customerFilter = 'all';
@@ -1312,6 +1340,12 @@
         document.getElementById('stat-active-queue').textContent = String(activeCount);
         document.getElementById('stat-customer-count').textContent = String(state.customers.length);
         document.getElementById('tab-badge-active').textContent = String(activeCount);
+        const cmpBadge = document.getElementById('tab-badge-complaints');
+        if (cmpBadge) {
+          const openCmps = complaintsList.filter(c => c.status !== 'resolved').length;
+          cmpBadge.textContent = String(openCmps);
+          cmpBadge.classList.toggle('hidden', openCmps === 0);
+        }
         document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
         document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔔' : '🔕';
         document.getElementById('sound-label').textContent = state.soundEnabled ? 'એલર્ટ: ચાલુ' : 'એલર્ટ: બંધ';
@@ -1333,7 +1367,7 @@
 
       function switchAdminTab(tab) {
         adminTab = tab;
-        ['billing', 'tracker', 'customers', 'history', 'settings'].forEach(t => {
+        ['billing', 'tracker', 'customers', 'history', 'complaints', 'settings'].forEach(t => {
           document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
           document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
         });
@@ -1345,6 +1379,7 @@
         if (tab === 'tracker') renderAdminOrders();
         if (tab === 'customers') renderCustomers();
         if (tab === 'history') renderHistory();
+        if (tab === 'complaints') renderComplaints();
         if (tab === 'settings') renderSettings();
       }
 
@@ -2371,6 +2406,63 @@
         return ws;
       }
 
+      function renderComplaints() {
+        const container = document.getElementById('complaints-list-container');
+        const hint = document.getElementById('complaints-rules-hint');
+        if (!container) return;
+        if (hint) hint.classList.toggle('hidden', !complaintsPermError);
+
+        if (!isCloudAdmin()) {
+          container.innerHTML = '<div class="text-center py-8 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)] text-sm text-[var(--muted-foreground)]">ફરિયાદો જોવા માટે Firebase એડમિન લોગિન જરૂરી છે.</div>';
+          return;
+        }
+
+        const list = complaintsList.filter(c => {
+          if (complaintsFilter === 'open') return c.status !== 'resolved';
+          if (complaintsFilter === 'resolved') return c.status === 'resolved';
+          return true;
+        });
+
+        if (list.length === 0) {
+          container.innerHTML = '<div class="text-center py-10 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)]"><p class="text-sm font-semibold">અત્યારે કોઈ ફરિયાદ નથી 🙏</p><p class="text-xs text-[var(--muted-foreground)] mt-1">ગ્રાહક ચેટબોટથી ફરિયાદ નોંધાવશે તો અહીં તરત લાઈવ દેખાશે.</p></div>';
+          return;
+        }
+
+        container.innerHTML = list.map(c => {
+          const resolved = c.status === 'resolved';
+          const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+          const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : (cleanPhone.length >= 11 ? cleanPhone : '');
+          const waReply = 'નમસ્તે ' + (c.name || '') + ' જી, ' + (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' માંથી આપની ફરિયાદ (' + (c.ticket || '') + ') અંગે સંપર્ક કરી રહ્યા છીએ. અસુવિધા બદલ દિલગીર છીએ.';
+          return (
+            '<div class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 space-y-2.5">' +
+            '  <div class="flex flex-wrap items-start justify-between gap-2">' +
+            '    <div class="min-w-0">' +
+            '      <div class="flex flex-wrap items-center gap-2">' +
+            '        <span class="font-extrabold text-sm tabular-nums">' + escapeHtml(c.ticket || 'CMP') + '</span>' +
+            '        <span class="font-bold text-base">' + escapeHtml(c.name || 'ગ્રાહક') + '</span>' +
+            '        <span class="px-2 py-0.5 rounded-full text-xs font-bold soft-primary">' + escapeHtml(c.category || 'અન્ય ફરિયાદ') + '</span>' +
+            '      </div>' +
+            '      <div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">' +
+                     formatDateGU(c.createdAt) + ' ' + formatTimeGU(c.createdAt) +
+                     (c.phone ? ' • 📞 ' + escapeHtml(c.phone) : '') +
+                     (c.token ? ' • ટોકન #' + escapeHtml(c.token) : '') +
+            '      </div>' +
+            '    </div>' +
+            '    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ' + (resolved ? 'soft-success' : 'soft-error') + '">' + (resolved ? 'ઉકેલાઈ ગઈ' : 'નવી ફરિયાદ') + '</span>' +
+            '  </div>' +
+            '  <div class="rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-3 text-sm leading-relaxed">' + escapeHtml(c.message || '') + '</div>' +
+            '  <div class="flex flex-wrap items-center gap-2">' +
+            '    <input type="text" class="app-input min-h-[34px] text-xs flex-1" style="min-width:160px;" placeholder="ઉકેલ / જવાબ નોંધ (વૈકલ્પિક)..." value="' + escapeHtml(c.adminNote || '') + '" data-cmp-note-input="' + escapeHtml(c.id) + '" />' +
+            '    <button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" style="' + (resolved ? '' : 'background-color:var(--success);color:#ffffff;') + '" data-cmp-toggle="' + escapeHtml(c.id) + '" data-cmp-next="' + (resolved ? 'open' : 'resolved') + '">' + (resolved ? '↩ ફરી ખોલો' : '✓ ઉકેલાઈ ગઈ') + '</button>' +
+                 (cleanPhone ? '<a class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" href="tel:' + escapeHtml(c.phone.replace(/[^\d+]/g, '')) + '">📞 કોલ</a>' : '') +
+                 (waPhone ? '<a class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" target="_blank" rel="noopener" href="https://wa.me/' + waPhone + '?text=' + encodeURIComponent(waReply) + '">💬 WhatsApp</a>' : '') +
+            '    <button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[34px] py-1 px-2 ml-auto" data-cmp-del="' + escapeHtml(c.id) + '">દૂર કરો</button>' +
+            '  </div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
       function renderSettings() {
         const pill = document.getElementById('settings-cloud-pill');
         const desc = document.getElementById('settings-cloud-desc');
@@ -2824,6 +2916,37 @@
           };
           r.readAsText(f); e.target.value = '';
         });
+        // Complaints tab events
+        document.querySelectorAll('.cmp-filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            complaintsFilter = btn.getAttribute('data-cmp-filter');
+            document.querySelectorAll('.cmp-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+            renderComplaints();
+          });
+        });
+        document.getElementById('complaints-list-container').addEventListener('click', (e) => {
+          const tBtn = e.target.closest('[data-cmp-toggle]');
+          if (tBtn) {
+            const id = tBtn.getAttribute('data-cmp-toggle');
+            const nextStatus = tBtn.getAttribute('data-cmp-next');
+            const noteEl = document.querySelector('[data-cmp-note-input="' + id + '"]');
+            const noteVal = noteEl ? noteEl.value.trim() : '';
+            if (isCloudAdmin()) {
+              cloudSafeRun(window.MillCloud.updateComplaint(id, nextStatus, noteVal), 'ફરિયાદ અપડેટ ભૂલ');
+              showToast(nextStatus === 'resolved' ? 'ફરિયાદ ઉકેલાઈ ગઈ તરીકે સેવ થઈ' : 'ફરિયાદ ફરી ખુલી ગઈ');
+            }
+            return;
+          }
+          const dBtn = e.target.closest('[data-cmp-del]');
+          if (dBtn) {
+            const id = dBtn.getAttribute('data-cmp-del');
+            askConfirm('ફરિયાદ દૂર કરવી છે?', 'શું તમે આ ફરિયાદ કાયમ માટે દૂર કરવા માંગો છો?', () => {
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteComplaint(id), 'ફરિયાદ દૂર ભૂલ');
+              showToast('ફરિયાદ દૂર કરી દેવામાં આવી');
+            });
+          }
+        });
+
         document.getElementById('btn-clear-all').addEventListener('click', () => {
           askConfirm('બધા બિલ અને ગ્રાહકો સાફ કરવા છે?', 'બધા ગ્રાહકો, બિલ, ખાતું અને લાઈવ ઓર્ડર દૂર થઈ જશે. રેટ લિસ્ટ અને દુકાનનું નામ સુરક્ષિત રહેશે.', () => {
             const oldBills = state.bills.slice(), oldCusts = state.customers.slice(), oldPays = state.payments.slice();
@@ -3056,12 +3179,24 @@
                   if (adminTab === 'customers') renderCustomers();
                   if (adminTab === 'billing') updateSelectedCustomerUI();
                 },
+                onComplaints: (list) => {
+                  complaintsPermError = false;
+                  complaintsList = list;
+                  renderHeader();
+                  if (adminTab === 'complaints') renderComplaints();
+                },
+                onComplaintsError: () => {
+                  complaintsPermError = true;
+                  if (adminTab === 'complaints') renderComplaints();
+                },
                 onError: (err) => {
                   console.warn('Admin cloud listener:', err);
                   showToast('Cloud ડેટા વાંચવામાં ભૂલ: Firestore Rules તપાસો');
                 }
               });
             } else {
+              complaintsList = [];
+              complaintsPermError = false;
               window.MillCloud.stopAdminListeners();
             }
             setMode(appMode);
