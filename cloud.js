@@ -655,38 +655,99 @@
     await db.collection('privatePayments').doc(payment.id).set(payment);
   }
 
+  function normalizeComplaintTicket(raw) {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!s) return '';
+    let m = s.match(/^CMP-?(\d{3,6})$/);
+    if (m) return 'CMP-' + m[1];
+    m = s.match(/^#?(\d{4,6})$/);
+    if (m) return 'CMP-' + m[1];
+    return '';
+  }
+
   async function submitComplaint(payload) {
     if (!db) throw new Error('Firebase તૈયાર નથી');
     const id = 'cmp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const ticketNum = String(Math.floor(1000 + Math.random() * 9000));
+    const ticket = 'CMP-' + ticketNum;
+    const nowIso = new Date().toISOString();
+    const category = String(payload.category || 'અન્ય ફરિયાદ').trim().slice(0, 60);
+    const token = String(payload.token || '').trim().replace(/^#/, '').slice(0, 12);
     const doc = {
       id: id,
-      ticket: 'CMP-' + ticketNum,
+      ticket: ticket,
       name: String(payload.name || '').trim().slice(0, 80),
       phone: String(payload.phone || '').trim().slice(0, 20),
-      token: String(payload.token || '').trim().replace(/^#/, '').slice(0, 12),
-      category: String(payload.category || 'અન્ય ફરિયાદ').trim().slice(0, 60),
+      token: token,
+      category: category,
       message: String(payload.message || '').trim().slice(0, 1000),
       status: 'open',
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       lang: String(payload.lang || 'gu').slice(0, 8)
     };
     await db.collection('publicComplaints').doc(id).set(doc);
+    // Privacy-safe public status stub so customer can track immediately (NO name/phone/message)
+    try {
+      await db.collection('publicComplaintStatus').doc(ticket).set({
+        ticket: ticket,
+        category: category,
+        status: 'open',
+        adminNote: '',
+        token: token,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+    } catch (e) {
+      // Do not fail submission if publicComplaintStatus rules are not published yet
+      console.warn('publicComplaintStatus stub skipped:', e);
+    }
     return doc;
   }
 
-  async function updateComplaint(complaintId, status, adminNote) {
-    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
-    await db.collection('publicComplaints').doc(complaintId).update({
-      status: status === 'resolved' ? 'resolved' : 'open',
-      adminNote: String(adminNote || '').trim().slice(0, 500),
-      updatedAt: new Date().toISOString()
-    });
+  async function lookupComplaintStatus(rawTicket) {
+    if (!db) throw new Error('Firebase તૈયાર નથી');
+    const ticket = normalizeComplaintTicket(rawTicket);
+    if (!ticket) return null;
+    const snap = await db.collection('publicComplaintStatus').doc(ticket).get();
+    return snap.exists ? snap.data() : null;
   }
 
-  async function deleteComplaint(complaintId) {
+  async function updateComplaint(complaintId, status, adminNote, meta) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const cleanStatus = (status === 'resolved' || status === 'in_progress') ? status : 'open';
+    const cleanNote = String(adminNote || '').trim().slice(0, 500);
+    const nowIso = new Date().toISOString();
+    await db.collection('publicComplaints').doc(complaintId).update({
+      status: cleanStatus,
+      adminNote: cleanNote,
+      updatedAt: nowIso
+    });
+    const info = meta || {};
+    const ticket = normalizeComplaintTicket(info.ticket);
+    if (ticket) {
+      await db.collection('publicComplaintStatus').doc(ticket).set({
+        ticket: ticket,
+        category: String(info.category || 'અન્ય ફરિયાદ').trim().slice(0, 60),
+        status: cleanStatus,
+        adminNote: cleanNote,
+        token: String(info.token || '').trim().replace(/^#/, '').slice(0, 12),
+        createdAt: String(info.createdAt || nowIso),
+        updatedAt: nowIso
+      }, { merge: true });
+    }
+  }
+
+  async function deleteComplaint(complaintId, ticketRaw) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     await db.collection('publicComplaints').doc(complaintId).delete();
+    const ticket = normalizeComplaintTicket(ticketRaw);
+    if (ticket) {
+      try {
+        await db.collection('publicComplaintStatus').doc(ticket).delete();
+      } catch (e) {
+        console.warn('publicComplaintStatus delete skipped:', e);
+      }
+    }
   }
 
   async function commitOpsInChunks(ops) {
@@ -803,6 +864,8 @@
     deleteBill,
     savePayment,
     submitComplaint,
+    lookupComplaintStatus,
+    normalizeComplaintTicket,
     updateComplaint,
     deleteComplaint,
     uploadFullState,

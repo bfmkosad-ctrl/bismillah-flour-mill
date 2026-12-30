@@ -470,7 +470,8 @@
             </div>
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button type="button" class="filter-chip active cmp-filter-btn" data-cmp-filter="all">બધી</button>
-              <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="open">નવી (બાકી)</button>
+              <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="open">નવી</button>
+              <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="in_progress">તપાસ ચાલુ</button>
               <button type="button" class="filter-chip cmp-filter-btn" data-cmp-filter="resolved">ઉકેલાઈ ગઈ</button>
             </div>
           </div>
@@ -2439,8 +2440,10 @@
         }
 
         const list = complaintsList.filter(c => {
-          if (complaintsFilter === 'open') return c.status !== 'resolved';
-          if (complaintsFilter === 'resolved') return c.status === 'resolved';
+          const st = (c.status === 'resolved' || c.status === 'in_progress') ? c.status : 'open';
+          if (complaintsFilter === 'open') return st === 'open';
+          if (complaintsFilter === 'in_progress') return st === 'in_progress';
+          if (complaintsFilter === 'resolved') return st === 'resolved';
           return true;
         });
 
@@ -2450,12 +2453,16 @@
         }
 
         container.innerHTML = list.map(c => {
-          const resolved = c.status === 'resolved';
+          const st = (c.status === 'resolved' || c.status === 'in_progress') ? c.status : 'open';
+          const resolved = st === 'resolved';
+          const inProg = st === 'in_progress';
+          const badgeCls = resolved ? 'soft-success' : (inProg ? 'soft-warning' : 'soft-error');
+          const badgeTxt = resolved ? 'ઉકેલાઈ ગઈ' : (inProg ? 'તપાસ ચાલુ' : 'નવી ફરિયાદ');
           const cleanPhone = String(c.phone || '').replace(/\D/g, '');
           const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : (cleanPhone.length >= 11 ? cleanPhone : '');
-          const waReply = 'નમસ્તે ' + (c.name || '') + ' જી, ' + (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' માંથી આપની ફરિયાદ (' + (c.ticket || '') + ') અંગે સંપર્ક કરી રહ્યા છીએ. અસુવિધા બદલ દિલગીર છીએ.';
+          const waReply = 'નમસ્તે ' + (c.name || '') + ' જી, ' + (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' માંથી આપની ફરિયાદ (' + (c.ticket || '') + ') અંગે સંપર્ક કરી રહ્યા છીએ.' + (c.adminNote ? '\nજવાબ: ' + c.adminNote : ' અસુવિધા બદલ દિલગીર છીએ.');
           return (
-            '<div class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 space-y-2.5">' +
+            '<div class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 space-y-3">' +
             '  <div class="flex flex-wrap items-start justify-between gap-2">' +
             '    <div class="min-w-0">' +
             '      <div class="flex flex-wrap items-center gap-2">' +
@@ -2469,15 +2476,20 @@
                      (c.token ? ' • ટોકન #' + escapeHtml(c.token) : '') +
             '      </div>' +
             '    </div>' +
-            '    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ' + (resolved ? 'soft-success' : 'soft-error') + '">' + (resolved ? 'ઉકેલાઈ ગઈ' : 'નવી ફરિયાદ') + '</span>' +
+            '    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ' + badgeCls + '">' + badgeTxt + '</span>' +
             '  </div>' +
             '  <div class="rounded-xl bg-[var(--card)] border border-[var(--card-border)] p-3 text-sm leading-relaxed">' + escapeHtml(c.message || '') + '</div>' +
-            '  <div class="flex flex-wrap items-center gap-2">' +
-            '    <input type="text" class="app-input min-h-[34px] text-xs flex-1" style="min-width:160px;" placeholder="ઉકેલ / જવાબ નોંધ (વૈકલ્પિક)..." value="' + escapeHtml(c.adminNote || '') + '" data-cmp-note-input="' + escapeHtml(c.id) + '" />' +
-            '    <button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" style="' + (resolved ? '' : 'background-color:var(--success);color:#ffffff;') + '" data-cmp-toggle="' + escapeHtml(c.id) + '" data-cmp-next="' + (resolved ? 'open' : 'resolved') + '">' + (resolved ? '↩ ફરી ખોલો' : '✓ ઉકેલાઈ ગઈ') + '</button>' +
-                 (cleanPhone ? '<a class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" href="tel:' + escapeHtml(c.phone.replace(/[^\d+]/g, '')) + '">📞 કોલ</a>' : '') +
-                 (waPhone ? '<a class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" target="_blank" rel="noopener" href="https://wa.me/' + waPhone + '?text=' + encodeURIComponent(waReply) + '">💬 WhatsApp</a>' : '') +
-            '    <button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[34px] py-1 px-2 ml-auto" data-cmp-del="' + escapeHtml(c.id) + '">દૂર કરો</button>' +
+            '  <div class="space-y-2">' +
+            '    <label class="block text-xs font-bold text-[var(--muted-foreground)]">💬 ગ્રાહકને જવાબ / રિપ્લાય (ગ્રાહક ટિકિટ નાખીને આ જવાબ જોઈ શકશે)</label>' +
+            '    <textarea rows="2" class="app-input text-sm" style="min-height:60px;padding:0.5rem 0.7rem;" placeholder="દા.ત. આપની ફરિયાદ જોઈ છે, કાલે સવારે દુકાન પર તપાસી આપીશું..." data-cmp-note-input="' + escapeHtml(c.id) + '">' + escapeHtml(c.adminNote || '') + '</textarea>' +
+            '    <div class="flex flex-wrap items-center gap-2">' +
+            '      <button type="button" class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.75rem;" data-cmp-toggle="' + escapeHtml(c.id) + '" data-cmp-next="' + st + '">💾 જવાબ સેવ</button>' +
+                   (!inProg && !resolved ? '<button type="button" class="app-btn-secondary text-xs soft-warning" style="min-height:36px;padding:0.35rem 0.75rem;" data-cmp-toggle="' + escapeHtml(c.id) + '" data-cmp-next="in_progress">⏳ તપાસ ચાલુ</button>' : '') +
+            '      <button type="button" class="app-btn-primary text-xs" style="min-height:36px;padding:0.35rem 0.85rem;' + (resolved ? '' : 'background-color:var(--success);color:#ffffff;') + '" data-cmp-toggle="' + escapeHtml(c.id) + '" data-cmp-next="' + (resolved ? 'open' : 'resolved') + '">' + (resolved ? '↩ ફરી ખોલો' : '✓ ઉકેલાઈ ગઈ') + '</button>' +
+                   (cleanPhone ? '<a class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.65rem;" href="tel:' + escapeHtml(c.phone.replace(/[^\d+]/g, '')) + '">📞 કોલ</a>' : '') +
+                   (waPhone ? '<a class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.65rem;" target="_blank" rel="noopener" href="https://wa.me/' + waPhone + '?text=' + encodeURIComponent(waReply) + '">💬 WhatsApp</a>' : '') +
+            '      <button type="button" class="app-btn-ghost app-btn-danger text-xs ml-auto" style="min-height:36px;padding:0.35rem 0.55rem;" data-cmp-del="' + escapeHtml(c.id) + '">દૂર કરો</button>' +
+            '    </div>' +
             '  </div>' +
             '</div>'
           );
@@ -2969,17 +2981,32 @@
             const nextStatus = tBtn.getAttribute('data-cmp-next');
             const noteEl = document.querySelector('[data-cmp-note-input="' + id + '"]');
             const noteVal = noteEl ? noteEl.value.trim() : '';
+            const cmp = complaintsList.find(x => x.id === id) || {};
             if (isCloudAdmin()) {
-              cloudSafeRun(window.MillCloud.updateComplaint(id, nextStatus, noteVal), 'ફરિયાદ અપડેટ ભૂલ');
-              showToast(nextStatus === 'resolved' ? 'ફરિયાદ ઉકેલાઈ ગઈ તરીકે સેવ થઈ' : 'ફરિયાદ ફરી ખુલી ગઈ');
+              cloudSafeRun(
+                window.MillCloud.updateComplaint(id, nextStatus, noteVal, {
+                  ticket: cmp.ticket,
+                  category: cmp.category,
+                  token: cmp.token,
+                  createdAt: cmp.createdAt
+                }),
+                'ફરિયાદ અપડેટ ભૂલ'
+              );
+              const msg = nextStatus === 'resolved'
+                ? 'ફરિયાદ ઉકેલાઈ ગઈ અને જવાબ સેવ થયો'
+                : nextStatus === 'in_progress'
+                  ? 'સ્ટેટસ "તપાસ ચાલુ" અને જવાબ સેવ થયો'
+                  : (cmp.status === 'resolved' ? 'ફરિયાદ ફરી ખુલી ગઈ' : 'ગ્રાહક માટે જવાબ સેવ થયો');
+              showToast(msg);
             }
             return;
           }
           const dBtn = e.target.closest('[data-cmp-del]');
           if (dBtn) {
             const id = dBtn.getAttribute('data-cmp-del');
+            const cmp = complaintsList.find(x => x.id === id) || {};
             askConfirm('ફરિયાદ દૂર કરવી છે?', 'શું તમે આ ફરિયાદ કાયમ માટે દૂર કરવા માંગો છો?', () => {
-              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteComplaint(id), 'ફરિયાદ દૂર ભૂલ');
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteComplaint(id, cmp.ticket), 'ફરિયાદ દૂર ભૂલ');
               showToast('ફરિયાદ દૂર કરી દેવામાં આવી');
             });
           }

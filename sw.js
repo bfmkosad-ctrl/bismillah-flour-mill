@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bismillah-flour-mill-v14';
+const CACHE_NAME = 'bismillah-flour-mill-v15';
 const ASSETS = [
   './',
   './index.html',

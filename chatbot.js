@@ -12,10 +12,43 @@
   let getShopFn = () => ({ name: 'બિસ્મિલ્લાહ ફ્લોર મિલ' });
   let isOpen = false;
   let formVisible = false;
+  let awaitingTicket = false;
   let messagesEl = null;
   let drawerEl = null;
   let inputEl = null;
   let formWrapEl = null;
+  const RECENT_TICKETS_KEY = 'bfm_recent_tickets_v1';
+
+  function loadRecentTickets() {
+    try {
+      const raw = localStorage.getItem(RECENT_TICKETS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter((t) => typeof t === 'string' && /^CMP-\d+$/i.test(t)).slice(0, 5) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRecentTicket(ticket) {
+    const clean = String(ticket || '').trim().toUpperCase();
+    if (!/^CMP-\d+$/.test(clean)) return;
+    try {
+      const next = [clean].concat(loadRecentTickets().filter((t) => t !== clean)).slice(0, 5);
+      localStorage.setItem(RECENT_TICKETS_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  function formatDateTimeGU(iso) {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ', ' +
+        d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    } catch (e) {
+      return '';
+    }
+  }
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -194,6 +227,101 @@
     }
   }
 
+  function promptTicketStatus(lang) {
+    awaitingTicket = true;
+    const recent = loadRecentTickets();
+    const recentBtns = recent.map((t) =>
+      '<button type="button" class="chat-action-btn primary" data-chat-check-ticket="' + escapeHtml(t) + '">🎫 ' + escapeHtml(t) + '</button>'
+    ).join('');
+    addBotMessage(
+      (lang === 'hi'
+        ? 'अपनी शिकायत का स्टेटस और दुकानदार का जवाब देखने के लिए कृपया अपना <strong>टिकट नंबर</strong> लिखें (जैसे <code>CMP-4821</code>):'
+        : 'તમારી ફરિયાદનું સ્ટેટસ અને દુકાનદારનો જવાબ જોવા માટે તમારો <strong>ટિકિટ નંબર</strong> લખો (દા.ત. <code>CMP-4821</code>):'),
+      recentBtns || ''
+    );
+    if (inputEl) inputEl.focus();
+  }
+
+  async function replyTicketLookup(rawTicket, lang) {
+    awaitingTicket = false;
+    const norm = (window.MillCloud && window.MillCloud.normalizeComplaintTicket)
+      ? window.MillCloud.normalizeComplaintTicket(rawTicket)
+      : '';
+    if (!norm) {
+      addBotMessage(
+        lang === 'hi'
+          ? 'कृपया सही टिकट नंबर लिखें (जैसे <code>CMP-4821</code>)।'
+          : 'કૃપા કરીને સાચો ટિકિટ નંબર લખો (દા.ત. <code>CMP-4821</code>).'
+      );
+      return;
+    }
+    if (!window.MillCloud || !window.MillCloud.lookupComplaintStatus) {
+      addBotMessage(lang === 'hi' ? 'टिकट ट्रैकिंग अभी उपलब्ध नहीं है।' : 'ટિકિટ ટ્રેકિંગ હમણાં ઉપલબ્ધ નથી.');
+      return;
+    }
+    addBotMessage(lang === 'hi' ? '<strong>' + escapeHtml(norm) + '</strong> का स्टेटस खोज रहा हूँ...' : '<strong>' + escapeHtml(norm) + '</strong> નું સ્ટેટસ શોધાઈ રહ્યું છે...');
+    try {
+      const doc = await window.MillCloud.lookupComplaintStatus(norm);
+      if (!doc) {
+        addBotMessage(
+          lang === 'hi'
+            ? '<strong>' + escapeHtml(norm) + '</strong> टिकट अभी नहीं मिला। कृपया टिकट नंबर जाँचें (या यदि दुकानदार ने अभी जवाब नहीं दिया है तो थोड़ी देर बाद देखें)।'
+            : '<strong>' + escapeHtml(norm) + '</strong> ટિકિટ હજુ મળ્યો નથી. કૃપા કરીને ટિકિટ નંબર તપાસો (અથવા દુકાનદાર અપડેટ કરે પછી ફરી જુઓ).',
+          getContactActionsHtml((lang === 'hi' ? 'मेरी शिकायत टिकट ' : 'મારો ફરિયાદ ટિકિટ ') + norm + ' के बारे में जानकारी चाहिए।')
+        );
+        return;
+      }
+
+      saveRecentTicket(doc.ticket || norm);
+      const status = (doc.status === 'resolved' || doc.status === 'in_progress') ? doc.status : 'open';
+      const badgeMap = {
+        open: lang === 'hi' ? 'नई / प्राप्त हुई' : 'નવી / મળી છે',
+        in_progress: lang === 'hi' ? 'जाँच चालू है' : 'તપાસ ચાલુ છે',
+        resolved: lang === 'hi' ? 'हल हो गई' : 'ઉકેલાઈ ગઈ'
+      };
+      const s1Cls = 'done';
+      const s2Cls = status === 'resolved' ? 'done' : (status === 'in_progress' ? 'active' : '');
+      const s3Cls = status === 'resolved' ? 'done' : '';
+      const replyText = String(doc.adminNote || '').trim();
+      const updatedStr = formatDateTimeGU(doc.updatedAt || doc.createdAt);
+
+      const cardHtml =
+        '<div class="chat-ticket-card">' +
+        '  <div class="chat-ticket-head">' +
+        '    <strong class="tabular-nums">🎫 ' + escapeHtml(doc.ticket || norm) + '</strong>' +
+        '    <span class="chat-ticket-badge ' + status + '">' + escapeHtml(badgeMap[status]) + '</span>' +
+        '  </div>' +
+        '  <div style="font-size:0.74rem;opacity:0.85;">' +
+             escapeHtml(doc.category || 'અન્ય ફરિયાદ') +
+             (doc.token ? ' • ટોકન #' + escapeHtml(doc.token) : '') +
+             (updatedStr ? ' • ' + escapeHtml(updatedStr) : '') +
+        '  </div>' +
+        '  <div class="chat-ticket-steps">' +
+        '    <div class="chat-ticket-step ' + s1Cls + '">1. ' + (lang === 'hi' ? 'मिली' : 'મળી') + '</div>' +
+        '    <div class="chat-ticket-step ' + s2Cls + '">2. ' + (lang === 'hi' ? 'जाँच' : 'તપાસ') + '</div>' +
+        '    <div class="chat-ticket-step ' + s3Cls + '">3. ' + (lang === 'hi' ? 'हल' : 'ઉકેલ') + '</div>' +
+        '  </div>' +
+             (replyText
+               ? '<div class="chat-reply-box"><strong>💬 ' + (lang === 'hi' ? 'दुकानदार का जवाब:' : 'દુકાનદારનો જવાબ:') + '</strong><br/>' + escapeHtml(replyText) + '</div>'
+               : '<div class="chat-reply-box empty">' + (lang === 'hi' ? 'अभी दुकानदार का जवाब आना बाकी है — हम जल्द ही इसे देखकर जवाब देंगे।' : 'હજુ દુકાનદારનો જવાબ આવવાનો બાકી છે — અમે જલ્દી તપાસીને જવાબ આપીશું.') + '</div>') +
+        '</div>';
+
+      const waUrl = buildWhatsAppUrl('[' + (doc.ticket || norm) + '] મારી ફરિયાદ અંગે અપડેટ જોઈએ છે.');
+      addBotMessage(
+        cardHtml,
+        '<button type="button" class="chat-action-btn primary" data-chat-check-ticket="' + escapeHtml(doc.ticket || norm) + '">↻ રિફ્રેશ કરો</button>' +
+        (waUrl ? '<a class="chat-action-btn" href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '')
+      );
+    } catch (err) {
+      addBotMessage(
+        lang === 'hi'
+          ? 'अभी टिकट स्टेटस लोड नहीं हो पाया (दुकानदार को नए Firestore Rules Publish करने होंगे)। आप नीचे WhatsApp से संपर्क कर सकते हैं।'
+          : 'હમણાં ટિકિટ સ્ટેટસ લોડ થઈ શક્યું નથી (દુકાનદાર નવા Firestore Rules Publish કરે પછી ચાલુ થશે). તમે WhatsApp પર સંપર્ક કરી શકો છો.',
+        getContactActionsHtml('[' + norm + '] મારી ફરિયાદનું સ્ટેટસ જાણવું છે.')
+      );
+    }
+  }
+
   function showComplaintForm(preCategory, preMessage) {
     if (!formWrapEl) return;
     formVisible = true;
@@ -228,6 +356,18 @@
     const lang = detectLang(text);
     const low = text.toLowerCase();
 
+    // 0. Check for complaint ticket number (CMP-XXXX) or active ticket status prompt
+    const cmpMatch = text.match(/cmp[\s\-]*(\d{3,6})/i);
+    if (cmpMatch && cmpMatch[1]) {
+      replyTicketLookup('CMP-' + cmpMatch[1], lang);
+      return;
+    }
+    if (awaitingTicket && /^#?\d{4,6}$/.test(text.replace(/\s+/g, ''))) {
+      replyTicketLookup(text, lang);
+      return;
+    }
+    awaitingTicket = false;
+
     // 1. Check for token / 10-digit mobile lookup
     const hashTok = text.match(/#\s*(\d{1,6})/);
     const bareDigits = text.replace(/\s+/g, '').match(/^#?(\d{3,10})$/);
@@ -237,6 +377,12 @@
     }
     if (bareDigits && bareDigits[1]) {
       replyTokenLookup(bareDigits[1], lang);
+      return;
+    }
+
+    // 1b. Complaint ticket status / shopkeeper reply keywords
+    if (/ticket|reply|jawab|status.*(complaint|fariyad|shikayat)|ટિકિટ|જવાબ|રિપ્લાય|टिकट|जवाब|रिप्लाई/.test(low)) {
+      promptTicketStatus(lang);
       return;
     }
 
@@ -360,11 +506,12 @@
       '  <button id="chat-close-btn" type="button" class="chat-close-btn" aria-label="બંધ કરો">✕</button>' +
       '</div>' +
       '<div class="chat-quick-bar no-scrollbar">' +
+      '  <button type="button" class="chat-chip" data-chat-quick="ticket">🎫 ટિકિટ સ્ટેટસ</button>' +
+      '  <button type="button" class="chat-chip" data-chat-quick="complaint">📝 ફરિયાદ નોંધાવો</button>' +
+      '  <button type="button" class="chat-chip" data-chat-quick="status">🔍 ઓર્ડર સ્ટેટસ</button>' +
       '  <button type="button" class="chat-chip" data-chat-quick="hours">🕒 દુકાન સમય</button>' +
       '  <button type="button" class="chat-chip" data-chat-quick="rates">💰 ભાવ / રેટ</button>' +
       '  <button type="button" class="chat-chip" data-chat-quick="contact">📍 સંપર્ક</button>' +
-      '  <button type="button" class="chat-chip" data-chat-quick="status">🔍 ઓર્ડર સ્ટેટસ</button>' +
-      '  <button type="button" class="chat-chip" data-chat-quick="complaint">📝 ફરિયાદ નોંધાવો</button>' +
       '</div>' +
       '<div id="chat-messages" class="chat-messages"></div>' +
       '<div id="chat-complaint-wrap" class="chat-complaint-wrap hidden">' +
@@ -431,17 +578,30 @@
       if (q) {
         const key = q.getAttribute('data-chat-quick');
         hideComplaintForm();
-        if (key === 'hours') { addUserMessage('દુકાનનો સમય'); replyHours('gu'); }
-        else if (key === 'rates') { addUserMessage('ભાવ / રેટ લિસ્ટ'); replyRates('gu'); }
-        else if (key === 'contact') { addUserMessage('સરનામું / સંપર્ક'); replyContact('gu'); }
+        if (key === 'ticket') { addUserMessage('ફરિયાદ ટિકિટ સ્ટેટસ / જવાબ'); promptTicketStatus('gu'); }
+        else if (key === 'hours') { awaitingTicket = false; addUserMessage('દુકાનનો સમય'); replyHours('gu'); }
+        else if (key === 'rates') { awaitingTicket = false; addUserMessage('ભાવ / રેટ લિસ્ટ'); replyRates('gu'); }
+        else if (key === 'contact') { awaitingTicket = false; addUserMessage('સરનામું / સંપર્ક'); replyContact('gu'); }
         else if (key === 'status') {
+          awaitingTicket = false;
           addUserMessage('મારો ઓર્ડર સ્ટેટસ');
           addBotMessage('કૃપા કરીને તમારો <strong>ટોકન નંબર</strong> (દા.ત. <code>#1002</code>) અથવા <strong>10 અંકનો મોબાઇલ નંબર</strong> લખીને મોકલો.');
           if (inputEl) inputEl.focus();
         } else if (key === 'complaint') {
+          awaitingTicket = false;
           addUserMessage('મારે ફરિયાદ નોંધાવવી છે');
           addBotMessage('અસુવિધા બદલ અમે <strong>દિલગીર છીએ</strong>. કૃપા કરીને નીચેનું ફોર્મ ભરો — તમારી ફરિયાદ ફક્ત દુકાનદાર સુધી જ પહોંચશે.');
           showComplaintForm('અન્ય ફરિયાદ', '');
+        }
+        return;
+      }
+
+      const checkTicket = e.target.closest('[data-chat-check-ticket]');
+      if (checkTicket) {
+        const tk = checkTicket.getAttribute('data-chat-check-ticket');
+        if (tk) {
+          addUserMessage('ટિકિટ ' + tk);
+          replyTicketLookup(tk, 'gu');
         }
         return;
       }
@@ -492,14 +652,16 @@
           throw new Error('cloud_unavailable');
         }
         const saved = await window.MillCloud.submitComplaint({ name, phone, token, category, message, lang });
+        saveRecentTicket(saved.ticket);
         formWrapEl.querySelector('#chat-complaint-form').reset();
         hideComplaintForm();
         const waUrl = buildWhatsAppUrl('[' + saved.ticket + '] ' + waBody);
         addBotMessage(
           (lang === 'hi'
-            ? 'आपकी शिकायत सम्मानपूर्वक दर्ज हो गई है। 🙏<br/><strong>टिकट नंबर: ' + escapeHtml(saved.ticket) + '</strong><br/>असुविधा के लिए हमें खेद है — दुकानदार जल्द ही इसे देखकर समाधान करेंगे।'
-            : 'તમારી ફરિયાદ સફળતાપૂર્વક નોંધાઈ ગઈ છે. 🙏<br/><strong>ટિકિટ નંબર: ' + escapeHtml(saved.ticket) + '</strong><br/>અસુવિધા બદલ દિલગીર છીએ — દુકાનદાર જલ્દી જ તપાસીને ઉકેલ લાવશે.'),
-          waUrl ? '<a class="chat-action-btn" href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener">💬 WhatsApp પર પણ મોકલો</a>' : ''
+            ? 'आपकी शिकायत सम्मानपूर्वक दर्ज हो गई है। 🙏<br/><strong>टिकट नंबर: ' + escapeHtml(saved.ticket) + '</strong><br/>यह टिकट नंबर सुरक्षित रखें — कभी भी <strong>🎫 ટિકિટ સ્ટેટસ</strong> पर क्लिक करके या <code>' + escapeHtml(saved.ticket) + '</code> लिखकर स्टेटस और दुकानदार का जवाब देख सकते हैं।'
+            : 'તમારી ફરિયાદ સફળતાપૂર્વક નોંધાઈ ગઈ છે. 🙏<br/><strong>ટિકિટ નંબર: ' + escapeHtml(saved.ticket) + '</strong><br/>આ ટિકિટ નંબર સાચવી રાખો — ગમે ત્યારે <strong>🎫 ટિકિટ સ્ટેટસ</strong> પર ક્લિક કરીને અથવા <code>' + escapeHtml(saved.ticket) + '</code> લખીને સ્ટેટસ અને દુકાનદારનો જવાબ જોઈ શકો છો.'),
+          '<button type="button" class="chat-action-btn primary" data-chat-check-ticket="' + escapeHtml(saved.ticket) + '">🔍 સ્ટેટસ / જવાબ જુઓ</button>' +
+          (waUrl ? '<a class="chat-action-btn" href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '')
         );
       } catch (err) {
         const waUrl = buildWhatsAppUrl(waBody);

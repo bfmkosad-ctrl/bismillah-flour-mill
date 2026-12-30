@@ -34,6 +34,23 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Privacy-safe public ticket status lookup (exact ticket GET only, NO list, NO name/phone/message)
+    match /publicComplaintStatus/{ticket} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly([
+          'ticket', 'category', 'status', 'adminNote', 'token', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ticket == ticket
+        && request.resource.data.status == 'open'
+        && request.resource.data.adminNote == ''
+        && request.resource.data.category is string
+        && request.resource.data.token is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow update, delete: if isAdmin();
+    }
+
     // Private shopkeeper-only collections (requires Firebase Auth login)
     match /privateSettings/{docId} {
       allow read, write: if isAdmin();
