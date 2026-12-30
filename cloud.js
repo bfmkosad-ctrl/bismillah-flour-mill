@@ -142,15 +142,62 @@
     };
   }
 
+  const WEEK_DAY_ORDER = ['1', '2', '3', '4', '5', '6', '0'];
+  const DAY_NAMES_GU = {
+    '0': 'રવિવાર',
+    '1': 'સોમવાર',
+    '2': 'મંગળવાર',
+    '3': 'બુધવાર',
+    '4': 'ગુરુવાર',
+    '5': 'શુક્રવાર',
+    '6': 'શનિવાર'
+  };
+
+  function getDefaultWeeklySchedule() {
+    const base = { closed: false, s1Start: '08:00', s1End: '13:00', s2Start: '16:00', s2End: '21:00' };
+    const ws = {};
+    WEEK_DAY_ORDER.forEach((k) => { ws[k] = Object.assign({}, base); });
+    return ws;
+  }
+
+  function normalizeWeeklySchedule(ws, fallbackOpen, fallbackClose) {
+    const def = getDefaultWeeklySchedule();
+    const hasCustom = ws && typeof ws === 'object' && Object.keys(ws).length > 0;
+    const out = {};
+    WEEK_DAY_ORDER.forEach((k) => {
+      const row = hasCustom && ws[k] && typeof ws[k] === 'object' ? ws[k] : null;
+      if (row) {
+        out[k] = {
+          closed: Boolean(row.closed),
+          s1Start: typeof row.s1Start === 'string' ? row.s1Start : '',
+          s1End: typeof row.s1End === 'string' ? row.s1End : '',
+          s2Start: typeof row.s2Start === 'string' ? row.s2Start : '',
+          s2End: typeof row.s2End === 'string' ? row.s2End : ''
+        };
+      } else if (!hasCustom && fallbackOpen && fallbackClose) {
+        out[k] = { closed: false, s1Start: fallbackOpen, s1End: fallbackClose, s2Start: '', s2End: '' };
+      } else {
+        out[k] = Object.assign({}, def[k]);
+      }
+    });
+    return out;
+  }
+
   function toPublicShop(shop) {
+    const openT = (shop && shop.openTime) || '08:00';
+    const closeT = (shop && shop.closeTime) || '21:00';
+    const manualStatus = (shop && (shop.manualStatus === 'closed' || shop.manualStatus === 'open')) ? shop.manualStatus : 'auto';
     return {
       name: (shop && shop.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ',
       tagline: (shop && shop.tagline) || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
       phone: (shop && shop.phone) || '',
       address: (shop && shop.address) || '',
-      openTime: (shop && shop.openTime) || '08:00',
-      closeTime: (shop && shop.closeTime) || '21:00',
-      hoursNote: (shop && shop.hoursNote) || ''
+      openTime: openT,
+      closeTime: closeT,
+      hoursNote: (shop && shop.hoursNote) || '',
+      weeklySchedule: normalizeWeeklySchedule(shop && shop.weeklySchedule, shop && shop.openTime, shop && shop.closeTime),
+      manualStatus: manualStatus,
+      manualReason: (shop && shop.manualReason) || ''
     };
   }
 
@@ -236,6 +283,86 @@
       openText: formatTimeGU12(openTime || '08:00'),
       closeText: formatTimeGU12(closeTime || '21:00'),
       rangeText: formatTimeGU12(openTime || '08:00') + ' થી ' + formatTimeGU12(closeTime || '21:00')
+    };
+  }
+
+  function isWithinShift(curMins, startStr, endStr) {
+    const o = parseHHMM(startStr);
+    const c = parseHHMM(endStr);
+    if (!o || !c) return false;
+    if (o.total === c.total) return true;
+    if (o.total < c.total) return curMins >= o.total && curMins < c.total;
+    return curMins >= o.total || curMins < c.total;
+  }
+
+  function formatShiftText(startStr, endStr) {
+    const o = formatTimeGU12(startStr);
+    const c = formatTimeGU12(endStr);
+    if (!o || !c) return '';
+    return o + ' થી ' + c;
+  }
+
+  function getShopDetailedStatus(shop, nowDate) {
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const curMins = now.getHours() * 60 + now.getMinutes();
+    const todayKey = String(now.getDay());
+    const ws = normalizeWeeklySchedule(shop && shop.weeklySchedule, shop && shop.openTime, shop && shop.closeTime);
+    const manualStatus = (shop && (shop.manualStatus === 'closed' || shop.manualStatus === 'open')) ? shop.manualStatus : 'auto';
+    const manualReason = String((shop && shop.manualReason) || '').trim();
+
+    const weekRows = WEEK_DAY_ORDER.map((k) => {
+      const d = ws[k];
+      const s1Text = d.closed ? '' : formatShiftText(d.s1Start, d.s1End);
+      const s2Text = d.closed ? '' : formatShiftText(d.s2Start, d.s2End);
+      const shifts = [s1Text, s2Text].filter(Boolean);
+      const text = (d.closed || shifts.length === 0) ? 'બંધ (રજા)' : shifts.join(' • ');
+      return {
+        key: k,
+        dayName: DAY_NAMES_GU[k],
+        isToday: k === todayKey,
+        closed: Boolean(d.closed || shifts.length === 0),
+        s1Text,
+        s2Text,
+        text
+      };
+    });
+
+    const todayRow = weekRows.find((r) => r.key === todayKey) || weekRows[0];
+    const td = ws[todayKey];
+    let autoOpen = false;
+    let activeShiftLabel = '';
+    if (td && !td.closed) {
+      if (isWithinShift(curMins, td.s1Start, td.s1End)) {
+        autoOpen = true;
+        activeShiftLabel = td.s2Start && td.s2End ? 'સવારની પાળી' : '';
+      } else if (isWithinShift(curMins, td.s2Start, td.s2End)) {
+        autoOpen = true;
+        activeShiftLabel = 'બપોર/સાંજની પાળી';
+      }
+    }
+
+    let isOpen = autoOpen;
+    let isManual = false;
+    if (manualStatus === 'closed') { isOpen = false; isManual = true; }
+    else if (manualStatus === 'open') { isOpen = true; isManual = true; }
+
+    let label = isOpen ? 'અત્યારે ખુલ્લું છે' : 'અત્યારે બંધ છે';
+    if (isManual) label += ' (મેન્યુઅલ)';
+
+    return {
+      isOpen,
+      autoOpen,
+      isManual,
+      manualStatus,
+      manualReason,
+      label,
+      todayKey,
+      todayName: todayRow.dayName,
+      todayClosed: todayRow.closed,
+      todayText: todayRow.text,
+      rangeText: todayRow.text,
+      activeShiftLabel,
+      weekRows
     };
   }
 
@@ -369,6 +496,22 @@
       pubShopData.topUpdatedAt = new Date().toISOString();
     }
     batch.set(db.collection('publicShop').doc('info'), pubShopData, { merge: true });
+    await batch.commit();
+  }
+
+  async function saveShopManualStatus(shopObj) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const manualStatus = (shopObj && (shopObj.manualStatus === 'closed' || shopObj.manualStatus === 'open')) ? shopObj.manualStatus : 'auto';
+    const manualReason = String((shopObj && shopObj.manualReason) || '').trim();
+    const batch = db.batch();
+    batch.set(db.collection('privateSettings').doc('main'), {
+      shop: { manualStatus, manualReason },
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    batch.set(db.collection('publicShop').doc('info'), {
+      manualStatus,
+      manualReason
+    }, { merge: true });
     await batch.commit();
   }
 
@@ -559,6 +702,7 @@
     stopAdminListeners,
     lookupPublicOrder,
     saveSettings,
+    saveShopManualStatus,
     saveCustomer,
     deleteCustomer,
     saveBill,
@@ -571,6 +715,11 @@
     shortPublicName,
     formatTimeGU12,
     getShopOpenStatus,
+    getShopDetailedStatus,
+    getDefaultWeeklySchedule,
+    normalizeWeeklySchedule,
+    WEEK_DAY_ORDER,
+    DAY_NAMES_GU,
     computeTopCustomers
   };
 })();

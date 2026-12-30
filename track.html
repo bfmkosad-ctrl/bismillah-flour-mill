@@ -244,30 +244,60 @@
         return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
       }
 
+      let weekPanelOpen = false;
+
       function renderShop() {
         document.getElementById('shop-name').textContent = shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
         document.getElementById('shop-tagline').textContent = shopInfo.tagline || 'લાઈવ ઓર્ડર ટ્રેકિંગ';
         document.title = (shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — લાઈવ ઓર્ડર ટ્રેકિંગ';
 
-        const helper = window.MillCloud && window.MillCloud.getShopOpenStatus;
-        const st = helper ? helper(shopInfo.openTime || '08:00', shopInfo.closeTime || '21:00') : null;
+        const helper = window.MillCloud && window.MillCloud.getShopDetailedStatus;
+        const st = helper ? helper(shopInfo) : null;
         const hoursBar = document.getElementById('shop-hours-bar');
         if (hoursBar && st) {
           const badgeCls = st.isOpen ? 'soft-success' : 'soft-error';
           const dotColor = st.isOpen ? 'var(--success)' : 'var(--error)';
+          const shiftExtra = (st.activeShiftLabel && !st.isManual) ? ' (' + st.activeShiftLabel + ')' : '';
+          const reasonHtml = (st.manualStatus === 'closed' && st.manualReason)
+            ? '<div class="w-full rounded-xl soft-error px-3 py-1.5 text-xs font-bold">કારણ: ' + escapeHtml(st.manualReason) + '</div>'
+            : (st.manualStatus === 'open' && st.manualReason)
+              ? '<div class="w-full rounded-xl soft-success px-3 py-1.5 text-xs font-bold">' + escapeHtml(st.manualReason) + '</div>'
+              : '';
+          const weekRowsHtml = st.weekRows.map((r) =>
+            '<div class="weekly-row ' + (r.isToday ? 'is-today' : '') + '">' +
+            '  <span>' + escapeHtml(r.dayName) + (r.isToday ? ' (આજે)' : '') + '</span>' +
+            '  <span class="tabular-nums ' + (r.closed ? 'text-[var(--error)]' : 'text-[var(--foreground)]') + '">' + escapeHtml(r.text) + '</span>' +
+            '</div>'
+          ).join('');
+
           hoursBar.innerHTML =
-            '<div class="flex flex-wrap items-center gap-2">' +
-            '  <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
-            '    <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
-                 st.label +
-            '  </span>' +
-            '  <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 સમય: ' + escapeHtml(st.rangeText) + '</span>' +
-            '</div>' +
-            (shopInfo.hoursNote ? '<span class="text-xs text-[var(--muted-foreground)] font-medium">' + escapeHtml(shopInfo.hoursNote) + '</span>' : '');
+            '<div class="w-full space-y-2">' +
+            '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+            '    <div class="flex flex-wrap items-center gap-2">' +
+            '      <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
+            '        <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
+                     escapeHtml(st.label + shiftExtra) +
+            '      </span>' +
+            '      <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 આજે (' + escapeHtml(st.todayName) + '): ' + escapeHtml(st.todayText) + '</span>' +
+            '    </div>' +
+            '    <button type="button" id="btn-toggle-week-hours" class="app-btn-ghost text-xs min-h-[28px] py-0.5 px-2">' + (weekPanelOpen ? 'અઠવાડિયાનો સમય ▴' : 'અઠવાડિયાનો સમય ▾') + '</button>' +
+            '  </div>' +
+                 reasonHtml +
+                 (shopInfo.hoursNote ? '<div class="text-xs text-[var(--muted-foreground)] font-medium">' + escapeHtml(shopInfo.hoursNote) + '</div>' : '') +
+            '  <div id="week-hours-panel" class="' + (weekPanelOpen ? '' : 'hidden ') + 'pt-2 border-t border-[var(--card-border)]">' + weekRowsHtml + '</div>' +
+            '</div>';
+
+          const tBtn = document.getElementById('btn-toggle-week-hours');
+          if (tBtn) {
+            tBtn.addEventListener('click', () => {
+              weekPanelOpen = !weekPanelOpen;
+              renderShop();
+            });
+          }
         }
 
         const parts = [];
-        if (st) parts.push('🕒 ' + escapeHtml(st.rangeText));
+        if (st) parts.push('🕒 ' + escapeHtml(st.todayName + ': ' + st.todayText));
         if (shopInfo.address) parts.push('📍 ' + escapeHtml(shopInfo.address));
         if (shopInfo.phone) parts.push('📞 ' + escapeHtml(shopInfo.phone));
         document.getElementById('shop-contact-line').innerHTML = parts.join(' • ');

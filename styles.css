@@ -563,3 +563,91 @@ table { border-spacing: 0; }
     background: transparent !important;
   }
 }
+
+/* Weekly 2-Shift Schedule & Manual Shop Status Controls */
+.schedule-day-card {
+  border: 1px solid var(--card-border);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  background-color: color-mix(in srgb, var(--foreground) 3%, var(--card));
+}
+.schedule-day-card.is-closed {
+  opacity: 0.65;
+}
+.schedule-shifts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+@media (min-width: 640px) {
+  .schedule-shifts-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.shift-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.shift-inputs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.35rem;
+}
+.shift-inputs .app-input {
+  min-height: 36px;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.85rem;
+}
+.weekly-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  padding: 0.48rem 0.65rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+  border: 1px solid transparent;
+}
+.weekly-row.is-today {
+  background-color: color-mix(in srgb, var(--primary) 11%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  font-weight: 700;
+}
+.weekly-row + .weekly-row {
+  margin-top: 0.2rem;
+}
+.status-choice-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--border);
+  background-color: var(--content);
+  color: var(--foreground);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.status-choice-btn.active {
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+.status-choice-btn.danger.active {
+  border-color: var(--error);
+  background-color: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+}
+.status-choice-btn.success.active {
+  border-color: var(--success);
+  background-color: color-mix(in srgb, var(--success) 13%, transparent);
+  color: var(--success);
+}

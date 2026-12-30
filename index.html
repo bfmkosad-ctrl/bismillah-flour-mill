@@ -99,7 +99,10 @@
             </button>
           </nav>
 
-          <div class="flex items-center gap-1.5 ml-auto">
+          <div class="flex flex-wrap items-center gap-1.5 ml-auto">
+            <button id="btn-manual-shop-status" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="દુકાન મેન્યુઅલી બંધ / ચાલુ કરો">
+              <span id="manual-shop-btn-text">🟢 દુકાન: ઓટો</span>
+            </button>
             <button id="btn-sound-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="ઓર્ડર તૈયાર થાય ત્યારે એલર્ટ અવાજ">
               <span id="sound-icon">🔔</span>
               <span id="sound-label">એલર્ટ: ચાલુ</span>
@@ -478,19 +481,16 @@
                 <label for="set-shop-address" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">દુકાનનું સરનામું</label>
                 <input id="set-shop-address" type="text" class="app-input" placeholder="મેઈન રોડ, બજાર પાસે" />
               </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label for="set-shop-open" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">ખુલવાનો સમય</label>
-                  <input id="set-shop-open" type="time" class="app-input tabular-nums" value="08:00" />
-                </div>
-                <div>
-                  <label for="set-shop-close" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">બંધ થવાનો સમય</label>
-                  <input id="set-shop-close" type="time" class="app-input tabular-nums" value="21:00" />
-                </div>
-              </div>
               <div>
                 <label for="set-shop-hours-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રજા / ખાસ સમય નોંધ (વૈકલ્પિક)</label>
                 <input id="set-shop-hours-note" type="text" class="app-input" placeholder="દા.ત. શુક્રવાર બપોરે 1 થી 2 બંધ" />
+              </div>
+              <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-bold text-[var(--foreground)]">મેન્યુઅલ દુકાન બંધ / ચાલુ</div>
+                  <div id="settings-manual-status-text" class="text-[var(--muted-foreground)]">સમય મુજબ ઓટો</div>
+                </div>
+                <button id="btn-settings-open-manual" type="button" class="app-btn-secondary text-xs min-h-[32px] py-1 px-2.5">બદલો</button>
               </div>
               <div>
                 <label for="set-shop-footer" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રસીદની નીચેનો સંદેશ</label>
@@ -525,7 +525,21 @@
           </div>
         </div>
 
-        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="lg:col-span-7 space-y-4">
+          <!-- Weekly 2-Shift Shop Schedule Card -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-[var(--foreground)]">સાપ્તાહિક દુકાન સમય (2 પાળી)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">દરેક વાર માટે સવાર-બપોર અને બપોર-સાંજ/રાતની અલગ પાળી સેટ કરો</p>
+              </div>
+              <button id="btn-copy-monday-all" type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5">સોમવાર જેવો બધામાં રાખો</button>
+            </div>
+            <div id="weekly-schedule-editor" class="space-y-2"></div>
+            <button id="btn-save-weekly-schedule" type="button" class="app-btn-primary w-full">સાપ્તાહિક સમય સેવ કરો</button>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
           <div>
             <h2 class="text-base font-bold text-[var(--foreground)]">રેટ લિસ્ટ (દળણાઈ અને લોટના ભાવ)</h2>
             <p class="text-xs text-[var(--muted-foreground)]">અહીં બદલેલો ભાવ નવું બિલ / ટોકન બનાવતી વખતે આપોઆપ લાગુ પડશે</p>
@@ -554,6 +568,7 @@
             </div>
           </form>
           <div id="rate-list-container" class="space-y-2"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -758,6 +773,41 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: MANUAL SHOP OPEN / CLOSE ==================== -->
+  <div id="shop-status-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shop-status-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-md p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="shop-status-modal-title" class="text-lg font-bold text-[var(--foreground)]">દુકાન ચાલુ / બંધ (મેન્યુઅલ)</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">ગ્રાહકોના લાઈવ ટ્રેકિંગ પેજ પર તરત અપડેટ થશે</p>
+        </div>
+        <button type="button" class="app-btn-ghost" data-close-modal="shop-status-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div class="space-y-2">
+        <button type="button" class="status-choice-btn" data-manual-choice="auto">
+          <span>🕒 સમય મુજબ ઓટો</span>
+          <span class="text-xs font-normal text-[var(--muted-foreground)]">સાપ્તાહિક સમય પ્રમાણે</span>
+        </button>
+        <button type="button" class="status-choice-btn danger" data-manual-choice="closed">
+          <span>🔴 અત્યારે દુકાન બંધ કરો</span>
+          <span class="text-xs font-normal">મેન્યુઅલ બંધ</span>
+        </button>
+        <button type="button" class="status-choice-btn success" data-manual-choice="open">
+          <span>🟢 અત્યારે દુકાન ચાલુ રાખો</span>
+          <span class="text-xs font-normal">મેન્યુઅલ ચાલુ</span>
+        </button>
+      </div>
+      <div>
+        <label for="manual-status-reason" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">બંધ / ખાસ કારણ (વૈકલ્પિક — ગ્રાહકને દેખાશે)</label>
+        <input id="manual-status-reason" type="text" class="app-input" placeholder="દા.ત. લાઈટ નથી / આજે બપોરે બંધ / મશીન રિપેર" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" class="app-btn-secondary" data-close-modal="shop-status-modal">રદ કરો</button>
+        <button id="btn-save-manual-status" type="button" class="app-btn-primary">અપડેટ કરો</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: CONFIRMATION ==================== -->
   <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
@@ -855,6 +905,9 @@
             openTime: '08:00',
             closeTime: '21:00',
             hoursNote: '',
+            weeklySchedule: (window.MillCloud && window.MillCloud.getDefaultWeeklySchedule) ? window.MillCloud.getDefaultWeeklySchedule() : null,
+            manualStatus: 'auto',
+            manualReason: '',
             footer: 'આભાર! ફરી પધારજો.'
           },
           soundEnabled: true,
@@ -1236,6 +1289,22 @@
         }
         const logoutBtn = document.getElementById('btn-admin-logout');
         if (logoutBtn) logoutBtn.classList.toggle('hidden', !isCloudAdmin());
+
+        const mBtn = document.getElementById('btn-manual-shop-status');
+        const mTxt = document.getElementById('manual-shop-btn-text');
+        if (mBtn && mTxt && window.MillCloud && window.MillCloud.getShopDetailedStatus) {
+          const st = window.MillCloud.getShopDetailedStatus(state.shop);
+          if (st.manualStatus === 'closed') {
+            mTxt.textContent = '🔴 દુકાન બંધ (મેન્યુઅલ)';
+            mBtn.className = 'app-btn-secondary text-xs min-h-[34px] px-2.5 soft-error';
+          } else if (st.manualStatus === 'open') {
+            mTxt.textContent = '🟢 દુકાન ખુલ્લી (મેન્યુઅલ)';
+            mBtn.className = 'app-btn-secondary text-xs min-h-[34px] px-2.5 soft-success';
+          } else {
+            mTxt.textContent = st.isOpen ? '🟢 દુકાન: ઓટો (ખુલ્લી)' : '⚪ દુકાન: ઓટો (બંધ)';
+            mBtn.className = 'app-btn-secondary text-xs min-h-[34px] px-2.5';
+          }
+        }
 
         const activeCount = state.bills.filter(b => b.status === 'waiting' || b.status === 'processing').length;
         document.getElementById('stat-today-sales').textContent = formatINR(getTodaySales());
@@ -1723,23 +1792,40 @@
       }
 
       function renderShopHoursBarHtml(shopObj) {
-        const helper = window.MillCloud && window.MillCloud.getShopOpenStatus;
-        const openT = (shopObj && shopObj.openTime) || '08:00';
-        const closeT = (shopObj && shopObj.closeTime) || '21:00';
-        const note = (shopObj && shopObj.hoursNote) || '';
-        const st = helper ? helper(openT, closeT) : null;
+        const helper = window.MillCloud && window.MillCloud.getShopDetailedStatus;
+        const st = helper ? helper(shopObj) : null;
         if (!st) return '';
+        const note = (shopObj && shopObj.hoursNote) || '';
         const badgeCls = st.isOpen ? 'soft-success' : 'soft-error';
         const dotColor = st.isOpen ? 'var(--success)' : 'var(--error)';
+        const shiftExtra = (st.activeShiftLabel && !st.isManual) ? ' (' + st.activeShiftLabel + ')' : '';
+        const reasonLine = (st.manualStatus === 'closed' && st.manualReason)
+          ? '<div class="w-full rounded-xl soft-error px-3 py-1.5 text-xs font-bold">કારણ: ' + escapeHtml(st.manualReason) + '</div>'
+          : (st.manualStatus === 'open' && st.manualReason)
+            ? '<div class="w-full rounded-xl soft-success px-3 py-1.5 text-xs font-bold">' + escapeHtml(st.manualReason) + '</div>'
+            : '';
+        const weekHtml = st.weekRows.map(r =>
+          '<div class="weekly-row ' + (r.isToday ? 'is-today' : '') + '">' +
+          '  <span>' + escapeHtml(r.dayName) + (r.isToday ? ' (આજે)' : '') + '</span>' +
+          '  <span class="tabular-nums ' + (r.closed ? 'text-[var(--error)]' : 'text-[var(--foreground)]') + '">' + escapeHtml(r.text) + '</span>' +
+          '</div>'
+        ).join('');
         return (
-          '<div class="flex flex-wrap items-center gap-2">' +
-          '  <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
-          '    <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
-               st.label +
-          '  </span>' +
-          '  <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 દુકાન સમય: ' + escapeHtml(st.rangeText) + '</span>' +
-          '</div>' +
-          (note ? '<span class="text-xs text-[var(--muted-foreground)] font-medium">' + escapeHtml(note) + '</span>' : '')
+          '<div class="w-full space-y-2">' +
+          '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+          '    <div class="flex flex-wrap items-center gap-2">' +
+          '      <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
+          '        <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
+                   escapeHtml(st.label + shiftExtra) +
+          '      </span>' +
+          '      <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 ' + escapeHtml(st.todayName) + ': ' + escapeHtml(st.todayText) + '</span>' +
+          '    </div>' +
+          '    <button type="button" class="app-btn-ghost text-xs min-h-[28px] py-0.5 px-2" data-toggle-week="preview-week-panel">અઠવાડિયાનો સમય ▾</button>' +
+          '  </div>' +
+               reasonLine +
+               (note ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(note) + '</div>' : '') +
+          '  <div id="preview-week-panel" class="hidden pt-2 border-t border-[var(--card-border)]">' + weekHtml + '</div>' +
+          '</div>'
         );
       }
 
@@ -2117,8 +2203,8 @@
           (state.shop.tagline ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.tagline) + '</div>' : '') +
           (state.shop.address ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(state.shop.address) + '</div>' : '') +
           (state.shop.phone ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">મોબાઇલ: ' + escapeHtml(state.shop.phone) + '</div>' : '') +
-          ((window.MillCloud && window.MillCloud.getShopOpenStatus && (state.shop.openTime || state.shop.closeTime))
-            ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">સમય: ' + escapeHtml(window.MillCloud.getShopOpenStatus(state.shop.openTime || '08:00', state.shop.closeTime || '21:00').rangeText) + '</div>'
+          ((window.MillCloud && window.MillCloud.getShopDetailedStatus)
+            ? '<div class="text-xs text-[var(--muted-foreground)] tabular-nums">આજનો સમય: ' + escapeHtml(window.MillCloud.getShopDetailedStatus(state.shop).todayText) + '</div>'
             : '') +
           '</div>';
 
@@ -2184,6 +2270,68 @@
       }
 
       // ==================== SETTINGS & EXPORT ====================
+      function renderWeeklyScheduleEditor() {
+        const el = document.getElementById('weekly-schedule-editor');
+        if (!el || !window.MillCloud || !window.MillCloud.normalizeWeeklySchedule) return;
+        const ws = window.MillCloud.normalizeWeeklySchedule(state.shop.weeklySchedule, state.shop.openTime, state.shop.closeTime);
+        const order = window.MillCloud.WEEK_DAY_ORDER;
+        const names = window.MillCloud.DAY_NAMES_GU;
+
+        el.innerHTML = order.map(k => {
+          const d = ws[k];
+          return (
+            '<div class="schedule-day-card ' + (d.closed ? 'is-closed' : '') + '" data-sched-day="' + k + '">' +
+            '  <div class="flex items-center justify-between gap-2">' +
+            '    <span class="font-bold text-sm text-[var(--foreground)]">' + escapeHtml(names[k]) + '</span>' +
+            '    <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer select-none text-[var(--error)]">' +
+            '      <input type="checkbox" class="w-4 h-4 accent-[var(--primary)]" data-sched-field="closed" data-sched-day="' + k + '"' + (d.closed ? ' checked' : '') + ' />' +
+            '      આ દિવસે બંધ (રજા)' +
+            '    </label>' +
+            '  </div>' +
+            '  <div class="schedule-shifts-grid ' + (d.closed ? 'hidden' : '') + '" data-sched-shifts="' + k + '">' +
+            '    <div class="shift-box">' +
+            '      <span class="text-xs font-semibold text-[var(--muted-foreground)]">સવાર થી બપોર (પાળી 1)</span>' +
+            '      <div class="shift-inputs">' +
+            '        <input type="time" class="app-input tabular-nums" value="' + escapeHtml(d.s1Start) + '" data-sched-field="s1Start" data-sched-day="' + k + '" />' +
+            '        <span class="text-xs text-[var(--muted-foreground)]">થી</span>' +
+            '        <input type="time" class="app-input tabular-nums" value="' + escapeHtml(d.s1End) + '" data-sched-field="s1End" data-sched-day="' + k + '" />' +
+            '      </div>' +
+            '    </div>' +
+            '    <div class="shift-box">' +
+            '      <span class="text-xs font-semibold text-[var(--muted-foreground)]">બપોર / સાંજ થી રાત (પાળી 2)</span>' +
+            '      <div class="shift-inputs">' +
+            '        <input type="time" class="app-input tabular-nums" value="' + escapeHtml(d.s2Start) + '" data-sched-field="s2Start" data-sched-day="' + k + '" />' +
+            '        <span class="text-xs text-[var(--muted-foreground)]">થી</span>' +
+            '        <input type="time" class="app-input tabular-nums" value="' + escapeHtml(d.s2End) + '" data-sched-field="s2End" data-sched-day="' + k + '" />' +
+            '      </div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function readWeeklyScheduleFromUI() {
+        const el = document.getElementById('weekly-schedule-editor');
+        const ws = window.MillCloud.normalizeWeeklySchedule(state.shop.weeklySchedule, state.shop.openTime, state.shop.closeTime);
+        if (!el) return ws;
+        window.MillCloud.WEEK_DAY_ORDER.forEach(k => {
+          const closedEl = el.querySelector('[data-sched-day="' + k + '"][data-sched-field="closed"]');
+          const s1s = el.querySelector('[data-sched-day="' + k + '"][data-sched-field="s1Start"]');
+          const s1e = el.querySelector('[data-sched-day="' + k + '"][data-sched-field="s1End"]');
+          const s2s = el.querySelector('[data-sched-day="' + k + '"][data-sched-field="s2Start"]');
+          const s2e = el.querySelector('[data-sched-day="' + k + '"][data-sched-field="s2End"]');
+          ws[k] = {
+            closed: Boolean(closedEl && closedEl.checked),
+            s1Start: s1s ? s1s.value : '',
+            s1End: s1e ? s1e.value : '',
+            s2Start: s2s ? s2s.value : '',
+            s2End: s2e ? s2e.value : ''
+          };
+        });
+        return ws;
+      }
+
       function renderSettings() {
         const pill = document.getElementById('settings-cloud-pill');
         const desc = document.getElementById('settings-cloud-desc');
@@ -2205,9 +2353,17 @@
         document.getElementById('set-shop-tagline').value = state.shop.tagline || '';
         document.getElementById('set-shop-phone').value = state.shop.phone || '';
         document.getElementById('set-shop-address').value = state.shop.address || '';
-        document.getElementById('set-shop-open').value = state.shop.openTime || '08:00';
-        document.getElementById('set-shop-close').value = state.shop.closeTime || '21:00';
         document.getElementById('set-shop-hours-note').value = state.shop.hoursNote || '';
+        const mStatusEl = document.getElementById('settings-manual-status-text');
+        if (mStatusEl) {
+          const ms = state.shop.manualStatus || 'auto';
+          mStatusEl.textContent = ms === 'closed'
+            ? '🔴 મેન્યુઅલ બંધ' + (state.shop.manualReason ? ' — ' + state.shop.manualReason : '')
+            : ms === 'open'
+              ? '🟢 મેન્યુઅલ ચાલુ' + (state.shop.manualReason ? ' — ' + state.shop.manualReason : '')
+              : '🕒 સમય મુજબ ઓટો';
+        }
+        renderWeeklyScheduleEditor();
         document.getElementById('set-shop-footer').value = state.shop.footer || '';
         document.getElementById('rate-list-container').innerHTML = state.rates.map(r => (
           '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex items-center justify-between gap-2.5">' +
@@ -2570,9 +2726,8 @@
           state.shop.tagline = document.getElementById('set-shop-tagline').value.trim();
           state.shop.phone = document.getElementById('set-shop-phone').value.trim();
           state.shop.address = document.getElementById('set-shop-address').value.trim();
-          state.shop.openTime = document.getElementById('set-shop-open').value || '08:00';
-          state.shop.closeTime = document.getElementById('set-shop-close').value || '21:00';
           state.shop.hoursNote = document.getElementById('set-shop-hours-note').value.trim();
+          state.shop.weeklySchedule = readWeeklyScheduleFromUI();
           state.shop.footer = document.getElementById('set-shop-footer').value.trim() || 'આભાર! ફરી પધારજો.';
           saveState(true);
           if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સેટિંગ્સ Cloud ભૂલ');
@@ -2699,7 +2854,82 @@
           );
         });
 
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
+        // Weekly schedule editor toggle closed + copy Monday + save
+        const schedEl = document.getElementById('weekly-schedule-editor');
+        if (schedEl) {
+          schedEl.addEventListener('change', (e) => {
+            if (e.target.getAttribute('data-sched-field') !== 'closed') return;
+            const k = e.target.getAttribute('data-sched-day');
+            const card = schedEl.querySelector('.schedule-day-card[data-sched-day="' + k + '"]');
+            const shifts = schedEl.querySelector('[data-sched-shifts="' + k + '"]');
+            if (card) card.classList.toggle('is-closed', e.target.checked);
+            if (shifts) shifts.classList.toggle('hidden', e.target.checked);
+          });
+        }
+        document.getElementById('btn-copy-monday-all').addEventListener('click', () => {
+          const ws = readWeeklyScheduleFromUI();
+          const mon = ws['1'];
+          window.MillCloud.WEEK_DAY_ORDER.forEach(k => { ws[k] = Object.assign({}, mon); });
+          state.shop.weeklySchedule = ws;
+          renderWeeklyScheduleEditor();
+          showToast('સોમવારનો સમય બધા દિવસોમાં લાગુ થયો (સેવ દબાવો)');
+        });
+        document.getElementById('btn-save-weekly-schedule').addEventListener('click', () => {
+          state.shop.weeklySchedule = readWeeklyScheduleFromUI();
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સમય Cloud સેવ ભૂલ');
+          renderHeader();
+          showToast('સાપ્તાહિક સમય સેવ થઈ ગયો!');
+        });
+
+        // Toggle weekly timetable inside customer preview bar
+        document.getElementById('preview-shop-hours-bar').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-toggle-week]');
+          if (!btn) return;
+          const panel = document.getElementById(btn.getAttribute('data-toggle-week'));
+          if (panel) {
+            const isHidden = panel.classList.toggle('hidden');
+            btn.textContent = isHidden ? 'અઠવાડિયાનો સમય ▾' : 'અઠવાડિયાનો સમય ▴';
+          }
+        });
+
+        // Manual Shop Open / Close Modal
+        let pendingManualStatus = 'auto';
+        function openManualStatusModal() {
+          pendingManualStatus = (state.shop.manualStatus === 'closed' || state.shop.manualStatus === 'open') ? state.shop.manualStatus : 'auto';
+          document.getElementById('manual-status-reason').value = state.shop.manualReason || '';
+          document.querySelectorAll('[data-manual-choice]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-manual-choice') === pendingManualStatus);
+          });
+          openModal('shop-status-modal');
+        }
+        document.getElementById('btn-manual-shop-status').addEventListener('click', openManualStatusModal);
+        const setManualBtn = document.getElementById('btn-settings-open-manual');
+        if (setManualBtn) setManualBtn.addEventListener('click', openManualStatusModal);
+        document.querySelectorAll('[data-manual-choice]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            pendingManualStatus = btn.getAttribute('data-manual-choice');
+            document.querySelectorAll('[data-manual-choice]').forEach(b => b.classList.toggle('active', b === btn));
+          });
+        });
+        document.getElementById('btn-save-manual-status').addEventListener('click', () => {
+          state.shop.manualStatus = pendingManualStatus;
+          state.shop.manualReason = pendingManualStatus === 'auto' ? '' : document.getElementById('manual-status-reason').value.trim();
+          saveState(true);
+          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveShopManualStatus(state.shop), 'દુકાન સ્ટેટસ Cloud ભૂલ');
+          closeModal('shop-status-modal');
+          renderHeader();
+          if (adminTab === 'settings') renderSettings();
+          if (appMode === 'customer') renderCustomerLiveView();
+          const msg = pendingManualStatus === 'closed'
+            ? 'દુકાન મેન્યુઅલી બંધ કરી દીધી'
+            : pendingManualStatus === 'open'
+              ? 'દુકાન મેન્યુઅલી ચાલુ કરી દીધી'
+              : 'દુકાન સમય મુજબ ઓટો પર સેટ થઈ ગઈ';
+          showToast(msg);
+        });
+
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'shop-status-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
       }
 
       function checkUrlTrackParam() {
