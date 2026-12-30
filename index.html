@@ -276,25 +276,25 @@
               <span id="sum-discount" class="font-semibold text-[var(--success)] tabular-nums">-₹0</span>
             </div>
             <div class="flex items-center justify-between pt-2.5 border-t border-[var(--card-border)]">
-              <span class="font-semibold text-[var(--foreground)]">આજનું કુલ બિલ</span>
-              <span id="sum-current-total" class="text-xl font-extrabold text-[var(--primary)] tabular-nums">₹0</span>
+              <span class="font-bold text-base text-[var(--foreground)]">આજનું કુલ બિલ</span>
+              <span id="sum-current-total" class="font-extrabold text-[var(--primary)] tabular-nums" style="font-size:1.55rem;line-height:1.2;">₹0</span>
             </div>
 
-            <div id="prev-balance-box" class="hidden rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">
+            <div id="prev-balance-box" class="hidden rounded-xl surface-muted border border-[var(--card-border)] p-3.5 space-y-2">
               <label class="flex items-start gap-2.5 cursor-pointer select-none">
                 <input id="toggle-include-prev" type="checkbox" class="mt-0.5 w-4 h-4 accent-[var(--primary)]" />
-                <span class="text-xs leading-relaxed text-[var(--foreground)]">
+                <span class="text-sm font-semibold leading-relaxed text-[var(--foreground)]">
                   અગાઉની બાકી (<strong id="sum-prev-balance-label" class="tabular-nums text-[var(--error)]">₹0</strong>) આ બિલમાં ઉમેરો
                 </span>
               </label>
               <div id="total-payable-row" class="hidden flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-sm">
                 <span class="font-bold text-[var(--foreground)]">કુલ ચૂકવવાપાત્ર</span>
-                <span id="sum-grand-total" class="text-lg font-extrabold text-[var(--foreground)] tabular-nums">₹0</span>
+                <span id="sum-grand-total" class="font-extrabold text-[var(--foreground)] tabular-nums" style="font-size:1.38rem;line-height:1.2;">₹0</span>
               </div>
             </div>
           </div>
 
-          <div class="space-y-2.5 pt-2 border-t border-[var(--card-border)]">
+          <div class="space-y-3 pt-2 border-t border-[var(--card-border)]">
             <div class="text-xs font-semibold text-[var(--muted-foreground)]">ચુકવણીની રીત</div>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" class="pay-chip active" data-pay-mode="cash">રોકડ (પૂરું)</button>
@@ -304,13 +304,13 @@
             </div>
 
             <div>
-              <label for="bill-paid-amount" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જમા કરેલી રકમ (₹)</label>
-              <input id="bill-paid-amount" type="number" inputmode="decimal" min="0" step="1" class="app-input text-base font-bold tabular-nums" placeholder="0" />
+              <label for="bill-paid-amount" class="block text-sm font-bold text-[var(--foreground)] mb-1">જમા કરેલી રકમ (₹)</label>
+              <input id="bill-paid-amount" type="number" inputmode="decimal" min="0" step="1" class="app-input app-input-lg tabular-nums" style="min-height:58px;font-size:1.45rem;" placeholder="0" />
             </div>
 
-            <div id="payment-outcome-box" class="rounded-xl p-3 flex items-center justify-between surface-muted border border-[var(--card-border)]">
-              <span id="payment-outcome-label" class="text-xs font-bold">વજન દાખલ કરો</span>
-              <span id="payment-outcome-value" class="text-base font-extrabold tabular-nums">₹0</span>
+            <div id="payment-outcome-box" class="payment-outcome-lg surface-muted border border-[var(--card-border)]">
+              <span id="payment-outcome-label" class="font-bold">વજન દાખલ કરો</span>
+              <span id="payment-outcome-value" class="font-extrabold tabular-nums">₹0</span>
             </div>
           </div>
 
@@ -415,12 +415,12 @@
             <div id="hist-stat-sales" class="text-xl font-extrabold tabular-nums text-[var(--primary)] mt-0.5">₹0</div>
           </div>
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
-            <div class="text-xs text-[var(--muted-foreground)]">મળેલી રકમ</div>
-            <div id="hist-stat-received" class="text-xl font-extrabold tabular-nums text-[var(--success)] mt-0.5">₹0</div>
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">મળેલી રકમ</div>
+            <div id="hist-stat-received" class="font-extrabold tabular-nums text-[var(--success)] mt-0.5" style="font-size:1.45rem;line-height:1.25;">₹0</div>
           </div>
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
-            <div class="text-xs text-[var(--muted-foreground)]">બાકી ઉધાર</div>
-            <div id="hist-stat-due" class="text-xl font-extrabold tabular-nums text-[var(--error)] mt-0.5">₹0</div>
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">બાકી ઉધાર</div>
+            <div id="hist-stat-due" class="font-extrabold tabular-nums text-[var(--error)] mt-0.5" style="font-size:1.45rem;line-height:1.25;">₹0</div>
           </div>
         </div>
 
@@ -740,8 +740,8 @@
         <input id="pay-form-customer-id" type="hidden" />
         <input id="pay-form-bill-id" type="hidden" />
         <div>
-          <label for="pay-form-amount" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">જમા કરેલી રકમ (₹) *</label>
-          <input id="pay-form-amount" type="number" inputmode="decimal" min="1" step="0.5" class="app-input text-base font-bold tabular-nums" required />
+          <label for="pay-form-amount" class="block text-sm font-bold text-[var(--foreground)] mb-1">જમા કરેલી રકમ (₹) *</label>
+          <input id="pay-form-amount" type="number" inputmode="decimal" min="1" step="0.5" class="app-input app-input-lg tabular-nums" style="min-height:56px;font-size:1.4rem;" required />
         </div>
         <div>
           <label for="pay-form-mode" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">માધ્યમ</label>
@@ -1467,15 +1467,15 @@
           html += '  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">';
           html += '    <div class="sm:col-span-6"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">વસ્તુ પસંદ કરો</label><select class="app-input" data-field="rateId" data-row-id="' + row.rowId + '">' + opts + '</select></div>';
           html += '    <div class="sm:col-span-3"><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ભાવ (₹)</label><input type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.rate) + '" data-field="rate" data-row-id="' + row.rowId + '" /></div>';
-          html += '    <div class="sm:col-span-3"><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">રકમ (₹)</div><div class="min-h-[42px] px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-end font-extrabold text-base tabular-nums text-[var(--primary)]" data-amount="' + row.rowId + '">' + formatINR(lineAmt) + '</div></div>';
+          html += '    <div class="sm:col-span-3"><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">રકમ (₹)</div><div class="px-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] flex items-center justify-end font-extrabold text-base tabular-nums text-[var(--primary)]" style="min-height:42px;" data-amount="' + row.rowId + '">' + formatINR(lineAmt) + '</div></div>';
           html += '  </div>';
           if (row.rateId === 'custom') {
             html += '  <div class="grid grid-cols-3 gap-2"><input type="text" class="app-input col-span-2" placeholder="વસ્તુનું નામ લખો" value="' + escapeHtml(row.name) + '" data-field="name" data-row-id="' + row.rowId + '" /><input type="text" class="app-input" placeholder="એકમ (કિલો)" value="' + escapeHtml(row.unit) + '" data-field="unit" data-row-id="' + row.rowId + '" /></div>';
           }
-          html += '  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">';
-          html += '    <div><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">કુલ વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input tabular-nums" placeholder="દા.ત. 11.2" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
-          html += '    <div><label class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">ડબ્બો બાદ (<span data-unit-label-tare="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input tabular-nums" placeholder="0" value="' + escapeHtml(row.tareQty) + '" data-field="tareQty" data-row-id="' + row.rowId + '" /></div>';
-          html += '    <div><div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">ચોખ્ખું વજન (બિલ)</div><div class="min-h-[42px] px-2.5 rounded-lg border flex items-center justify-between text-sm font-bold tabular-nums ' + (tareBad ? 'soft-error border-[var(--border)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]') + '" data-net-box="' + row.rowId + '"><span data-net-label="' + row.rowId + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' + (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '') + '</div></div>';
+          html += '  <div class="weight-input-row">';
+          html += '    <div class="weight-col-main"><label class="block text-sm font-bold text-[var(--foreground)] mb-1">કુલ વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="દા.ત. 11.2" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div><label class="block text-sm font-bold text-[var(--muted-foreground)] mb-1">ડબ્બો બાદ (<span data-unit-label-tare="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="0" value="' + escapeHtml(row.tareQty) + '" data-field="tareQty" data-row-id="' + row.rowId + '" /></div>';
+          html += '    <div><div class="text-sm font-bold text-[var(--muted-foreground)] mb-1">ચોખ્ખું વજન (બિલ)</div><div class="net-weight-box tabular-nums ' + (tareBad ? 'soft-error' : 'bg-[var(--card)] text-[var(--foreground)]') + '" data-net-box="' + row.rowId + '"><span data-net-label="' + row.rowId + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' + (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '') + '</div></div>';
           html += '  </div>';
           html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ઝડપી વજન:</span>';
           [1, 2, 5, 10, 20, 40, 50].forEach(w => {
@@ -1558,16 +1558,16 @@
         const val = document.getElementById('payment-outcome-value');
 
         if (t.grandTotal === 0) {
-          box.className = 'rounded-xl p-3 flex items-center justify-between surface-muted border border-[var(--card-border)]';
+          box.className = 'payment-outcome-lg surface-muted border border-[var(--card-border)]';
           lbl.textContent = 'વજન દાખલ કરો'; val.textContent = '₹0';
         } else if (Math.abs(diff) <= 0.01) {
-          box.className = 'rounded-xl p-3 flex items-center justify-between soft-success';
+          box.className = 'payment-outcome-lg soft-success';
           lbl.textContent = 'પૂરું પેમેન્ટ જમા'; val.textContent = formatINR(paid);
         } else if (diff > 0) {
-          box.className = 'rounded-xl p-3 flex items-center justify-between soft-error';
+          box.className = 'payment-outcome-lg soft-error';
           lbl.textContent = 'બાકી ઉધાર'; val.textContent = formatINR(diff);
         } else {
-          box.className = 'rounded-xl p-3 flex items-center justify-between soft-warning';
+          box.className = 'payment-outcome-lg soft-warning';
           lbl.textContent = 'ગ્રાહકને પરત આપો'; val.textContent = formatINR(Math.abs(diff));
         }
       }
@@ -2577,8 +2577,8 @@
           if (nl) nl.textContent = formatKg(netVal) + ' ' + (row.unit || 'કિલો');
           const nb = itemsEl.querySelector('[data-net-box="' + rid + '"]');
           if (nb) {
-            nb.className = 'min-h-[42px] px-2.5 rounded-lg border flex items-center justify-between text-sm font-bold tabular-nums ' +
-              (tareBad ? 'soft-error border-[var(--border)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)]');
+            nb.className = 'net-weight-box tabular-nums ' +
+              (tareBad ? 'soft-error' : 'bg-[var(--card)] text-[var(--foreground)]');
             nb.innerHTML = '<span data-net-label="' + rid + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' +
               (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '');
           }

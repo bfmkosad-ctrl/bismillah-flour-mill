@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bismillah-flour-mill-v12';
+const CACHE_NAME = 'bismillah-flour-mill-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -36,6 +36,7 @@ self.addEventListener('fetch', (event) => {
 
   const isFresh = reqUrl.pathname.endsWith('.html') ||
     reqUrl.pathname.endsWith('/') ||
+    reqUrl.pathname.endsWith('styles.css') ||
     reqUrl.pathname.endsWith('firebase-config.js') ||
     reqUrl.pathname.endsWith('cloud.js') ||
     reqUrl.pathname.endsWith('chatbot.js');
