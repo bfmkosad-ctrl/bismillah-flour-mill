@@ -184,11 +184,10 @@
 
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="ગ્રાહક ફિલ્ટર">
               <button type="button" class="filter-chip active" data-bill-cust-filter="all">બધા ગ્રાહક <span id="bcf-count-all" class="tabular-nums">(0)</span></button>
-              <button type="button" class="filter-chip" data-bill-cust-filter="clear">🟢 જમા / ક્લિયર <span id="bcf-count-clear" class="tabular-nums">(0)</span></button>
               <button type="button" class="filter-chip" data-bill-cust-filter="due">🔴 બાકી ઉધાર <span id="bcf-count-due" class="tabular-nums">(0)</span></button>
             </div>
 
-            <div id="bill-customer-groups" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div id="bill-customer-groups" class="grid grid-cols-1 gap-2.5"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="sm:col-span-2">
@@ -1765,6 +1764,7 @@
       function renderCustomerDropdown(selectedId) {
         const sel = document.getElementById('bill-customer-select');
         const cur = selectedId !== undefined ? selectedId : sel.value;
+        if (billCustomerFilter !== 'all' && billCustomerFilter !== 'due') billCustomerFilter = 'all';
 
         const clearList = [];
         const dueList = [];
@@ -1777,10 +1777,8 @@
         clearList.sort((a, b) => a.c.name.localeCompare(b.c.name, 'gu'));
 
         const cntAll = document.getElementById('bcf-count-all');
-        const cntClear = document.getElementById('bcf-count-clear');
         const cntDue = document.getElementById('bcf-count-due');
         if (cntAll) cntAll.textContent = '(' + (clearList.length + dueList.length) + ')';
-        if (cntClear) cntClear.textContent = '(' + clearList.length + ')';
         if (cntDue) cntDue.textContent = '(' + dueList.length + ')';
         document.querySelectorAll('[data-bill-cust-filter]').forEach(btn => {
           btn.classList.toggle('active', btn.getAttribute('data-bill-cust-filter') === billCustomerFilter);
@@ -1789,7 +1787,7 @@
         const buildOpt = (entry) => {
           const { c, bal } = entry;
           const tareTxt = round3(c.tareWeight) > 0 ? ' • ડબ્બો ' + formatKg(c.tareWeight) + ' કિલો' : '';
-          const statusTxt = bal > 0.01 ? ' — બાકી ' + formatINR(bal) : ' — જમા';
+          const statusTxt = bal > 0.01 ? ' — બાકી ' + formatINR(bal) : '';
           return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name + (c.phone ? ' (' + c.phone + ')' : '') + tareTxt + statusTxt) + '</option>';
         };
 
@@ -1801,11 +1799,7 @@
             dueList.forEach(e => { html += buildOpt(e); validIds.add(e.c.id); });
             html += '</optgroup>';
           }
-          if (clearList.length > 0) {
-            html += '<optgroup label="🟢 પૈસા જમા / ક્લિયર (' + clearList.length + ')">';
-            clearList.forEach(e => { html += buildOpt(e); validIds.add(e.c.id); });
-            html += '</optgroup>';
-          }
+          clearList.forEach(e => { html += buildOpt(e); validIds.add(e.c.id); });
         } else if (billCustomerFilter === 'due') {
           if (dueList.length > 0) {
             html += '<optgroup label="🔴 બાકી ઉધાર ગ્રાહક (' + dueList.length + ')">';
@@ -1814,35 +1808,20 @@
           } else {
             html += '<option value="" disabled>કોઈ બાકી ઉધાર ગ્રાહક નથી</option>';
           }
-        } else if (billCustomerFilter === 'clear') {
-          if (clearList.length > 0) {
-            html += '<optgroup label="🟢 પૈસા જમા / ક્લિયર (' + clearList.length + ')">';
-            clearList.forEach(e => { html += buildOpt(e); validIds.add(e.c.id); });
-            html += '</optgroup>';
-          } else {
-            html += '<option value="" disabled>કોઈ ક્લિયર ગ્રાહક નથી</option>';
-          }
         }
 
         sel.innerHTML = html;
         sel.value = (cur && validIds.has(cur)) ? cur : '';
 
-        // Visible side-by-side Paid vs Pending group boxes (never hidden inside native Android <select>)
+        // Visible Pending/Due box right on the billing page (saved customers + recent unpaid walk-in bills)
         const grpEl = document.getElementById('bill-customer-groups');
         if (grpEl) {
           const walkinDue = state.bills
             .filter(b => !b.customerId && getBillPayStatus(b).due > 0.01)
             .sort((a, b) => b.billNumber - a.billNumber)
             .slice(0, 12);
-          const walkinPaid = state.bills
-            .filter(b => !b.customerId && getBillPayStatus(b).due <= 0.01 && b.customerName && b.customerName !== 'રોકડ ગ્રાહક')
-            .sort((a, b) => b.billNumber - a.billNumber)
-            .slice(0, 12);
 
           const totalDueCount = dueList.length + walkinDue.length;
-          const totalClearCount = clearList.length + walkinPaid.length;
-          if (cntAll) cntAll.textContent = '(' + (totalDueCount + totalClearCount) + ')';
-          if (cntClear) cntClear.textContent = '(' + totalClearCount + ')';
           if (cntDue) cntDue.textContent = '(' + totalDueCount + ')';
 
           const buildDueItems = () => {
@@ -1869,53 +1848,14 @@
             return items.join('');
           };
 
-          const buildClearItems = () => {
-            const items = [];
-            clearList.forEach(({ c }) => {
-              const isSel = sel.value === c.id;
-              items.push(
-                '<button type="button" data-pick-cust-id="' + escapeHtml(c.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:' + (isSel ? 'var(--success)' : 'color-mix(in srgb,var(--success) 28%,transparent)') + ';' + (isSel ? 'box-shadow:0 0 0 2px color-mix(in srgb,var(--success) 25%,transparent);' : '') + '">' +
-                '<span class="truncate text-[var(--foreground)]">' + escapeHtml(c.name) + '</span>' +
-                '<span class="shrink-0 text-[var(--success)]">✓ જમા</span>' +
-                '</button>'
-              );
-            });
-            walkinPaid.forEach(b => {
-              items.push(
-                '<button type="button" data-pick-bill-view="' + escapeHtml(b.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:color-mix(in srgb,var(--success) 24%,transparent);">' +
-                '<span class="truncate text-[var(--foreground)]">' + escapeHtml(b.customerName) + ' <span class="opacity-70 tabular-nums">#' + b.billNumber + '</span></span>' +
-                '<span class="shrink-0 tabular-nums text-[var(--success)]">✓ ' + formatINR(b.currentTotal) + '</span>' +
-                '</button>'
-              );
-            });
-            if (!items.length) return '<div class="text-xs text-[var(--muted-foreground)] py-2 text-center">હજુ કોઈ જમા ગ્રાહક નથી</div>';
-            return items.join('');
-          };
-
-          const showDue = billCustomerFilter === 'all' || billCustomerFilter === 'due';
-          const showClear = billCustomerFilter === 'all' || billCustomerFilter === 'clear';
-          grpEl.className = billCustomerFilter === 'all' ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'grid grid-cols-1 gap-2.5';
-
-          let gHtml = '';
-          if (showDue) {
-            gHtml +=
-              '<div class="rounded-xl p-2.5 space-y-1.5 border" style="background:color-mix(in srgb,var(--error) 6%,var(--card));border-color:color-mix(in srgb,var(--error) 35%,transparent);">' +
-              '  <div class="flex items-center justify-between text-xs font-extrabold text-[var(--error)] px-0.5">' +
-              '    <span>🔴 બાકી ઉધાર ગ્રાહક</span><span class="tabular-nums">' + totalDueCount + '</span>' +
-              '  </div>' +
-              '  <div class="space-y-1.5" style="max-height:175px;overflow-y:auto;">' + buildDueItems() + '</div>' +
-              '</div>';
-          }
-          if (showClear) {
-            gHtml +=
-              '<div class="rounded-xl p-2.5 space-y-1.5 border" style="background:color-mix(in srgb,var(--success) 6%,var(--card));border-color:color-mix(in srgb,var(--success) 35%,transparent);">' +
-              '  <div class="flex items-center justify-between text-xs font-extrabold text-[var(--success)] px-0.5">' +
-              '    <span>🟢 પૈસા જમા / ક્લિયર</span><span class="tabular-nums">' + totalClearCount + '</span>' +
-              '  </div>' +
-              '  <div class="space-y-1.5" style="max-height:175px;overflow-y:auto;">' + buildClearItems() + '</div>' +
-              '</div>';
-          }
-          grpEl.innerHTML = gHtml;
+          grpEl.className = 'grid grid-cols-1 gap-2.5';
+          grpEl.innerHTML =
+            '<div class="rounded-xl p-2.5 space-y-1.5 border" style="background:color-mix(in srgb,var(--error) 6%,var(--card));border-color:color-mix(in srgb,var(--error) 35%,transparent);">' +
+            '  <div class="flex items-center justify-between text-xs font-extrabold text-[var(--error)] px-0.5">' +
+            '    <span>🔴 બાકી ઉધાર ગ્રાહક</span><span class="tabular-nums">' + totalDueCount + '</span>' +
+            '  </div>' +
+            '  <div class="space-y-1.5" style="max-height:175px;overflow-y:auto;">' + buildDueItems() + '</div>' +
+            '</div>';
         }
 
         updateSelectedCustomerUI();
