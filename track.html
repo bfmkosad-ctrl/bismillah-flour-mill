@@ -115,6 +115,82 @@
         </div>
       </section>
 
+      <!-- Prime / Request Time-Slot Booking (1-Month Trial, Admin Controlled) -->
+      <section id="booking-section" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">📅 ટાઈમ સ્લોટ બુકિંગ</h2>
+              <span class="prime-badge">⭐ 1 મહિનાનો ટ્રાયલ</span>
+            </div>
+            <p id="bk-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">ઘરેથી 1-કલાકનો સમય બુક કરો (પ્રતિ કલાક 3 બુકિંગ)</p>
+          </div>
+          <span id="bk-mode-badge" class="px-2.5 py-1 rounded-full text-xs font-bold soft-primary shrink-0">બધા માટે રિક્વેસ્ટ</span>
+        </div>
+
+        <div id="bk-disabled-box" class="hidden rounded-xl surface-muted border border-dashed border-[var(--border)] p-4 text-center text-sm text-[var(--muted-foreground)]">
+          ટાઈમ સ્લોટ બુકિંગ સુવિધા હમણાં દુકાનદાર દ્વારા બંધ રાખવામાં આવી છે. લાઈવ ટ્રેકિંગ ચાલુ છે!
+        </div>
+
+        <div id="bk-active-area" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" id="bk-date-today" class="pay-chip active">આજે</button>
+              <button type="button" id="bk-date-tomorrow" class="pay-chip">આવતીકાલે</button>
+            </div>
+            <span id="bk-trial-note" class="text-xs font-semibold text-[var(--muted-foreground)] tabular-nums"></span>
+          </div>
+
+          <div id="bk-slots-grid" class="booking-slot-grid"></div>
+          <div id="bk-slots-empty" class="hidden rounded-xl surface-muted border border-dashed border-[var(--border)] p-3.5 text-center text-xs font-semibold text-[var(--muted-foreground)]"></div>
+
+          <form id="bk-request-form" class="space-y-3 rounded-xl surface-muted border border-[var(--card-border)] p-3.5">
+            <div id="bk-selected-slot-banner" class="text-xs font-bold text-[var(--primary)]">
+              પસંદ કરેલ સમય: ઉપરથી કોઈપણ ખાલી સ્લોટ પસંદ કરો
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="bk-input-name" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">તમારું નામ *</label>
+                <input id="bk-input-name" type="text" class="app-input" placeholder="દા.ત. રમેશભાઈ" required maxlength="80" />
+              </div>
+              <div>
+                <label for="bk-input-phone" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">મોબાઇલ નંબર (10 અંક) *</label>
+                <input id="bk-input-phone" type="tel" inputmode="tel" class="app-input tabular-nums" placeholder="98XXXXXXXX" required maxlength="15" />
+                <div id="bk-prime-check-msg" class="text-xs font-semibold mt-0.5 hidden"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="bk-input-grain" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">અનાજ (વૈકલ્પિક)</label>
+                <input id="bk-input-grain" type="text" class="app-input" placeholder="દા.ત. ઘઉં / બાજરી" maxlength="60" />
+              </div>
+              <div>
+                <label for="bk-input-kg" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">અંદાજિત વજન (કિલો)</label>
+                <input id="bk-input-kg" type="number" inputmode="decimal" min="0" step="0.5" class="app-input tabular-nums" placeholder="દા.ત. 10" />
+              </div>
+            </div>
+            <button id="bk-submit-btn" type="submit" class="app-btn-primary w-full" style="min-height:46px;">
+              📅 બુકિંગ રિક્વેસ્ટ મોકલો
+            </button>
+            <div id="bk-form-msg" class="hidden rounded-xl p-3 text-xs font-semibold leading-relaxed"></div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              <strong>નિયમ:</strong> બુકિંગ સમયના <strong>15 મિનિટ</strong> સુધી માન્ય રહેશે; લાઈટ અથવા મશીનના કારણસર સમય થોડો આગળ-પાછળ થઈ શકે છે. દુકાનદાર કન્ફર્મ કરશે ત્યારે સ્ટેટસ અપડેટ થશે.
+            </p>
+          </form>
+        </div>
+
+        <!-- Check existing booking status -->
+        <div class="pt-3 border-t border-[var(--card-border)] space-y-2.5">
+          <div class="text-xs font-bold text-[var(--muted-foreground)]">🎫 તમારા બુકિંગનું સ્ટેટસ જુઓ</div>
+          <form id="bk-lookup-form" class="flex gap-2">
+            <input id="bk-lookup-input" type="text" class="app-input tabular-nums flex-1" style="min-height:40px;" placeholder="બુકિંગ કોડ (દા.ત. BK-1234)" maxlength="12" />
+            <button type="submit" class="app-btn-secondary shrink-0" style="min-height:40px;">ચેક કરો</button>
+          </form>
+          <div id="bk-recent-chips" class="flex flex-wrap gap-1.5"></div>
+          <div id="bk-lookup-result" class="hidden"></div>
+        </div>
+      </section>
+
       <!-- Top 10 Customers Ranking Leaderboard -->
       <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
@@ -548,24 +624,299 @@
         }
       } catch (e) {}
 
+      // ==================== PRIME TIME-SLOT BOOKING (1-MONTH TRIAL) ====================
+      const RECENT_BK_KEY = 'bfm_recent_bookings_v1';
+      let bkSelectedDateOffset = 0; // 0 = today, 1 = tomorrow
+      let bkSelectedSlot = null;
+
+      function getBkDateIso(offsetDays) {
+        const d = new Date(Date.now() + (Number(offsetDays) || 0) * 86400000);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+
+      function loadRecentBookings() {
+        try {
+          const raw = localStorage.getItem(RECENT_BK_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.filter((t) => typeof t === 'string' && /^BK-\d+$/i.test(t)).slice(0, 5) : [];
+        } catch (e) { return []; }
+      }
+
+      function saveRecentBooking(code) {
+        const clean = String(code || '').trim().toUpperCase();
+        if (!/^BK-\d+$/.test(clean)) return;
+        try {
+          const next = [clean].concat(loadRecentBookings().filter((t) => t !== clean)).slice(0, 5);
+          localStorage.setItem(RECENT_BK_KEY, JSON.stringify(next));
+        } catch (e) {}
+      }
+
+      function formatShortDateGU(iso) {
+        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return String(iso || '');
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+
+      function renderRecentBookingChips() {
+        const wrap = document.getElementById('bk-recent-chips');
+        if (!wrap) return;
+        const list = loadRecentBookings();
+        if (!list.length) { wrap.innerHTML = ''; return; }
+        wrap.innerHTML = list.map(code =>
+          '<button type="button" class="filter-chip tabular-nums" data-bk-quick-code="' + escapeHtml(code) + '">🎫 ' + escapeHtml(code) + '</button>'
+        ).join('');
+      }
+
+      function renderBookingSection() {
+        const sec = document.getElementById('booking-section');
+        if (!sec) return;
+        const enabled = (typeof shopInfo.bookingEnabled === 'boolean') ? shopInfo.bookingEnabled : true;
+        const accessMode = shopInfo.bookingAccessMode === 'prime_only' ? 'prime_only' : 'all';
+        const maxSlot = Math.max(1, Math.min(10, Number(shopInfo.bookingMaxPerSlot) || 3));
+        const trialUntil = shopInfo.bookingTrialUntil || '';
+
+        const disabledBox = document.getElementById('bk-disabled-box');
+        const activeArea = document.getElementById('bk-active-area');
+        const modeBadge = document.getElementById('bk-mode-badge');
+        const subtitle = document.getElementById('bk-subtitle');
+        const trialNote = document.getElementById('bk-trial-note');
+
+        if (subtitle) subtitle.textContent = 'ઘરેથી 1-કલાકનો સમય બુક કરો (પ્રતિ કલાક મહત્તમ ' + maxSlot + ' બુકિંગ)';
+        if (modeBadge) {
+          modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ' + (accessMode === 'prime_only' ? 'soft-warning' : 'soft-primary');
+          modeBadge.textContent = accessMode === 'prime_only' ? '⭐ ફક્ત Prime મેમ્બર્સ' : 'બધા માટે રિક્વેસ્ટ';
+        }
+        if (trialNote) trialNote.textContent = trialUntil ? ('ટ્રાયલ: ' + formatShortDateGU(trialUntil) + ' સુધી') : '';
+
+        if (disabledBox) disabledBox.classList.toggle('hidden', enabled);
+        if (activeArea) activeArea.classList.toggle('hidden', !enabled);
+        renderRecentBookingChips();
+        if (!enabled) return;
+
+        document.getElementById('bk-date-today').classList.toggle('active', bkSelectedDateOffset === 0);
+        document.getElementById('bk-date-tomorrow').classList.toggle('active', bkSelectedDateOffset === 1);
+
+        const dateIso = getBkDateIso(bkSelectedDateOffset);
+        const grid = document.getElementById('bk-slots-grid');
+        const empty = document.getElementById('bk-slots-empty');
+        const banner = document.getElementById('bk-selected-slot-banner');
+        if (!grid || !empty || !window.MillCloud || !window.MillCloud.buildHourlyBookingSlots) return;
+
+        const slots = window.MillCloud.buildHourlyBookingSlots(shopInfo, dateIso, shopInfo.bookingSlotCounts || {}, new Date());
+        if (bkSelectedSlot && !slots.some(s => s.date === bkSelectedSlot.date && s.key === bkSelectedSlot.key && !s.full)) {
+          bkSelectedSlot = null;
+        }
+
+        if (!slots.length) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          empty.textContent = bkSelectedDateOffset === 0
+            ? 'આજે હવે કોઈ ખાલી સ્લોટ નથી (દુકાન બંધ હોઈ શકે છે). કૃપા કરીને "આવતીકાલે" પસંદ કરો.'
+            : 'આવતીકાલે દુકાન બંધ છે.';
+        } else {
+          empty.classList.add('hidden');
+          grid.innerHTML = slots.map(sl => {
+            const active = Boolean(bkSelectedSlot && bkSelectedSlot.date === sl.date && bkSelectedSlot.key === sl.key);
+            return (
+              '<button type="button" class="booking-slot-btn' + (active ? ' active' : '') + '" ' +
+              (sl.full ? 'disabled' : '') +
+              ' data-bk-slot-key="' + escapeHtml(sl.key) + '" data-bk-slot-label="' + escapeHtml(sl.label) + '" data-bk-slot-date="' + escapeHtml(sl.date) + '">' +
+              '  <span class="booking-slot-time">' + escapeHtml(sl.label) + '</span>' +
+              '  <span class="booking-slot-left">' + (sl.full ? 'ફુલ (0 બાકી)' : sl.remaining + ' બાકી') + '</span>' +
+              '</button>'
+            );
+          }).join('');
+        }
+
+        if (banner) {
+          if (bkSelectedSlot) {
+            banner.textContent = '✓ પસંદ કરેલ સમય: ' + (bkSelectedSlot.date === getBkDateIso(0) ? 'આજે' : 'આવતીકાલે') + ' • ' + bkSelectedSlot.label;
+          } else {
+            banner.textContent = 'પસંદ કરેલ સમય: ઉપરથી કોઈપણ ખાલી સ્લોટ પસંદ કરો';
+          }
+        }
+      }
+
+      async function checkEnteredPhonePrime() {
+        const msgEl = document.getElementById('bk-prime-check-msg');
+        const phoneEl = document.getElementById('bk-input-phone');
+        if (!msgEl || !phoneEl || !window.MillCloud || !window.MillCloud.hashPhone) return false;
+        const digits = phoneEl.value.replace(/\D/g, '');
+        if (digits.length < 10) {
+          msgEl.classList.add('hidden');
+          return false;
+        }
+        const h = await window.MillCloud.hashPhone(phoneEl.value);
+        const primes = Array.isArray(shopInfo.primePhoneHashes) ? shopInfo.primePhoneHashes : [];
+        const isPrime = Boolean(h && primes.includes(h));
+        if (isPrime) {
+          msgEl.className = 'text-xs font-bold mt-1 text-[var(--success)]';
+          msgEl.textContent = '⭐ તમે Prime મેમ્બર છો — પ્રાથમિકતા મળશે!';
+          msgEl.classList.remove('hidden');
+        } else if (shopInfo.bookingAccessMode === 'prime_only') {
+          msgEl.className = 'text-xs font-bold mt-1 text-[var(--error)]';
+          msgEl.textContent = 'આ નંબર હજુ Prime લિસ્ટમાં નથી. દુકાનદારને Prime બનાવવા કહો.';
+          msgEl.classList.remove('hidden');
+        } else {
+          msgEl.classList.add('hidden');
+        }
+        return isPrime;
+      }
+
+      async function runBookingStatusLookup(rawCode) {
+        const resEl = document.getElementById('bk-lookup-result');
+        if (!resEl) return;
+        const norm = (window.MillCloud && window.MillCloud.normalizeBookingCode) ? window.MillCloud.normalizeBookingCode(rawCode) : '';
+        resEl.classList.remove('hidden');
+        if (!norm) {
+          resEl.innerHTML = '<div class="rounded-xl soft-warning p-3 text-xs font-semibold">કૃપા કરીને સાચો બુકિંગ કોડ લખો (દા.ત. BK-1234).</div>';
+          return;
+        }
+        resEl.innerHTML = '<div class="rounded-xl surface-muted p-3 text-xs text-[var(--muted-foreground)]">બુકિંગ સ્ટેટસ શોધાઈ રહ્યું છે...</div>';
+        try {
+          const doc = await window.MillCloud.lookupBookingStatus(norm);
+          if (!doc) {
+            resEl.innerHTML = '<div class="rounded-xl soft-warning p-3 text-xs font-semibold"><strong>' + escapeHtml(norm) + '</strong> બુકિંગ મળ્યું નથી. કોડ ફરી તપાસો.</div>';
+            return;
+          }
+          saveRecentBooking(doc.bookingCode || norm);
+          renderRecentBookingChips();
+          const stMap = {
+            pending: { cls: 'soft-warning', label: 'પેન્ડિંગ (કન્ફર્મ બાકી)' },
+            confirmed: { cls: 'soft-success', label: '✓ કન્ફર્મ થઈ ગયું' },
+            rescheduled: { cls: 'soft-primary', label: '🕒 સમય બદલ્યો' },
+            cancelled: { cls: 'soft-error', label: '✕ રદ' },
+            completed: { cls: 'soft-success', label: '✓ પૂર્ણ' }
+          };
+          const m = stMap[doc.status] || stMap.pending;
+          const dLabel = doc.date === getBkDateIso(0) ? 'આજે' : formatShortDateGU(doc.date);
+          resEl.innerHTML =
+            '<div class="rounded-xl surface-muted border border-[var(--border)] p-3.5 space-y-2">' +
+            '  <div class="flex flex-wrap items-center justify-between gap-2">' +
+            '    <div class="flex items-center gap-2"><strong class="text-sm tabular-nums">🎫 ' + escapeHtml(doc.bookingCode || norm) + '</strong>' + (doc.isPrime ? '<span class="prime-badge">⭐ Prime</span>' : '') + '</div>' +
+            '    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ' + m.cls + '">' + m.label + '</span>' +
+            '  </div>' +
+            '  <div class="text-xs font-semibold text-[var(--foreground)]">📅 ' + escapeHtml(dLabel) + ' • 🕒 ' + escapeHtml(doc.slotLabel || doc.slotKey) + '</div>' +
+                 (doc.adminNote ? '<div class="chat-reply-box"><strong>💬 દુકાનદારની નોંધ:</strong><br/>' + escapeHtml(doc.adminNote) + '</div>' : '<div class="text-xs text-[var(--muted-foreground)]">દુકાનદાર જલ્દી જ કન્ફર્મ કરશે.</div>') +
+            '</div>';
+        } catch (err) {
+          resEl.innerHTML = '<div class="rounded-xl soft-error p-3 text-xs font-semibold">હમણાં બુકિંગ સ્ટેટસ લોડ થઈ શક્યું નથી (Firestore Rules અપડેટ બાકી હોઈ શકે છે).</div>';
+        }
+      }
+
+      document.getElementById('bk-date-today').addEventListener('click', () => { bkSelectedDateOffset = 0; bkSelectedSlot = null; renderBookingSection(); });
+      document.getElementById('bk-date-tomorrow').addEventListener('click', () => { bkSelectedDateOffset = 1; bkSelectedSlot = null; renderBookingSection(); });
+      document.getElementById('bk-slots-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-bk-slot-key]');
+        if (!btn || btn.disabled) return;
+        bkSelectedSlot = {
+          key: btn.getAttribute('data-bk-slot-key'),
+          label: btn.getAttribute('data-bk-slot-label'),
+          date: btn.getAttribute('data-bk-slot-date')
+        };
+        renderBookingSection();
+      });
+      document.getElementById('bk-input-phone').addEventListener('input', () => { checkEnteredPhonePrime(); });
+      document.getElementById('bk-request-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgBox = document.getElementById('bk-form-msg');
+        const submitBtn = document.getElementById('bk-submit-btn');
+        const showFormMsg = (cls, html) => {
+          msgBox.className = 'rounded-xl p-3 text-xs font-semibold leading-relaxed ' + cls;
+          msgBox.innerHTML = html;
+          msgBox.classList.remove('hidden');
+        };
+
+        if (!bkSelectedSlot) {
+          showFormMsg('soft-warning', 'કૃપા કરીને પહેલા ઉપરથી કોઈપણ ખાલી 1-કલાકનો સમય પસંદ કરો.');
+          return;
+        }
+        const name = document.getElementById('bk-input-name').value.trim();
+        const phone = document.getElementById('bk-input-phone').value.trim();
+        const grain = document.getElementById('bk-input-grain').value.trim();
+        const approxKg = document.getElementById('bk-input-kg').value.trim();
+        const digits = phone.replace(/\D/g, '');
+        if (!name || digits.length < 10) {
+          showFormMsg('soft-warning', 'કૃપા કરીને સાચું નામ અને 10 અંકનો મોબાઇલ નંબર લખો.');
+          return;
+        }
+        if (shopInfo.bookingAccessMode === 'prime_only') {
+          const isPrime = await checkEnteredPhonePrime();
+          if (!isPrime) {
+            showFormMsg('soft-error', 'હમણાં બુકિંગ ફક્ત <strong>⭐ Prime મેમ્બર્સ</strong> માટે ચાલુ છે. કૃપા કરીને દુકાનદારનો સંપર્ક કરો.');
+            return;
+          }
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'રિક્વેસ્ટ મોકલાઈ રહી છે...';
+        try {
+          const saved = await window.MillCloud.submitBooking({
+            name,
+            phone,
+            grain,
+            approxKg,
+            date: bkSelectedSlot.date,
+            slotKey: bkSelectedSlot.key,
+            slotLabel: bkSelectedSlot.label,
+            primePhoneHashes: shopInfo.primePhoneHashes || []
+          });
+          saveRecentBooking(saved.bookingCode);
+          renderRecentBookingChips();
+          document.getElementById('bk-request-form').reset();
+          document.getElementById('bk-prime-check-msg').classList.add('hidden');
+          const dLabel = saved.date === getBkDateIso(0) ? 'આજે' : 'આવતીકાલે';
+          showFormMsg(
+            'soft-success',
+            '✅ બુકિંગ રિક્વેસ્ટ મોકલાઈ ગઈ! <strong>કોડ: ' + escapeHtml(saved.bookingCode) + '</strong>' + (saved.isPrime ? ' <span class="prime-badge">⭐ Prime</span>' : '') +
+            '<br/>📅 ' + escapeHtml(dLabel) + ' • 🕒 ' + escapeHtml(saved.slotLabel) +
+            '<br/>દુકાનદાર કન્ફર્મ કરે ત્યારે નીચે બુકિંગ કોડથી સ્ટેટસ જોઈ શકો છો.'
+          );
+          document.getElementById('bk-lookup-input').value = saved.bookingCode;
+          bkSelectedSlot = null;
+          renderBookingSection();
+        } catch (err) {
+          showFormMsg('soft-error', 'હમણાં બુકિંગ સેવ થઈ શક્યું નથી (દુકાનદાર નવા Firestore Rules Publish કરે પછી ચાલુ થશે).');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '📅 બુકિંગ રિક્વેસ્ટ મોકલો';
+        }
+      });
+      document.getElementById('bk-lookup-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        runBookingStatusLookup(document.getElementById('bk-lookup-input').value);
+      });
+      document.getElementById('bk-recent-chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-bk-quick-code]');
+        if (!chip) return;
+        const code = chip.getAttribute('data-bk-quick-code');
+        document.getElementById('bk-lookup-input').value = code;
+        runBookingStatusLookup(code);
+      });
+
       renderShop();
       renderBoard();
+      renderBookingSection();
 
       async function connectCloud() {
         if (!window.MillCloud || !window.MillCloud.isConfigured()) {
           cloudError = true;
           renderShop();
           renderBoard();
+          renderBookingSection();
           return;
         }
         try {
           await window.MillCloud.init();
           cloudReady = true;
           renderShop();
+          renderBookingSection();
           window.MillCloud.startPublicListeners({
             onPublicShop: (info) => {
               shopInfo = Object.assign(shopInfo, info || {});
               renderShop();
+              renderBookingSection();
             },
             onPublicOrders: (orders) => {
               publicOrders = orders || [];
@@ -585,7 +936,7 @@
       }
 
       connectCloud();
-      setInterval(renderShop, 60000);
+      setInterval(() => { renderShop(); renderBookingSection(); }, 60000);
       if (window.MillChatbot && window.MillChatbot.mount) {
         window.MillChatbot.mount({ getShop: () => shopInfo });
       }

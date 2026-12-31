@@ -211,10 +211,114 @@
     return out;
   }
 
+  function getDefaultTrialEndDate() {
+    const d = new Date(Date.now() + 30 * 86400000);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function minsToHHMM(mins) {
+    const wrapped = ((Math.round(mins) % 1440) + 1440) % 1440;
+    return String(Math.floor(wrapped / 60)).padStart(2, '0') + ':' + String(wrapped % 60).padStart(2, '0');
+  }
+
+  function getDayKeyFromDateIso(dateIso) {
+    const m = String(dateIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+    return String(d.getDay());
+  }
+
+  function buildHourlyBookingSlots(shop, dateIso, bookedCountsMap, nowDate) {
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const isToday = dateIso === todayIso;
+    const manualStatus = (shop && (shop.manualStatus === 'closed' || shop.manualStatus === 'open')) ? shop.manualStatus : 'auto';
+    if (isToday && manualStatus === 'closed') return [];
+
+    const sched = normalizeWeeklySchedule(shop && shop.weeklySchedule, shop && shop.openTime, shop && shop.closeTime);
+    const dayKey = getDayKeyFromDateIso(dateIso);
+    const row = sched[dayKey];
+    if (!row || row.closed) return [];
+
+    const maxPerSlot = Math.max(1, Math.min(10, Number(shop && shop.bookingMaxPerSlot) || 3));
+    const counts = bookedCountsMap || (shop && shop.bookingSlotCounts) || {};
+    const curMins = now.getHours() * 60 + now.getMinutes();
+    const slots = [];
+    const seen = new Set();
+
+    function pushShift(startStr, endStr) {
+      const s = parseHHMM(startStr);
+      const e = parseHHMM(endStr);
+      if (!s || !e || e.total <= s.total) return;
+      let cursor = s.total;
+      while (cursor + 30 <= e.total) {
+        const next = Math.min(e.total, cursor + 60);
+        if (next - cursor < 30) break;
+        const startHHMM = minsToHHMM(cursor);
+        const endHHMM = minsToHHMM(next);
+        const key = startHHMM + '-' + endHHMM;
+        cursor = next;
+        if (seen.has(key)) continue;
+        if (isToday && next <= curMins + 10) continue;
+        seen.add(key);
+        const slotId = dateIso + '_' + key;
+        const used = Math.max(0, Number(counts[slotId]) || 0);
+        const remaining = Math.max(0, maxPerSlot - used);
+        slots.push({
+          key,
+          slotId,
+          date: dateIso,
+          label: formatTimeGU12(startHHMM) + ' થી ' + formatTimeGU12(endHHMM),
+          startHHMM,
+          endHHMM,
+          used,
+          max: maxPerSlot,
+          remaining,
+          full: remaining === 0
+        });
+      }
+    }
+
+    pushShift(row.s1Start, row.s1End);
+    pushShift(row.s2Start, row.s2End);
+    return slots;
+  }
+
+  async function computePrimePhoneHashes(customers) {
+    const out = [];
+    const seen = new Set();
+    const list = Array.isArray(customers) ? customers : [];
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (!c || !c.isPrime) continue;
+      const h = await hashPhone(c.phone);
+      if (h && !seen.has(h)) {
+        seen.add(h);
+        out.push(h);
+      }
+    }
+    return out;
+  }
+
+  function computeBookingSlotCounts(bookings) {
+    const map = {};
+    (bookings || []).forEach((b) => {
+      if (!b || !b.date || !b.slotKey) return;
+      if (b.status === 'pending' || b.status === 'confirmed') {
+        const k = b.date + '_' + b.slotKey;
+        map[k] = (map[k] || 0) + 1;
+      }
+    });
+    return map;
+  }
+
   function toPublicShop(shop) {
     const openT = (shop && shop.openTime) || '08:00';
     const closeT = (shop && shop.closeTime) || '21:00';
     const manualStatus = (shop && (shop.manualStatus === 'closed' || shop.manualStatus === 'open')) ? shop.manualStatus : 'auto';
+    const bookingEnabled = (shop && typeof shop.bookingEnabled === 'boolean') ? shop.bookingEnabled : true;
+    const bookingAccessMode = (shop && shop.bookingAccessMode === 'prime_only') ? 'prime_only' : 'all';
+    const bookingMaxPerSlot = Math.max(1, Math.min(10, Number(shop && shop.bookingMaxPerSlot) || 3));
+    const bookingTrialUntil = (shop && shop.bookingTrialUntil) || getDefaultTrialEndDate();
     return {
       name: (shop && shop.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ',
       tagline: (shop && shop.tagline) || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ',
@@ -225,7 +329,11 @@
       hoursNote: (shop && shop.hoursNote) || '',
       weeklySchedule: normalizeWeeklySchedule(shop && shop.weeklySchedule, shop && shop.openTime, shop && shop.closeTime),
       manualStatus: manualStatus,
-      manualReason: (shop && shop.manualReason) || ''
+      manualReason: (shop && shop.manualReason) || '',
+      bookingEnabled,
+      bookingAccessMode,
+      bookingMaxPerSlot,
+      bookingTrialUntil
     };
   }
 
@@ -495,6 +603,28 @@
         )
       );
     }
+
+    if (callbacks.onBookings) {
+      adminUnsubs.push(
+        db.collection('publicBookings').onSnapshot(
+          (snap) => {
+            const list = [];
+            snap.forEach((d) => list.push(d.data()));
+            list.sort((a, b) => {
+              const dc = String(a.date || '').localeCompare(String(b.date || ''));
+              if (dc !== 0) return dc;
+              const sc = String(a.slotKey || '').localeCompare(String(b.slotKey || ''));
+              if (sc !== 0) return sc;
+              return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+            });
+            callbacks.onBookings(list);
+          },
+          (err) => {
+            if (callbacks.onBookingsError) callbacks.onBookingsError(err);
+          }
+        )
+      );
+    }
   }
 
   function stopAdminListeners() {
@@ -750,6 +880,157 @@
     }
   }
 
+  function normalizeBookingCode(raw) {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!s) return '';
+    let m = s.match(/^BK-?(\d{3,6})$/);
+    if (m) return 'BK-' + m[1];
+    m = s.match(/^#?(\d{4,6})$/);
+    if (m) return 'BK-' + m[1];
+    return '';
+  }
+
+  async function syncPrimePhoneHashes(customers) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const hashes = await computePrimePhoneHashes(customers);
+    await db.collection('publicShop').doc('info').set({
+      primePhoneHashes: hashes
+    }, { merge: true });
+  }
+
+  async function syncBookingSlotCounts(bookings) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const counts = computeBookingSlotCounts(bookings);
+    await db.collection('publicShop').doc('info').set({
+      bookingSlotCounts: counts
+    }, { merge: true });
+  }
+
+  async function saveBookingSettings(shopObj, customers, bookings) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const bookingEnabled = Boolean(shopObj && shopObj.bookingEnabled);
+    const bookingAccessMode = (shopObj && shopObj.bookingAccessMode === 'prime_only') ? 'prime_only' : 'all';
+    const bookingMaxPerSlot = Math.max(1, Math.min(10, Number(shopObj && shopObj.bookingMaxPerSlot) || 3));
+    const bookingTrialUntil = String((shopObj && shopObj.bookingTrialUntil) || getDefaultTrialEndDate()).trim();
+    const primePhoneHashes = await computePrimePhoneHashes(customers || []);
+    const bookingSlotCounts = computeBookingSlotCounts(bookings || []);
+    const batch = db.batch();
+    batch.set(db.collection('privateSettings').doc('main'), {
+      shop: { bookingEnabled, bookingAccessMode, bookingMaxPerSlot, bookingTrialUntil },
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    batch.set(db.collection('publicShop').doc('info'), {
+      bookingEnabled,
+      bookingAccessMode,
+      bookingMaxPerSlot,
+      bookingTrialUntil,
+      primePhoneHashes,
+      bookingSlotCounts
+    }, { merge: true });
+    await batch.commit();
+  }
+
+  async function submitBooking(payload) {
+    if (!db) throw new Error('Firebase તૈયાર નથી');
+    const id = 'bk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const codeNum = String(Math.floor(1000 + Math.random() * 9000));
+    const bookingCode = 'BK-' + codeNum;
+    const nowIso = new Date().toISOString();
+    const phone = String(payload.phone || '').trim().slice(0, 20);
+    const pHash = await hashPhone(phone);
+    const primeHashes = Array.isArray(payload.primePhoneHashes) ? payload.primePhoneHashes : [];
+    const isPrime = Boolean(pHash && primeHashes.includes(pHash));
+    const doc = {
+      id: id,
+      bookingCode: bookingCode,
+      name: String(payload.name || '').trim().slice(0, 80),
+      phone: phone,
+      phoneHash: pHash || '',
+      isPrime: isPrime,
+      date: String(payload.date || '').trim().slice(0, 12),
+      slotKey: String(payload.slotKey || '').trim().slice(0, 20),
+      slotLabel: String(payload.slotLabel || '').trim().slice(0, 60),
+      grain: String(payload.grain || '').trim().slice(0, 60),
+      approxKg: String(payload.approxKg || '').trim().slice(0, 20),
+      status: 'pending',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+    await db.collection('publicBookings').doc(id).set(doc);
+    try {
+      await db.collection('publicBookingStatus').doc(bookingCode).set({
+        bookingCode: bookingCode,
+        date: doc.date,
+        slotKey: doc.slotKey,
+        slotLabel: doc.slotLabel,
+        status: 'pending',
+        isPrime: isPrime,
+        adminNote: '',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+    } catch (e) {
+      console.warn('publicBookingStatus stub skipped:', e);
+    }
+    return doc;
+  }
+
+  async function lookupBookingStatus(rawCode) {
+    if (!db) throw new Error('Firebase તૈયાર નથી');
+    const code = normalizeBookingCode(rawCode);
+    if (!code) return null;
+    const snap = await db.collection('publicBookingStatus').doc(code).get();
+    return snap.exists ? snap.data() : null;
+  }
+
+  async function updateBooking(bookingId, status, adminNote, meta, allBookings) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    const allowed = ['pending', 'confirmed', 'rescheduled', 'cancelled', 'completed'];
+    const cleanStatus = allowed.includes(status) ? status : 'pending';
+    const cleanNote = String(adminNote || '').trim().slice(0, 500);
+    const nowIso = new Date().toISOString();
+    await db.collection('publicBookings').doc(bookingId).update({
+      status: cleanStatus,
+      adminNote: cleanNote,
+      updatedAt: nowIso
+    });
+    const info = meta || {};
+    const code = normalizeBookingCode(info.bookingCode);
+    if (code) {
+      await db.collection('publicBookingStatus').doc(code).set({
+        bookingCode: code,
+        date: String(info.date || ''),
+        slotKey: String(info.slotKey || ''),
+        slotLabel: String(info.slotLabel || ''),
+        status: cleanStatus,
+        isPrime: Boolean(info.isPrime),
+        adminNote: cleanNote,
+        createdAt: String(info.createdAt || nowIso),
+        updatedAt: nowIso
+      }, { merge: true });
+    }
+    if (Array.isArray(allBookings)) {
+      const nextList = allBookings.map((b) => (b && b.id === bookingId) ? Object.assign({}, b, { status: cleanStatus }) : b);
+      await syncBookingSlotCounts(nextList);
+    }
+  }
+
+  async function deleteBooking(bookingId, bookingCodeRaw, allBookings) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    await db.collection('publicBookings').doc(bookingId).delete();
+    const code = normalizeBookingCode(bookingCodeRaw);
+    if (code) {
+      try {
+        await db.collection('publicBookingStatus').doc(code).delete();
+      } catch (e) {
+        console.warn('publicBookingStatus delete skipped:', e);
+      }
+    }
+    if (Array.isArray(allBookings)) {
+      await syncBookingSlotCounts(allBookings.filter((b) => b && b.id !== bookingId));
+    }
+  }
+
   async function commitOpsInChunks(ops) {
     const CHUNK = 350;
     for (let i = 0; i < ops.length; i += CHUNK) {
@@ -868,6 +1149,19 @@
     normalizeComplaintTicket,
     updateComplaint,
     deleteComplaint,
+    normalizeBookingCode,
+    hashPhone,
+    getDefaultTrialEndDate,
+    buildHourlyBookingSlots,
+    computePrimePhoneHashes,
+    computeBookingSlotCounts,
+    syncPrimePhoneHashes,
+    syncBookingSlotCounts,
+    saveBookingSettings,
+    submitBooking,
+    lookupBookingStatus,
+    updateBooking,
+    deleteBooking,
     uploadFullState,
     clearOrdersAndCustomers,
     shortPublicName,

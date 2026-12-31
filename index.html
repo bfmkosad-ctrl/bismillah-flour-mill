@@ -97,6 +97,10 @@
               💬 ફરિયાદો
               <span id="tab-badge-complaints" class="px-1.5 py-0.2 rounded-full text-xs font-bold soft-error tabular-nums hidden">0</span>
             </button>
+            <button id="tab-btn-bookings" type="button" class="tab-btn" data-tab="bookings">
+              📅 બુકિંગ
+              <span id="tab-badge-bookings" class="px-1.5 py-0.2 rounded-full text-xs font-bold soft-warning tabular-nums hidden">0</span>
+            </button>
             <button id="tab-btn-settings" type="button" class="tab-btn" data-tab="settings">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               રેટ લિસ્ટ અને સેટિંગ્સ
@@ -395,6 +399,7 @@
             <input id="customer-search" type="search" class="app-input flex-1" placeholder="નામ, મોબાઇલ નંબર કે સરનામાથી શોધો..." />
             <div class="flex items-center gap-2">
               <button type="button" class="pay-chip active cust-filter-btn" data-cust-filter="all">બધા ગ્રાહકો</button>
+              <button type="button" class="pay-chip cust-filter-btn" data-cust-filter="prime">⭐ Prime</button>
               <button type="button" class="pay-chip cust-filter-btn" data-cust-filter="due">ફક્ત બાકીવાળા</button>
             </div>
           </div>
@@ -479,6 +484,64 @@
             ફરિયાદો જોવા માટે Firebase Console → Firestore → Rules માં <code>firestore.rules</code> નો નવો કોડ Publish કરો.
           </div>
           <div id="complaints-list-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4.8: PRIME TIME-SLOT BOOKING (1-MONTH TRIAL, ADMIN CONTROLLED) -->
+      <section id="view-bookings" class="hidden space-y-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+            <div>
+              <h2 class="text-lg font-bold text-[var(--foreground)]">📅 ટાઈમ સ્લોટ બુકિંગ (1 મહિનાનો ટ્રાયલ)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">પ્રતિ કલાક મહત્તમ 3 બુકિંગ • તમે ગમે ત્યારે ચાલુ/બંધ અથવા ફક્ત Prime મેમ્બર્સ માટે કરી શકો છો</p>
+            </div>
+            <button id="btn-bk-master-toggle" type="button" class="app-btn-primary text-sm shrink-0" style="min-height:42px;padding:0.45rem 1rem;">
+              🟢 બુકિંગ ચાલુ છે
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end rounded-xl surface-muted border border-[var(--card-border)] p-3.5">
+            <div class="sm:col-span-5">
+              <label for="bk-access-mode" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">કોણ બુકિંગ કરી શકે?</label>
+              <select id="bk-access-mode" class="app-input">
+                <option value="all">બધા ગ્રાહકો (રિક્વેસ્ટ મોકલી શકે)</option>
+                <option value="prime_only">ફક્ત ⭐ Prime મેમ્બર્સ જ</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="bk-max-per-slot" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">પ્રતિ કલાક</label>
+              <input id="bk-max-per-slot" type="number" min="1" max="10" step="1" value="3" class="app-input tabular-nums" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="bk-trial-until" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">ટ્રાયલ છેલ્લી તારીખ</label>
+              <input id="bk-trial-until" type="date" class="app-input" />
+            </div>
+            <div class="sm:col-span-2">
+              <button id="btn-bk-save-settings" type="button" class="app-btn-secondary w-full" style="min-height:42px;">સેવ કરો</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-[var(--muted-foreground)]">આજના 1-કલાક સ્લોટની સ્થિતિ (લાઈવ):</div>
+            <div id="bk-today-usage-strip" class="bk-usage-strip no-scrollbar"></div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <h3 class="text-base font-bold text-[var(--foreground)]">આવેલી બુકિંગ રિક્વેસ્ટ</h3>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" class="filter-chip active bk-filter-btn" data-bk-filter="all">બધી</button>
+              <button type="button" class="filter-chip bk-filter-btn" data-bk-filter="pending">નવી (બાકી)</button>
+              <button type="button" class="filter-chip bk-filter-btn" data-bk-filter="confirmed">કન્ફર્મ</button>
+              <button type="button" class="filter-chip bk-filter-btn" data-bk-filter="today">આજે</button>
+              <button type="button" class="filter-chip bk-filter-btn" data-bk-filter="closed">બદલેલ / રદ / પૂર્ણ</button>
+            </div>
+          </div>
+          <div id="bookings-rules-hint" class="hidden rounded-xl soft-warning p-3 text-xs font-semibold">
+            બુકિંગ જોવા માટે Firebase Console → Firestore → Rules માં <code>firestore.rules</code> નો નવો કોડ Publish કરો.
+          </div>
+          <div id="bookings-list-container" class="space-y-3"></div>
         </div>
       </section>
 
@@ -721,6 +784,13 @@
           <label for="cust-form-note" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">નોંધ (વૈકલ્પિક)</label>
           <input id="cust-form-note" type="text" class="app-input" placeholder="દા.ત. નિયમિત ગ્રાહક" />
         </div>
+        <label class="flex items-start gap-2.5 rounded-xl surface-muted border border-[var(--card-border)] p-3 cursor-pointer select-none">
+          <input id="cust-form-prime" type="checkbox" class="mt-0.5 w-4 h-4 accent-[var(--primary)]" />
+          <span class="text-xs leading-relaxed text-[var(--foreground)]">
+            <strong class="font-bold">⭐ Prime / VIP મેમ્બર બનાવો</strong><br/>
+            <span class="text-[var(--muted-foreground)]">ટાઈમ સ્લોટ બુકિંગ અને લાઈવ ઓર્ડર બોર્ડ પર પ્રાથમિકતા બેજ દેખાશે</span>
+          </span>
+        </label>
         <div class="flex items-center justify-end gap-2 pt-2">
           <button type="button" class="app-btn-secondary" data-close-modal="customer-modal">રદ કરો</button>
           <button type="submit" class="app-btn-primary">ગ્રાહક સેવ કરો</button>
@@ -934,6 +1004,10 @@
             weeklySchedule: (window.MillCloud && window.MillCloud.getDefaultWeeklySchedule) ? window.MillCloud.getDefaultWeeklySchedule() : null,
             manualStatus: 'auto',
             manualReason: '',
+            bookingEnabled: true,
+            bookingAccessMode: 'all',
+            bookingMaxPerSlot: 3,
+            bookingTrialUntil: (window.MillCloud && window.MillCloud.getDefaultTrialEndDate) ? window.MillCloud.getDefaultTrialEndDate() : '2027-01-30',
             footer: 'આભાર! ફરી પધારજો.'
           },
           soundEnabled: true,
@@ -1095,6 +1169,10 @@
       let complaintsList = [];
       let complaintsFilter = 'all';
       let complaintsPermError = false;
+      let bookingsList = [];
+      let bookingsFilter = 'all';
+      let bookingsPermError = false;
+      let lastSyncedBkCountsJson = '';
       let appMode = 'admin';
       let adminTab = 'billing';
       let customerFilter = 'all';
@@ -1347,6 +1425,12 @@
           cmpBadge.textContent = String(openCmps);
           cmpBadge.classList.toggle('hidden', openCmps === 0);
         }
+        const bkBadge = document.getElementById('tab-badge-bookings');
+        if (bkBadge) {
+          const pendingBks = bookingsList.filter(b => b.status === 'pending').length;
+          bkBadge.textContent = String(pendingBks);
+          bkBadge.classList.toggle('hidden', pendingBks === 0);
+        }
         document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
         document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔔' : '🔕';
         document.getElementById('sound-label').textContent = state.soundEnabled ? 'એલર્ટ: ચાલુ' : 'એલર્ટ: બંધ';
@@ -1368,7 +1452,7 @@
 
       function switchAdminTab(tab) {
         adminTab = tab;
-        ['billing', 'tracker', 'customers', 'history', 'complaints', 'settings'].forEach(t => {
+        ['billing', 'tracker', 'customers', 'history', 'complaints', 'bookings', 'settings'].forEach(t => {
           document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
           document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
         });
@@ -1381,6 +1465,7 @@
         if (tab === 'customers') renderCustomers();
         if (tab === 'history') renderHistory();
         if (tab === 'complaints') renderComplaints();
+        if (tab === 'bookings') renderBookings();
         if (tab === 'settings') renderSettings();
       }
 
@@ -1802,13 +1887,15 @@
         container.innerHTML = filtered.map(b => {
           const m = STATUS_META[b.status || 'waiting'];
           const paySt = getBillPayStatus(b);
+          const linkedCust = b.customerId ? getCustomerById(b.customerId) : null;
+          const isPrimeOrder = Boolean(linkedCust && linkedCust.isPrime);
           return (
             '<article class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 flex flex-col justify-between gap-3">' +
             '  <div class="space-y-2.5">' +
             '    <div class="flex items-start justify-between gap-2">' +
             '      <div class="flex items-center gap-2.5 min-w-0">' +
             '        <div class="px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] font-extrabold text-base tabular-nums shrink-0">#' + b.billNumber + '</div>' +
-            '        <div class="min-w-0"><div class="font-bold text-base truncate">' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)] truncate">' + (b.customerPhone ? '📞 ' + escapeHtml(b.customerPhone) + ' • ' : '') + formatTimeGU(b.createdAt) + '</div></div>' +
+            '        <div class="min-w-0"><div class="font-bold text-base truncate flex items-center gap-1.5">' + escapeHtml(b.customerName) + (isPrimeOrder ? ' <span class="prime-badge">⭐ Prime</span>' : '') + '</div><div class="text-xs text-[var(--muted-foreground)] truncate">' + (b.customerPhone ? '📞 ' + escapeHtml(b.customerPhone) + ' • ' : '') + formatTimeGU(b.createdAt) + '</div></div>' +
             '      </div>' +
             '      <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 inline-flex items-center gap-1.5 ' + m.cls + '">' +
                      (b.status === 'processing' ? '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:7px;height:7px;"></span>' : '') +
@@ -2078,6 +2165,7 @@
         const list = state.customers.filter(c => {
           const s = getCustomerStats(c.id);
           if (customerFilter === 'due' && s.balance <= 0) return false;
+          if (customerFilter === 'prime' && !c.isPrime) return false;
           if (!q) return true;
           return (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q) || (c.address || '').toLowerCase().includes(q);
         });
@@ -2090,11 +2178,12 @@
         container.innerHTML = list.map(c => {
           const s = getCustomerStats(c.id);
           const act = s.activeOrder;
+          const isPrime = Boolean(c.isPrime);
           return (
             '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-4 flex flex-col justify-between gap-3">' +
             '  <div class="flex items-start justify-between gap-2">' +
             '    <div class="min-w-0">' +
-            '      <div class="font-bold text-base truncate">' + escapeHtml(c.name) + '</div>' +
+            '      <div class="font-bold text-base truncate flex flex-wrap items-center gap-1.5">' + escapeHtml(c.name) + (isPrime ? ' <span class="prime-badge">⭐ Prime</span>' : '') + '</div>' +
                    (c.phone ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">📞 ' + escapeHtml(c.phone) + '</div>' : '') +
                    (round3(c.tareWeight) > 0 ? '<div class="text-xs font-semibold text-[var(--primary)] mt-0.5 tabular-nums">🥫 ડબ્બાનું વજન: ' + formatKg(c.tareWeight) + ' કિલો (ઓટો બાદ)</div>' : '') +
                    (c.address ? '<div class="text-xs text-[var(--muted-foreground)] mt-0.5">📍 ' + escapeHtml(c.address) + '</div>' : '') +
@@ -2106,6 +2195,7 @@
             '  <div class="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[var(--card-border)]"><div><span class="text-[var(--muted-foreground)]">કુલ બિલ:</span> <strong class="tabular-nums">' + s.billCount + '</strong></div><div class="text-right"><span class="text-[var(--muted-foreground)]">કુલ વ્યવહાર:</span> <strong class="tabular-nums">' + formatINR(s.totalBilled) + '</strong></div></div>' +
             '  <div class="flex flex-wrap items-center gap-1.5 pt-1">' +
             '    <button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-2.5" data-cust-bill="' + c.id + '">નવું બિલ</button>' +
+            '    <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" style="' + (isPrime ? 'border-color:#f59e0b;color:#92400e;background:#fef3c7;' : '') + '" data-cust-toggle-prime="' + c.id + '">' + (isPrime ? '⭐ Prime ✓' : '☆ Prime') + '</button>' +
                  (s.balance > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-pay="' + c.id + '">જમા કરો</button>' : '') +
                  (act ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-live-track-token="' + act.billNumber + '">લાઈવ</button>' : '') +
             '    <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-ledger="' + c.id + '">ખાતું</button>' +
@@ -2130,9 +2220,11 @@
           document.getElementById('cust-form-tare').value = round3(c.tareWeight) > 0 ? c.tareWeight : '';
           document.getElementById('cust-form-opening').value = c.openingBalance || '';
           document.getElementById('cust-form-note').value = c.note || '';
+          document.getElementById('cust-form-prime').checked = Boolean(c.isPrime);
         } else {
           document.getElementById('customer-modal-title').textContent = 'નવો ગ્રાહક ઉમેરો';
           document.getElementById('cust-form-id').value = '';
+          document.getElementById('cust-form-prime').checked = false;
         }
         openModal('customer-modal');
         setTimeout(() => document.getElementById('cust-form-name').focus(), 40);
@@ -2496,6 +2588,122 @@
         }).join('');
       }
 
+      function renderBookings() {
+        const enabled = (state.shop && typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : true;
+        const accessMode = (state.shop && state.shop.bookingAccessMode === 'prime_only') ? 'prime_only' : 'all';
+        const maxSlot = Math.max(1, Math.min(10, Number(state.shop && state.shop.bookingMaxPerSlot) || 3));
+        const trialUntil = (state.shop && state.shop.bookingTrialUntil) || ((window.MillCloud && window.MillCloud.getDefaultTrialEndDate) ? window.MillCloud.getDefaultTrialEndDate() : '2027-01-30');
+
+        const toggleBtn = document.getElementById('btn-bk-master-toggle');
+        if (toggleBtn) {
+          toggleBtn.textContent = enabled ? '🟢 બુકિંગ ચાલુ છે (બંધ કરો)' : '🔴 બુકિંગ બંધ છે (ચાલુ કરો)';
+          toggleBtn.style.backgroundColor = enabled ? 'var(--success)' : 'var(--error)';
+          toggleBtn.style.color = '#ffffff';
+        }
+        const modeEl = document.getElementById('bk-access-mode');
+        if (modeEl && document.activeElement !== modeEl) modeEl.value = accessMode;
+        const maxEl = document.getElementById('bk-max-per-slot');
+        if (maxEl && document.activeElement !== maxEl) maxEl.value = String(maxSlot);
+        const trEl = document.getElementById('bk-trial-until');
+        if (trEl && document.activeElement !== trEl) trEl.value = trialUntil;
+
+        const strip = document.getElementById('bk-today-usage-strip');
+        if (strip && window.MillCloud && window.MillCloud.buildHourlyBookingSlots) {
+          const todayIso = getTodayISO();
+          const counts = window.MillCloud.computeBookingSlotCounts(bookingsList);
+          const todaySlots = window.MillCloud.buildHourlyBookingSlots(
+            Object.assign({}, state.shop, { bookingMaxPerSlot: maxSlot }),
+            todayIso,
+            counts,
+            new Date(new Date().setHours(0, 0, 0, 0))
+          );
+          if (!todaySlots.length) {
+            strip.innerHTML = '<span class="text-xs text-[var(--muted-foreground)]">આજે દુકાન બંધ છે અથવા કોઈ સ્લોટ નથી.</span>';
+          } else {
+            strip.innerHTML = todaySlots.map(sl => {
+              const cls = sl.full ? 'full' : (sl.used > 0 ? 'busy' : '');
+              return '<span class="bk-usage-pill tabular-nums ' + cls + '">' + escapeHtml(sl.label) + ' • ' + sl.used + '/' + sl.max + (sl.full ? ' (ફુલ)' : '') + '</span>';
+            }).join('');
+          }
+        }
+
+        const hint = document.getElementById('bookings-rules-hint');
+        if (hint) hint.classList.toggle('hidden', !bookingsPermError);
+
+        const container = document.getElementById('bookings-list-container');
+        if (!container) return;
+        if (!isCloudAdmin()) {
+          container.innerHTML = '<div class="text-center py-8 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)] text-sm text-[var(--muted-foreground)]">બુકિંગ જોવા માટે Firebase એડમિન લોગિન જરૂરી છે.</div>';
+          return;
+        }
+
+        const todayIso = getTodayISO();
+        const list = bookingsList.filter(b => {
+          const st = b.status || 'pending';
+          if (bookingsFilter === 'pending') return st === 'pending';
+          if (bookingsFilter === 'confirmed') return st === 'confirmed';
+          if (bookingsFilter === 'today') return b.date === todayIso;
+          if (bookingsFilter === 'closed') return st === 'rescheduled' || st === 'cancelled' || st === 'completed';
+          return true;
+        });
+
+        if (!list.length) {
+          container.innerHTML = '<div class="text-center py-10 px-4 rounded-xl surface-muted border border-dashed border-[var(--border)]"><p class="text-sm font-semibold">અત્યારે કોઈ બુકિંગ રિક્વેસ્ટ નથી</p><p class="text-xs text-[var(--muted-foreground)] mt-1">ગ્રાહક ટ્રેકિંગ પેજથી ટાઈમ સ્લોટ બુક કરશે તો અહીં તરત લાઈવ દેખાશે.</p></div>';
+          return;
+        }
+
+        const metaMap = {
+          pending: { cls: 'soft-warning', label: 'પેન્ડિંગ (નવી)' },
+          confirmed: { cls: 'soft-success', label: 'કન્ફર્મ' },
+          rescheduled: { cls: 'soft-primary', label: 'સમય બદલ્યો' },
+          cancelled: { cls: 'soft-error', label: 'રદ' },
+          completed: { cls: 'soft-success', label: 'પૂર્ણ' }
+        };
+
+        container.innerHTML = list.map(b => {
+          const st = metaMap[b.status] ? b.status : 'pending';
+          const m = metaMap[st];
+          const cleanPhone = String(b.phone || '').replace(/\D/g, '');
+          const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : (cleanPhone.length >= 11 ? cleanPhone : '');
+          const dLabel = b.date === todayIso ? 'આજે' : formatDateGU(b.date);
+          const waMsg = 'નમસ્તે ' + (b.name || '') + ' જી, ' + (state.shop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' માં તમારું બુકિંગ (' + (b.bookingCode || '') + ')\nતારીખ: ' + dLabel + ' • ' + (b.slotLabel || b.slotKey) +
+            '\nસ્ટેટસ: ' + m.label + (b.adminNote ? '\nનોંધ: ' + b.adminNote : '') +
+            '\n(સમયના 15 મિનિટ સુધી માન્ય રહેશે.)';
+          return (
+            '<div class="rounded-2xl surface-muted border border-[var(--card-border)] p-4 space-y-3">' +
+            '  <div class="flex flex-wrap items-start justify-between gap-2">' +
+            '    <div class="min-w-0">' +
+            '      <div class="flex flex-wrap items-center gap-2">' +
+            '        <span class="font-extrabold text-sm tabular-nums">' + escapeHtml(b.bookingCode || 'BK') + '</span>' +
+            '        <span class="font-bold text-base">' + escapeHtml(b.name || 'ગ્રાહક') + '</span>' +
+                     (b.isPrime ? '<span class="prime-badge">⭐ Prime</span>' : '') +
+            '      </div>' +
+            '      <div class="text-xs font-semibold text-[var(--primary)] mt-0.5 tabular-nums">📅 ' + escapeHtml(dLabel) + ' • 🕒 ' + escapeHtml(b.slotLabel || b.slotKey) + '</div>' +
+            '      <div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">' +
+                     (b.phone ? '📞 ' + escapeHtml(b.phone) : '') +
+                     (b.grain ? ' • ' + escapeHtml(b.grain) : '') +
+                     (b.approxKg ? ' (~' + escapeHtml(b.approxKg) + ' કિલો)' : '') +
+            '      </div>' +
+            '    </div>' +
+            '    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ' + m.cls + '">' + m.label + '</span>' +
+            '  </div>' +
+            '  <div class="space-y-2">' +
+            '    <input type="text" class="app-input text-xs" style="min-height:38px;" placeholder="ગ્રાહક માટે નોંધ / સમય બદલવાનું કારણ (લાઈટ/ભીડ વગેરે)..." value="' + escapeHtml(b.adminNote || '') + '" data-bk-note-input="' + escapeHtml(b.id) + '" />' +
+            '    <div class="flex flex-wrap items-center gap-2">' +
+                   (st !== 'confirmed' && st !== 'completed' ? '<button type="button" class="app-btn-primary text-xs" style="min-height:36px;padding:0.35rem 0.75rem;background-color:var(--success);color:#ffffff;" data-bk-action="' + escapeHtml(b.id) + '" data-bk-status="confirmed">✓ કન્ફર્મ</button>' : '') +
+                   (st !== 'completed' ? '<button type="button" class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.7rem;" data-bk-action="' + escapeHtml(b.id) + '" data-bk-status="rescheduled">🕒 સમય બદલો</button>' : '') +
+                   (st === 'confirmed' ? '<button type="button" class="app-btn-secondary text-xs soft-success" style="min-height:36px;padding:0.35rem 0.7rem;" data-bk-action="' + escapeHtml(b.id) + '" data-bk-status="completed">✓ પૂર્ણ</button>' : '') +
+                   (st !== 'cancelled' && st !== 'completed' ? '<button type="button" class="app-btn-secondary text-xs soft-error" style="min-height:36px;padding:0.35rem 0.7rem;" data-bk-action="' + escapeHtml(b.id) + '" data-bk-status="cancelled">✕ રદ</button>' : '') +
+                   (cleanPhone ? '<a class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.65rem;" href="tel:' + escapeHtml(b.phone.replace(/[^\d+]/g, '')) + '">📞 કોલ</a>' : '') +
+                   (waPhone ? '<a class="app-btn-secondary text-xs" style="min-height:36px;padding:0.35rem 0.65rem;" target="_blank" rel="noopener" href="https://wa.me/' + waPhone + '?text=' + encodeURIComponent(waMsg) + '">💬 WhatsApp</a>' : '') +
+            '      <button type="button" class="app-btn-ghost app-btn-danger text-xs ml-auto" style="min-height:36px;padding:0.35rem 0.55rem;" data-bk-del="' + escapeHtml(b.id) + '">દૂર કરો</button>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
       function renderSettings() {
         const pill = document.getElementById('settings-cloud-pill');
         const desc = document.getElementById('settings-cloud-desc');
@@ -2755,6 +2963,22 @@
             showToast(targetCust && round3(targetCust.tareWeight) > 0 ? 'ગ્રાહક પસંદ • ડબ્બો ' + formatKg(targetCust.tareWeight) + ' કિલો બાદ થશે' : 'ગ્રાહક બિલિંગ માટે પસંદ થઈ ગયો');
             return;
           }
+          const tp = e.target.closest('[data-cust-toggle-prime]');
+          if (tp) {
+            const cid = tp.getAttribute('data-cust-toggle-prime');
+            const c = getCustomerById(cid);
+            if (!c) return;
+            c.isPrime = !c.isPrime;
+            saveState(true);
+            if (isCloudAdmin()) {
+              cloudSafeRun(window.MillCloud.saveCustomer(c, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'Prime અપડેટ ભૂલ');
+              cloudSafeRun(window.MillCloud.syncPrimePhoneHashes(state.customers), 'Prime લિસ્ટ સિંક ભૂલ');
+            }
+            renderCustomers();
+            if (adminTab === 'tracker') renderAdminOrders();
+            showToast(c.isPrime ? '⭐ ' + c.name + ' હવે Prime મેમ્બર છે!' : c.name + ' ને Prime માંથી હટાવ્યા');
+            return;
+          }
           const pb = e.target.closest('[data-cust-pay]');
           if (pb) { openPaymentModal(pb.getAttribute('data-cust-pay'), null); return; }
           const lt = e.target.closest('[data-live-track-token]');
@@ -2771,7 +2995,10 @@
             askConfirm('ગ્રાહક દૂર કરવો છે?', 'શું તમે "' + c.name + '" ને ગ્રાહક લિસ્ટમાંથી દૂર કરવા માંગો છો? (જૂના બિલ રેકોર્ડમાં રહેશે.)', () => {
               state.customers = state.customers.filter(x => x.id !== cid);
               saveState(true);
-              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteCustomer(cid), 'ગ્રાહક Cloud દૂર ભૂલ');
+              if (isCloudAdmin()) {
+                cloudSafeRun(window.MillCloud.deleteCustomer(cid), 'ગ્રાહક Cloud દૂર ભૂલ');
+                cloudSafeRun(window.MillCloud.syncPrimePhoneHashes(state.customers), 'Prime લિસ્ટ સિંક ભૂલ');
+              }
               renderHeader(); renderCustomers(); renderCustomerDropdown('');
               showToast('ગ્રાહક દૂર કરી દેવામાં આવ્યો');
             });
@@ -2787,16 +3014,17 @@
           const tareWeight = Math.max(0, round3(document.getElementById('cust-form-tare').value));
           const opening = Math.max(0, round2(document.getElementById('cust-form-opening').value));
           const note = document.getElementById('cust-form-note').value.trim();
+          const isPrime = Boolean(document.getElementById('cust-form-prime').checked);
           if (!name) return;
 
           let savedId = id;
           if (id) {
             const ex = getCustomerById(id);
-            if (ex) { ex.name = name; ex.phone = phone; ex.address = address; ex.tareWeight = tareWeight; ex.openingBalance = opening; ex.note = note; }
+            if (ex) { ex.name = name; ex.phone = phone; ex.address = address; ex.tareWeight = tareWeight; ex.openingBalance = opening; ex.note = note; ex.isPrime = isPrime; }
             showToast('ગ્રાહકની માહિતી અપડેટ થઈ ગઈ');
           } else {
             savedId = uid('cust');
-            state.customers.unshift({ id: savedId, name, phone, address, tareWeight, openingBalance: opening, note, createdAt: getTodayISO() });
+            state.customers.unshift({ id: savedId, name, phone, address, tareWeight, openingBalance: opening, note, isPrime, createdAt: getTodayISO() });
             if (adminTab === 'billing' && draftRows.length > 0 && tareWeight > 0) {
               draftRows[0].tareQty = String(tareWeight);
             }
@@ -2806,6 +3034,7 @@
           if (isCloudAdmin()) {
             const custObj = getCustomerById(savedId);
             if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'ગ્રાહક Cloud સેવ ભૂલ');
+            cloudSafeRun(window.MillCloud.syncPrimePhoneHashes(state.customers), 'Prime લિસ્ટ સિંક ભૂલ');
           }
           closeModal('customer-modal'); renderHeader(); renderCustomers();
           if (adminTab === 'billing') { renderCustomerDropdown(savedId); renderBillItems(); updateBillSummary(); }
@@ -3008,6 +3237,77 @@
             askConfirm('ફરિયાદ દૂર કરવી છે?', 'શું તમે આ ફરિયાદ કાયમ માટે દૂર કરવા માંગો છો?', () => {
               if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteComplaint(id, cmp.ticket), 'ફરિયાદ દૂર ભૂલ');
               showToast('ફરિયાદ દૂર કરી દેવામાં આવી');
+            });
+          }
+        });
+
+        // Bookings tab events (1-month trial, admin controlled)
+        function saveCurrentBookingSettings(toastMsg) {
+          saveState(true);
+          if (isCloudAdmin()) {
+            cloudSafeRun(window.MillCloud.saveBookingSettings(state.shop, state.customers, bookingsList), 'બુકિંગ સેટિંગ્સ સેવ ભૂલ');
+          }
+          renderBookings();
+          if (toastMsg) showToast(toastMsg);
+        }
+        document.getElementById('btn-bk-master-toggle').addEventListener('click', () => {
+          const cur = (typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : true;
+          state.shop.bookingEnabled = !cur;
+          saveCurrentBookingSettings(state.shop.bookingEnabled ? '🟢 ટાઈમ સ્લોટ બુકિંગ ચાલુ થયું' : '🔴 ટાઈમ સ્લોટ બુકિંગ બંધ થયું');
+        });
+        document.getElementById('btn-bk-save-settings').addEventListener('click', () => {
+          const modeEl = document.getElementById('bk-access-mode');
+          const maxEl = document.getElementById('bk-max-per-slot');
+          const trEl = document.getElementById('bk-trial-until');
+          state.shop.bookingAccessMode = (modeEl && modeEl.value === 'prime_only') ? 'prime_only' : 'all';
+          state.shop.bookingMaxPerSlot = Math.max(1, Math.min(10, Math.round(Number(maxEl && maxEl.value) || 3)));
+          if (trEl && trEl.value) state.shop.bookingTrialUntil = trEl.value;
+          saveCurrentBookingSettings('બુકિંગ સેટિંગ્સ સેવ થઈ ગયા!');
+        });
+        document.querySelectorAll('.bk-filter-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            bookingsFilter = btn.getAttribute('data-bk-filter');
+            document.querySelectorAll('.bk-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+            renderBookings();
+          });
+        });
+        document.getElementById('bookings-list-container').addEventListener('click', (e) => {
+          const aBtn = e.target.closest('[data-bk-action]');
+          if (aBtn) {
+            const id = aBtn.getAttribute('data-bk-action');
+            const nextStatus = aBtn.getAttribute('data-bk-status');
+            const noteEl = document.querySelector('[data-bk-note-input="' + id + '"]');
+            const noteVal = noteEl ? noteEl.value.trim() : '';
+            const bk = bookingsList.find(x => x.id === id) || {};
+            if (isCloudAdmin()) {
+              cloudSafeRun(
+                window.MillCloud.updateBooking(id, nextStatus, noteVal, {
+                  bookingCode: bk.bookingCode,
+                  date: bk.date,
+                  slotKey: bk.slotKey,
+                  slotLabel: bk.slotLabel,
+                  isPrime: bk.isPrime,
+                  createdAt: bk.createdAt
+                }, bookingsList),
+                'બુકિંગ અપડેટ ભૂલ'
+              );
+              const labelMap = {
+                confirmed: 'બુકિંગ કન્ફર્મ થઈ ગયું!',
+                rescheduled: 'સમય બદલવાની નોંધ સેવ થઈ',
+                completed: 'બુકિંગ પૂર્ણ થયું',
+                cancelled: 'બુકિંગ રદ થયું'
+              };
+              showToast(labelMap[nextStatus] || 'બુકિંગ અપડેટ થયું');
+            }
+            return;
+          }
+          const dBtn = e.target.closest('[data-bk-del]');
+          if (dBtn) {
+            const id = dBtn.getAttribute('data-bk-del');
+            const bk = bookingsList.find(x => x.id === id) || {};
+            askConfirm('બુકિંગ દૂર કરવું છે?', 'શું તમે આ બુકિંગ કાયમ માટે દૂર કરવા માંગો છો?', () => {
+              if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteBooking(id, bk.bookingCode, bookingsList), 'બુકિંગ દૂર ભૂલ');
+              showToast('બુકિંગ દૂર કરી દેવામાં આવ્યું');
             });
           }
         });
@@ -3221,6 +3521,7 @@
                   if (typeof cfg.soundEnabled === 'boolean') state.soundEnabled = cfg.soundEnabled;
                   renderHeader();
                   if (adminTab === 'settings') renderSettings();
+                  if (adminTab === 'bookings') renderBookings();
                 },
                 onCustomers: (list) => {
                   state.customers = list;
@@ -3254,6 +3555,22 @@
                   complaintsPermError = true;
                   if (adminTab === 'complaints') renderComplaints();
                 },
+                onBookings: (list) => {
+                  bookingsPermError = false;
+                  bookingsList = list;
+                  const counts = window.MillCloud.computeBookingSlotCounts(list);
+                  const countsJson = JSON.stringify(counts);
+                  if (countsJson !== lastSyncedBkCountsJson) {
+                    lastSyncedBkCountsJson = countsJson;
+                    cloudSafeRun(window.MillCloud.syncBookingSlotCounts(list), 'સ્લોટ કાઉન્ટ સિંક ભૂલ');
+                  }
+                  renderHeader();
+                  if (adminTab === 'bookings') renderBookings();
+                },
+                onBookingsError: () => {
+                  bookingsPermError = true;
+                  if (adminTab === 'bookings') renderBookings();
+                },
                 onError: (err) => {
                   console.warn('Admin cloud listener:', err);
                   showToast('Cloud ડેટા વાંચવામાં ભૂલ: Firestore Rules તપાસો');
@@ -3262,6 +3579,9 @@
             } else {
               complaintsList = [];
               complaintsPermError = false;
+              bookingsList = [];
+              bookingsPermError = false;
+              lastSyncedBkCountsJson = '';
               window.MillCloud.stopAdminListeners();
             }
             setMode(appMode);
