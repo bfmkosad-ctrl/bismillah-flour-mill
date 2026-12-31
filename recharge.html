@@ -291,6 +291,28 @@
           <input id="inp-cash-pin" class="text-input" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000" style="font-size:1.45rem;font-weight:900;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums;" />
           <p id="cash-pin-hint" class="hint" style="color:var(--warn);margin-top:6px;"></p>
         </div>
+        <!-- Inline UPI QR + Mandatory 4-digit UTR Gate (submit button stays hidden until 4 digits entered) -->
+        <div id="upi-inline-box" class="hidden" style="margin-top:10px;background:var(--primary-soft);border:1.5px solid #86efac;border-radius:14px;padding:13px;display:flex;flex-direction:column;gap:10px;">
+          <div id="upi-inline-need" class="warn-box hidden" style="text-align:center;"></div>
+          <div id="upi-inline-qr-area" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+            <div id="upi-inline-disc" class="ok-box hidden" style="width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:0.8rem;"></div>
+            <div class="qr-box" id="upi-inline-qr"></div>
+            <div style="font-size:0.78rem;color:var(--muted);">
+              <span id="upi-inline-scan-lbl"></span><br>
+              <strong id="upi-inline-id" style="color:var(--text);font-family:monospace;"></strong>
+            </div>
+            <a id="upi-inline-open" class="btn-primary" href="#" style="width:100%;"></a>
+            <div style="font-size:0.74rem;color:var(--primary);font-weight:700;" id="upi-inline-step-hint"></div>
+            <div style="width:100%;border-top:1.5px dashed #86efac;padding-top:10px;text-align:left;">
+              <label for="inp-inline-utr" id="lbl-inline-utr" style="font-size:0.82rem;font-weight:800;color:var(--primary);display:block;margin-bottom:6px;"></label>
+              <input id="inp-inline-utr" class="text-input" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" style="font-size:1.5rem;font-weight:900;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums;" />
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+                <span id="inline-utr-hint" class="hint" style="margin:0;color:var(--primary);font-weight:700;"></span>
+                <span id="inline-utr-count" class="step-count">0/4</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="form-err" class="err-box hidden"></div>
@@ -582,6 +604,86 @@
         renderActiveCard();
       }
 
+      let lastInlineQrKey = '';
+      function syncInlineUpiGate() {
+        const box = $('upi-inline-box');
+        const submitBtn = $('btn-submit');
+        if (!box || !submitBtn) return;
+
+        const hasUpi = Boolean(config.upiId && config.upiId.includes('@'));
+        const isUpi = selectedPay === 'upi' && hasUpi;
+        box.classList.toggle('hidden', !isUpi);
+
+        if (!isUpi) {
+          // Cash mode: show normal submit button
+          submitBtn.classList.remove('hidden');
+          submitBtn.textContent = t('submitBtn');
+          return;
+        }
+
+        const phone = $('inp-phone').value.replace(/\D/g, '');
+        const plan = getSelectedPlan();
+        const ready = /^\d{10}$/.test(phone) && Boolean(plan);
+
+        $('upi-inline-need').classList.toggle('hidden', ready);
+        $('upi-inline-qr-area').classList.toggle('hidden', !ready);
+
+        if (!ready) {
+          $('upi-inline-need').textContent = lang === 'gu'
+            ? 'પહેલા ઉપર 10 અંકનો મોબાઇલ નંબર અને પ્લાન પસંદ કરો — પછી અહીં UPI QR દેખાશે.'
+            : 'पहले ऊपर 10 अंकों का मोबाइल नंबर और प्लान चुनें — फिर यहाँ UPI QR दिखेगा।';
+          submitBtn.classList.add('hidden');
+          return;
+        }
+
+        const di = window.RechargeCore.calcUpiDiscount(config, plan.amount, 'upi');
+        const payAmt = Math.max(1, di.payableAmount);
+        const discEl = $('upi-inline-disc');
+        if (di.discount > 0) {
+          discEl.innerHTML =
+            '<span>' + (lang === 'gu' ? 'પ્લાન: ₹' : 'प्लान: ₹') + esc(plan.amount) + '</span>' +
+            '<span>' + (lang === 'gu' ? '🎁 છૂટ: -₹' : '🎁 छूट: -₹') + esc(di.discount) + '</span>' +
+            '<strong>' + (lang === 'gu' ? 'પે કરવાના: ₹' : 'पे करना: ₹') + esc(payAmt) + '</strong>';
+          discEl.classList.remove('hidden');
+        } else {
+          discEl.classList.add('hidden');
+        }
+
+        const qrKey = config.upiId + '|' + payAmt + '|' + selectedOp + '|' + phone;
+        if (qrKey !== lastInlineQrKey) {
+          lastInlineQrKey = qrKey;
+          const upiUri = window.RechargeCore.buildUpiUri(config.upiId, config.shopName, payAmt, selectedOp + '-' + phone.slice(-4));
+          $('upi-inline-qr').innerHTML = upiUri ? window.RechargeCore.QR.toSvg(upiUri, 185) : '';
+          $('upi-inline-open').href = upiUri || '#';
+        }
+
+        $('upi-inline-scan-lbl').textContent = t('upiScan');
+        $('upi-inline-id').textContent = config.upiId;
+        $('upi-inline-open').textContent = '📲 ' + t('upiOpen') + ' (₹' + payAmt + ')';
+        $('upi-inline-step-hint').textContent = lang === 'gu'
+          ? 'પેમેન્ટ પૂર્ણ કર્યા પછી પાછા આ પેજ પર આવીને નીચે UTR ના છેલ્લા 4 અંક લખો.'
+          : 'पेमेंट पूरा करके वापस इस पेज पर आएं और नीचे UTR के आखिरी 4 अंक लिखें।';
+        $('lbl-inline-utr').textContent = lang === 'gu'
+          ? '🔢 UTR / Ref નંબરના છેલ્લા 4 અંક લખો (જરૂરી)'
+          : '🔢 UTR / Ref नंबर के आखिरी 4 अंक लिखें (ज़रूरी)';
+        $('inline-utr-hint').textContent = lang === 'gu'
+          ? '4 અંક લખતા જ નીચે રિક્વેસ્ટ બટન આવશે.'
+          : '4 अंक लिखते ही नीचे रिक्वेस्ट बटन दिखेगा।';
+
+        const utrDigits = ($('inp-inline-utr').value || '').replace(/\D/g, '').slice(0, 4);
+        if ($('inp-inline-utr').value !== utrDigits) $('inp-inline-utr').value = utrDigits;
+        $('inline-utr-count').textContent = utrDigits.length + '/4';
+
+        // STRICT GATE: hide request button completely until exact 4-digit UTR is entered
+        const utrValid = /^\d{4}$/.test(utrDigits);
+        submitBtn.classList.toggle('hidden', !utrValid);
+        if (utrValid) {
+          submitBtn.textContent = lang === 'gu'
+            ? ('✅ રિક્વેસ્ટ મોકલો (UTR: ' + utrDigits + ') →')
+            : ('✅ रिक्वेस्ट भेजें (UTR: ' + utrDigits + ') →');
+        }
+      }
+
       function updateSummary() {
         const phone = $('inp-phone').value.replace(/\D/g, '');
         $('phone-count').textContent = phone.length + '/10';
@@ -591,6 +693,7 @@
         if (!plan) {
           $('sum-val').textContent = t('sumEmpty');
           if (discBox) discBox.classList.add('hidden');
+          syncInlineUpiGate();
           return;
         }
         const di = window.RechargeCore.calcUpiDiscount(config, plan.amount, selectedPay);
@@ -606,6 +709,7 @@
           $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
           if (discBox) discBox.classList.add('hidden');
         }
+        syncInlineUpiGate();
       }
 
       function renderActiveCard() {
@@ -863,13 +967,26 @@
         $('form-err').classList.add('hidden');
         updateSummary();
       });
-      $('btn-clear-phone').addEventListener('click', () => { $('inp-phone').value = ''; updateSummary(); $('inp-phone').focus(); });
+      $('btn-clear-phone').addEventListener('click', () => {
+        $('inp-phone').value = '';
+        $('inp-inline-utr').value = '';
+        lastInlineQrKey = '';
+        updateSummary();
+        $('inp-phone').focus();
+      });
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
 
       $('inp-cash-pin').addEventListener('input', () => {
         const clean = $('inp-cash-pin').value.replace(/\D/g, '').slice(0, 4);
         if ($('inp-cash-pin').value !== clean) $('inp-cash-pin').value = clean;
         $('form-err').classList.add('hidden');
+      });
+
+      $('inp-inline-utr').addEventListener('input', () => {
+        const clean = $('inp-inline-utr').value.replace(/\D/g, '').slice(0, 4);
+        if ($('inp-inline-utr').value !== clean) $('inp-inline-utr').value = clean;
+        $('form-err').classList.add('hidden');
+        syncInlineUpiGate();
       });
 
       const CASH_CD_KEY = 'bfm_recharge_cash_cd_v1';
@@ -1033,6 +1150,21 @@
           }
         }
 
+        let inlineUtr4 = '';
+        if (selectedPay === 'upi') {
+          inlineUtr4 = ($('inp-inline-utr').value || '').replace(/\D/g, '');
+          if (!/^\d{4}$/.test(inlineUtr4)) {
+            errEl.textContent = lang === 'gu'
+              ? 'કૃપા કરીને પેમેન્ટ પછી UTR / Ref નંબરના છેલ્લા 4 અંક લખો.'
+              : 'कृपया पेमेंट के बाद UTR / Ref नंबर के आखिरी 4 अंक लिखें।';
+            errEl.classList.remove('hidden');
+            $('inp-inline-utr').focus();
+            btn.disabled = false;
+            syncInlineUpiGate();
+            return;
+          }
+        }
+
         btn.textContent = t('sending');
         try {
           const created = await window.RechargeCore.submitRequest({
@@ -1044,15 +1176,39 @@
             discountConfig: config.upiDiscount
           });
           await recordNumberSubmit(phone);
-          if (selectedPay === 'cash') {
+          if (selectedPay === 'upi') {
+            await window.RechargeCore.submitPaymentClaim(created.token, inlineUtr4);
+            claimedMap[created.token] = { utr: inlineUtr4, at: Date.now() };
+            try { localStorage.setItem(CLAIMED_KEY, JSON.stringify(claimedMap)); } catch (e) {}
+            if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+            saveActive(null);
+            saveLastPaid({
+              token: created.token,
+              operator: created.operator,
+              amount: created.amount,
+              payableAmount: created.payableAmount || created.amount,
+              status: 'pending',
+              utr: inlineUtr4
+            });
+            attachLastPaidListener(created.token);
+            $('inp-phone').value = '';
+            $('inp-inline-utr').value = '';
+            $('inp-cash-pin').value = '';
+            lastInlineQrKey = '';
+            render();
+            renderLastPaidBanner();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            toast(t('toastPaid') + ' (' + created.token + ')');
+          } else {
             try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}
+            $('inp-cash-pin').value = '';
+            $('inp-inline-utr').value = '';
+            saveActive(created);
+            attachStatusListener(created.token);
+            renderLastPaidBanner();
+            toast(t('toastSent'));
+            render();
           }
-          $('inp-cash-pin').value = '';
-          saveActive(created);
-          attachStatusListener(created.token);
-          renderLastPaidBanner();
-          toast(t('toastSent'));
-          render();
         } catch (err) {
           if (err && err.code === 'SHOP_CLOSED') {
             config.shopOpen = false;
@@ -1064,7 +1220,7 @@
           errEl.classList.remove('hidden');
         } finally {
           btn.disabled = false;
-          btn.textContent = t('submitBtn');
+          syncInlineUpiGate();
         }
       });
 
