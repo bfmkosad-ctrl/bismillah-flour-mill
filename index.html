@@ -111,10 +111,6 @@
             <button id="btn-manual-shop-status" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="દુકાન મેન્યુઅલી બંધ / ચાલુ કરો">
               <span id="manual-shop-btn-text">🟢 દુકાન: ઓટો</span>
             </button>
-            <button id="btn-sound-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="ઓર્ડર તૈયાર થાય ત્યારે એલર્ટ અવાજ">
-              <span id="sound-icon">🔔</span>
-              <span id="sound-label">એલર્ટ: ચાલુ</span>
-            </button>
             <button id="btn-wakelock-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="એપ ખુલ્લી હોય ત્યારે મોબાઇલ સ્ક્રીન બંધ ન થવા દો">
               <span id="wakelock-icon">🌙</span>
               <span id="wakelock-label">સ્ક્રીન ઓન: બંધ</span>
@@ -1471,8 +1467,6 @@
           bkBadge.classList.toggle('hidden', pendingBks === 0);
         }
         document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
-        document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔔' : '🔕';
-        document.getElementById('sound-label').textContent = state.soundEnabled ? 'એલર્ટ: ચાલુ' : 'એલર્ટ: બંધ';
         renderAutoQueueBar();
       }
 
@@ -2997,14 +2991,6 @@
       function bindEvents() {
         document.querySelectorAll('.mode-switch-btn').forEach(b => b.addEventListener('click', () => setMode(b.getAttribute('data-mode'))));
         document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchAdminTab(b.getAttribute('data-tab'))));
-
-        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
-          state.soundEnabled = !state.soundEnabled;
-          saveState(false);
-          if (isCloudAdmin()) cloudSafeRun(window.MillCloud.saveSettings(state), 'સેટિંગ્સ Cloud ભૂલ');
-          renderHeader();
-          showToast(state.soundEnabled ? 'એલર્ટ અવાજ ચાલુ' : 'એલર્ટ અવાજ બંધ');
-        });
 
         // Screen Wake Lock (keep mobile screen ON while billing app is visible)
         const WAKELOCK_KEY = 'bfm_keep_screen_on_v1';
