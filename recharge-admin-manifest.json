@@ -1,0 +1,27 @@
+{
+  "id": "./recharge-admin.html",
+  "name": "બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ — દુકાનદાર એડમિન",
+  "short_name": "રિચાર્જ એડમિન",
+  "description": "દુકાનદાર માટે લાઇવ મોબાઇલ રિચાર્જ રિક્વેસ્ટ, UPI વેરિફિકેશન અને પ્લાન મેનેજમેન્ટ એપ.",
+  "lang": "gu",
+  "start_url": "./recharge-admin.html",
+  "scope": "./recharge-admin.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f5f0",
+  "theme_color": "#0f5132",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

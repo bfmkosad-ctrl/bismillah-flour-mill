@@ -8,6 +8,7 @@
   <title>રિચાર્જ દુકાનદાર પેનલ</title>
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./recharge-admin-manifest.json" />
   <style>
     :root {
       --bg: #f4f5f0;
@@ -153,6 +154,7 @@
         <input id="inp-pwd" class="input" type="password" autocomplete="current-password" placeholder="••••••••" />
       </div>
       <button id="btn-login" type="button" class="btn btn-primary" style="padding:12px;font-size:0.95rem;">લોગ ઇન કરો →</button>
+      <button type="button" data-install-app class="btn btn-outline install-btn" style="padding:10px;font-size:0.86rem;">📲 એપ ઇન્સ્ટોલ કરો</button>
     </section>
 
     <!-- Authenticated Admin Panel -->
@@ -168,6 +170,7 @@
               <button type="button" data-lang="gu">ગુજ</button>
               <button type="button" data-lang="hi">हिंदी</button>
             </div>
+            <button type="button" data-install-app class="ghost-btn install-btn">📲 એપ ઇન્સ્ટોલ</button>
             <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
             <button id="btn-logout" type="button" class="ghost-btn"></button>
           </div>
@@ -258,6 +261,18 @@
   </div>
 
   <div id="toast" class="toast"></div>
+
+  <!-- Install Guide Modal (fallback for iPhone / browsers before prompt fires) -->
+  <div id="install-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.52);display:flex;align-items:center;justify-content:center;padding:16px;z-index:120;">
+    <div class="card" style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 id="inst-title" style="margin:0;font-size:1.05rem;">📲 એપ ઇન્સ્ટોલ કરો</h2>
+        <button id="inst-close" type="button" class="btn btn-outline" style="padding:4px 9px;">✕</button>
+      </div>
+      <div id="inst-body" style="font-size:0.86rem;color:var(--text);display:flex;flex-direction:column;gap:8px;"></div>
+      <button id="inst-ok" type="button" class="btn btn-primary" style="width:100%;">ઠીક છે</button>
+    </div>
+  </div>
 
   <script src="./firebase-config.js"></script>
   <script src="./recharge-core.js"></script>
@@ -745,12 +760,98 @@
         await window.RechargeCore.signOut();
       });
 
+      /* ---------------- App Install (PWA) ---------------- */
+      let deferredInstallPrompt = null;
+
+      function isStandaloneInstalled() {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true;
+      }
+
+      function syncInstallButtons() {
+        const installed = isStandaloneInstalled();
+        const labelShort = lang === 'gu' ? '📲 એપ ઇન્સ્ટોલ' : '📲 ऐप इंस्टॉल';
+        const labelFull = lang === 'gu' ? '📲 એપ ઇન્સ્ટોલ કરો' : '📲 ऐप इंस्टॉल करें';
+        document.querySelectorAll('.install-btn').forEach((btn) => {
+          btn.classList.toggle('hidden', installed);
+          btn.textContent = btn.closest('#login-view') ? labelFull : labelShort;
+        });
+      }
+
+      function openInstallGuide() {
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        if (lang === 'gu') {
+          $('inst-title').textContent = '📲 એપ ઇન્સ્ટોલ કરો';
+          $('inst-ok').textContent = 'ઠીક છે';
+          $('inst-body').innerHTML = isIos
+            ? '<div><b>iPhone / Safari માટે:</b></div><div>1. નીચે <b>Share (⬆️)</b> બટન દબાવો.</div><div>2. <b>Add to Home Screen</b> પસંદ કરો.</div><div>3. ઉપર <b>Add</b> દબાવો — હોમ સ્ક્રીન પર આઇકન આવી જશે.</div>'
+            : '<div><b>Android / Chrome માટે:</b></div><div>1. ઉપર જમણી બાજુ <b>⋮ (ત્રણ ટપકાં)</b> મેનૂ ખોલો.</div><div>2. <b>Install app</b> અથવા <b>Add to Home screen</b> દબાવો.</div><div>3. કન્ફર્મ કરો — રિચાર્જ એડમિન એપ હોમ સ્ક્રીન પર આવી જશે.</div>';
+        } else {
+          $('inst-title').textContent = '📲 ऐप इंस्टॉल करें';
+          $('inst-ok').textContent = 'ठीक है';
+          $('inst-body').innerHTML = isIos
+            ? '<div><b>iPhone / Safari के लिए:</b></div><div>1. नीचे <b>Share (⬆️)</b> बटन दबाएं।</div><div>2. <b>Add to Home Screen</b> चुनें।</div><div>3. ऊपर <b>Add</b> दबाएं — होम स्क्रीन पर आइकन आ जाएगा।</div>'
+            : '<div><b>Android / Chrome के लिए:</b></div><div>1. ऊपर दाईं ओर <b>⋮ (तीन डॉट)</b> मेनू खोलें।</div><div>2. <b>Install app</b> या <b>Add to Home screen</b> दबाएं।</div><div>3. कन्फर्म करें — रिचार्ज एडमिन ऐप होम स्क्रीन पर आ जाएगा।</div>';
+        }
+        $('install-modal').classList.remove('hidden');
+      }
+
+      function closeInstallGuide() {
+        $('install-modal').classList.add('hidden');
+      }
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./recharge-admin-sw.js', { scope: './recharge-admin.html' }).catch(() => {});
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        syncInstallButtons();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        syncInstallButtons();
+        toast(lang === 'gu' ? 'એપ ઇન્સ્ટોલ થઈ ગઈ! 🎉' : 'ऐप इंस्टॉल हो गया! 🎉');
+      });
+
+      document.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-install-app]')) {
+          if (deferredInstallPrompt) {
+            try {
+              deferredInstallPrompt.prompt();
+              const choice = await deferredInstallPrompt.userChoice;
+              if (choice && choice.outcome === 'accepted') deferredInstallPrompt = null;
+            } catch (err) {
+              openInstallGuide();
+            }
+            syncInstallButtons();
+          } else {
+            openInstallGuide();
+          }
+          return;
+        }
+        if (e.target.closest('[data-lang]')) {
+          setTimeout(syncInstallButtons, 0);
+        }
+      });
+
+      $('inst-close').addEventListener('click', closeInstallGuide);
+      $('inst-ok').addEventListener('click', closeInstallGuide);
+      $('install-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'install-modal') closeInstallGuide();
+      });
+
+      syncInstallButtons();
+
       (async function boot() {
         await window.RechargeCore.init();
         window.RechargeCore.onAuthChanged((user, allowed) => {
           const loggedIn = Boolean(user && allowed);
           $('login-view').classList.toggle('hidden', loggedIn);
           $('admin-app').classList.toggle('hidden', !loggedIn);
+          syncInstallButtons();
           if (loggedIn) {
             renderStatic();
             startAdminStreams();
