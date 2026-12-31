@@ -220,6 +220,12 @@
 
     <div id="conn-error" class="err-box hidden"></div>
 
+    <!-- Compact Last Paid Live Status Banner (shown on main page after clicking "I Paid") -->
+    <div id="last-paid-banner" class="ok-box hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div id="last-paid-text" style="font-size:0.82rem;line-height:1.35;"></div>
+      <button id="btn-close-paid-banner" type="button" class="clear-btn" style="flex-shrink:0;">✕</button>
+    </div>
+
     <!-- Active Token / Live Status View -->
     <section id="active-card" class="card hidden"></section>
 
@@ -650,6 +656,7 @@
               (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
               '<div style="font-size:0.78rem;color:var(--muted);">' + esc(t('upiScan')) + '<br><strong style="color:var(--text);font-family:monospace;">' + esc(config.upiId) + '</strong></div>' +
               '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(payAmt) + ')</a>' +
+              '<div style="font-size:0.74rem;color:var(--muted);font-weight:700;">' + (lang === 'gu' ? 'પેમેન્ટ પછી પાછા આ પેજ પર આવીને “મેં પેમેન્ટ કરી દીધું” દબાવો.' : 'पेमेंट के बाद वापस इस पेज पर आकर “मैंने पेमेंट कर दिया” दबाएं।') + '</div>' +
               (claimed ?
                 '<div class="warn-box" style="width:100%;text-align:left;">' + esc(t('paidSent')) + (claimed.utr ? ' (UTR: ' + esc(claimed.utr) + ')' : '') + '</div>' :
                 '<div style="width:100%;text-align:left;border-top:1px solid var(--border);padding-top:10px;">' +
@@ -660,6 +667,61 @@
                   '</div>' +
                 '</div>') +
             '</div>' : '');
+      }
+
+      const LAST_PAID_KEY = 'bfm_recharge_last_paid_v1';
+      let lastPaidOrder = null;
+      let lastPaidUnsub = null;
+      try {
+        const lp = localStorage.getItem(LAST_PAID_KEY);
+        if (lp) lastPaidOrder = JSON.parse(lp);
+      } catch (e) {}
+
+      function saveLastPaid(obj) {
+        lastPaidOrder = obj;
+        try {
+          if (obj) localStorage.setItem(LAST_PAID_KEY, JSON.stringify(obj));
+          else localStorage.removeItem(LAST_PAID_KEY);
+        } catch (e) {}
+      }
+
+      function renderLastPaidBanner() {
+        const box = $('last-paid-banner');
+        const txt = $('last-paid-text');
+        if (!box || !txt) return;
+        if (!lastPaidOrder || !lastPaidOrder.token || (activeOrder && activeOrder.token)) {
+          box.classList.add('hidden');
+          return;
+        }
+        const st = lastPaidOrder.status || 'pending';
+        const isDone = st === 'done';
+        const isCancel = st === 'cancelled';
+        const isProc = st === 'processing';
+        const statusMsg = isDone
+          ? (lang === 'gu' ? '✅ રિચાર્જ પૂર્ણ થઈ ગયું!' : '✅ रिचार्ज पूरा हो गया!')
+          : isCancel
+            ? (lang === 'gu' ? '❌ રિક્વેસ્ટ રદ થઈ' : '❌ रिक्वेस्ट रद्द हुई')
+            : isProc
+              ? (lang === 'gu' ? '⚡ રિચાર્જ ચાલુ છે...' : '⚡ रिचार्ज चालू है...')
+              : (lang === 'gu' ? '⏳ પેમેન્ટની જાણ થઈ — દુકાનદાર ચેક કરી રહ્યા છે' : '⏳ पेमेंट की सूचना मिल गई — दुकानदार चेक कर रहे हैं');
+        box.className = isDone ? 'ok-box' : isCancel ? 'err-box' : 'warn-box';
+        box.style.display = 'flex';
+        box.style.alignItems = 'center';
+        box.style.justifyContent = 'space-between';
+        box.style.gap = '10px';
+        txt.innerHTML = '<strong>' + esc(lastPaidOrder.token) + '</strong> (' + esc(lastPaidOrder.operator) + ' • ₹' + esc(lastPaidOrder.amount) + ')<br>' + esc(statusMsg);
+      }
+
+      function attachLastPaidListener(token) {
+        if (lastPaidUnsub) { lastPaidUnsub(); lastPaidUnsub = null; }
+        if (!token) return;
+        lastPaidUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
+          if (doc && lastPaidOrder && lastPaidOrder.token === token) {
+            lastPaidOrder.status = doc.status;
+            saveLastPaid(lastPaidOrder);
+            renderLastPaidBanner();
+          }
+        });
       }
 
       function attachStatusListener(token) {
@@ -680,6 +742,7 @@
           lang = lb.dataset.lang;
           try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
           render();
+          renderLastPaidBanner();
           return;
         }
         const ob = e.target.closest('[data-op]');
@@ -699,12 +762,20 @@
         const payb = e.target.closest('[data-pay]');
         if (payb) { selectedPay = payb.dataset.pay; render(); return; }
 
+        if (e.target.id === 'btn-close-paid-banner') {
+          if (lastPaidUnsub) { lastPaidUnsub(); lastPaidUnsub = null; }
+          saveLastPaid(null);
+          renderLastPaidBanner();
+          return;
+        }
+
         if (e.target.id === 'btn-new-req') {
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
           saveActive(null);
           $('inp-phone').value = '';
           $('inp-cash-pin').value = '';
           render();
+          renderLastPaidBanner();
           return;
         }
 
@@ -712,12 +783,28 @@
           const btn = e.target;
           btn.disabled = true;
           const utr = ($('inp-utr').value || '').trim();
+          const paidOrder = {
+            token: activeOrder.token,
+            operator: activeOrder.operator,
+            amount: activeOrder.amount,
+            payableAmount: activeOrder.payableAmount || activeOrder.amount,
+            status: activeOrder.status || 'pending',
+            utr
+          };
           try {
             await window.RechargeCore.submitPaymentClaim(activeOrder.token, utr);
             claimedMap[activeOrder.token] = { utr, at: Date.now() };
             try { localStorage.setItem(CLAIMED_KEY, JSON.stringify(claimedMap)); } catch (err) {}
-            toast(t('toastPaid'));
-            renderActiveCard();
+            if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+            saveLastPaid(paidOrder);
+            attachLastPaidListener(paidOrder.token);
+            saveActive(null);
+            $('inp-phone').value = '';
+            $('inp-cash-pin').value = '';
+            render();
+            renderLastPaidBanner();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            toast(t('toastPaid') + ' (' + paidOrder.token + ')');
           } catch (err) {
             btn.disabled = false;
             toast(err && err.code === 'permission-denied' ? t('errPerm') : t('errNet'));
@@ -814,6 +901,7 @@
           $('inp-cash-pin').value = '';
           saveActive(created);
           attachStatusListener(created.token);
+          renderLastPaidBanner();
           toast(t('toastSent'));
           render();
         } catch (err) {
@@ -953,6 +1041,7 @@
 
       (async function boot() {
         render();
+        renderLastPaidBanner();
         try {
           const ok = await window.RechargeCore.init();
           if (!ok) return;
@@ -963,6 +1052,8 @@
           });
           if (activeOrder && activeOrder.token) {
             attachStatusListener(activeOrder.token);
+          } else if (lastPaidOrder && lastPaidOrder.token) {
+            attachLastPaidListener(lastPaidOrder.token);
           }
         } catch (err) {
           $('conn-error').textContent = t('errNet');
