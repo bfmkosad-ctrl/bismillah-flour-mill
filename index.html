@@ -155,6 +155,16 @@
 
           <!-- Customer Selection -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2.5 rounded-xl soft-primary border border-[var(--border)] px-3.5 py-2.5" style="border-color:color-mix(in srgb,var(--primary) 35%,transparent);">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-lg" aria-hidden="true">🎫</span>
+                <div class="min-w-0">
+                  <div class="text-[11px] font-bold uppercase tracking-wide opacity-85">આગામી બિલ / ટોકન નંબર</div>
+                  <div class="text-xs opacity-80 truncate">આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે</div>
+                </div>
+              </div>
+              <div class="font-extrabold tabular-nums shrink-0 px-3 py-1 rounded-xl bg-[var(--card)] text-[var(--primary)] border border-[var(--border)]" style="font-size:1.45rem;line-height:1.15;" data-next-token-label>#1005</div>
+            </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">ગ્રાહક પસંદ કરો</h2>
@@ -209,7 +219,7 @@
                 <h2 class="text-base font-bold text-[var(--foreground)]">વસ્તુ અને વજન (ઓટો રકમ)</h2>
                 <p class="text-xs text-[var(--muted-foreground)]">વસ્તુ પસંદ કરતા જ ભાવ અને વજન લખતા જ રકમ તથા અંદાજિત સમય આપોઆપ ગણાશે</p>
               </div>
-              <span id="bill-number-badge" class="px-2.5 py-1 rounded-lg surface-muted border border-[var(--card-border)] text-xs font-bold text-[var(--foreground)] tabular-nums">
+              <span id="bill-number-badge" class="px-3 py-1 rounded-lg soft-primary border border-[var(--border)] text-sm font-extrabold tabular-nums">
                 બિલ / ટોકન #1005
               </span>
             </div>
@@ -264,8 +274,11 @@
 
         <!-- Right Column: Auto Calculation Summary -->
         <aside class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 lg:sticky lg:top-4">
-          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
-            <h2 class="text-base font-bold text-[var(--foreground)]">બિલનો હિસાબ</h2>
+          <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-[var(--foreground)]">બિલનો હિસાબ</h2>
+              <span class="px-2 py-0.5 rounded-full soft-primary text-xs font-extrabold tabular-nums" data-next-token-label>#1005</span>
+            </div>
             <button id="btn-reset-bill" type="button" class="app-btn-ghost text-xs">રીસેટ કરો</button>
           </div>
 
@@ -1467,6 +1480,9 @@
           bkBadge.classList.toggle('hidden', pendingBks === 0);
         }
         document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
+        document.querySelectorAll('[data-next-token-label]').forEach(el => {
+          el.textContent = '#' + state.nextBillNumber;
+        });
         renderAutoQueueBar();
       }
 
