@@ -150,6 +150,7 @@
 
       <!-- TAB 1: NEW BILL + LIVE TOKEN -->
       <section id="view-billing" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div id="auto-queue-bar" class="lg:col-span-12 aq-bar idle"></div>
         <div class="lg:col-span-8 space-y-4">
 
           <!-- Customer Selection -->
@@ -246,6 +247,7 @@
                   <option value="completed">તૈયાર / કમ્પ્લીટ (તૈયાર માલ)</option>
                   <option value="delivered">ડિલિવર થઈ ગયું (સીધું બિલ)</option>
                 </select>
+                <div id="bill-auto-queue-hint" class="text-[11px] font-semibold text-[var(--primary)] mt-1"></div>
               </div>
               <div>
                 <label for="bill-eta-mins" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">અંદાજિત સમય (મિનિટમાં)</label>
@@ -598,6 +600,13 @@
                   <div id="settings-manual-status-text" class="text-[var(--muted-foreground)]">સમય મુજબ ઓટો</div>
                 </div>
                 <button id="btn-settings-open-manual" type="button" class="app-btn-secondary text-xs min-h-[32px] py-1 px-2.5">બદલો</button>
+              </div>
+              <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-bold text-[var(--foreground)]">⚡ ઓટો-ક્યૂ (ઓટોમેટિક લાઈન)</div>
+                  <div id="settings-auto-queue-text" class="text-[var(--muted-foreground)]">ચાલુ — તૈયાર થતાં જ આગલું આપોઆપ શરૂ</div>
+                </div>
+                <button id="btn-settings-toggle-auto-queue" type="button" class="app-btn-secondary text-xs min-h-[32px] py-1 px-2.5">બંધ કરો</button>
               </div>
               <div>
                 <label for="set-shop-footer" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રસીદની નીચેનો સંદેશ</label>
@@ -1030,6 +1039,7 @@
             footer: 'આભાર! ફરી પધારજો.'
           },
           soundEnabled: true,
+          autoQueueEnabled: true,
           nextBillNumber: 1005,
           rates: DEFAULT_RATES.map(r => Object.assign({}, r)),
           customers: [
@@ -1199,6 +1209,7 @@
       let currentPaymentMode = 'none';
       let paidManuallyEdited = false;
       let etaManuallyEdited = false;
+      let statusManuallyEdited = false;
       let trackedQuery = '1002';
       let activeReceiptBillId = null;
       let confirmCallback = null;
@@ -1458,6 +1469,115 @@
         document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
         document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔔' : '🔕';
         document.getElementById('sound-label').textContent = state.soundEnabled ? 'એલર્ટ: ચાલુ' : 'એલર્ટ: બંધ';
+        renderAutoQueueBar();
+      }
+
+      // ==================== AUTO-QUEUE HELPERS ====================
+      function isAutoQueueOn() {
+        return state.autoQueueEnabled !== false;
+      }
+
+      function getCurrentProcessingBill() {
+        return state.bills
+          .filter(b => b.status === 'processing')
+          .sort((a, b) => a.billNumber - b.billNumber)[0] || null;
+      }
+
+      function getWaitingQueue() {
+        return state.bills
+          .filter(b => b.status === 'waiting')
+          .sort((a, b) => a.billNumber - b.billNumber);
+      }
+
+      function syncBillStatusDefault() {
+        const sel = document.getElementById('bill-live-status');
+        const hint = document.getElementById('bill-auto-queue-hint');
+        const proc = getCurrentProcessingBill();
+        if (sel && isAutoQueueOn() && !statusManuallyEdited) {
+          sel.value = proc ? 'waiting' : 'processing';
+        }
+        if (hint) {
+          if (!isAutoQueueOn()) {
+            hint.style.color = 'var(--muted-foreground)';
+            hint.textContent = 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો';
+          } else if (statusManuallyEdited) {
+            hint.style.color = 'var(--muted-foreground)';
+            hint.textContent = 'મેન્યુઅલ પસંદગી ચાલુ (ફક્ત આ બિલ માટે)';
+          } else if (proc) {
+            hint.style.color = 'var(--primary)';
+            hint.textContent = '⚡ ઓટો-ક્યૂ: #' + proc.billNumber + ' ચાલુ છે → આપોઆપ "વેઇટિંગ" માં જશે';
+          } else {
+            hint.style.color = 'var(--success)';
+            hint.textContent = '⚡ ઓટો-ક્યૂ: મિલ ખાલી છે → આપોઆપ "પ્રોસેસિંગ" માં જશે';
+          }
+        }
+      }
+
+      function renderAutoQueueBar() {
+        const bar = document.getElementById('auto-queue-bar');
+        const setTxt = document.getElementById('settings-auto-queue-text');
+        const setBtn = document.getElementById('btn-settings-toggle-auto-queue');
+        const on = isAutoQueueOn();
+        if (setTxt && setBtn) {
+          setTxt.textContent = on ? 'ચાલુ — તૈયાર થતાં જ આગલું આપોઆપ શરૂ' : 'બંધ — સ્ટેટસ જાતે બદલવું પડશે';
+          setBtn.textContent = on ? 'બંધ કરો' : 'ચાલુ કરો';
+        }
+        if (!bar) { syncBillStatusDefault(); return; }
+
+        const proc = getCurrentProcessingBill();
+        const waiting = getWaitingQueue();
+        const nextW = waiting[0] || null;
+
+        bar.className = 'lg:col-span-12 aq-bar' + (!on ? ' off' : (!proc && !nextW ? ' idle' : ''));
+
+        let titleHtml = '';
+        let subText = '';
+        let actionBtnHtml = '';
+
+        if (proc) {
+          const procWt = formatKg((proc.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0));
+          titleHtml =
+            '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;flex-shrink:0;"></span>' +
+            '<span class="truncate">ચાલુ: #' + proc.billNumber + ' • ' + escapeHtml(proc.customerName || 'ગ્રાહક') + (procWt !== '0' ? ' (' + procWt + ' કિલો)' : '') + '</span>';
+          if (nextW) {
+            const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
+            subText = 'આગળ લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt;
+            actionBtnHtml = '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">' +
+              (on ? ('✅ #' + proc.billNumber + ' તૈયાર &amp; #' + nextW.billNumber + ' શરૂ') : ('✅ #' + proc.billNumber + ' તૈયાર કરો')) +
+              '</button>';
+          } else {
+            subText = on ? 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી — નવું બિલ લાઈનમાં આવશે' : 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી';
+            actionBtnHtml = '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">✅ #' + proc.billNumber + ' તૈયાર કરો</button>';
+          }
+        } else if (nextW) {
+          const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
+          titleHtml = '<span>⏳ મિલ ખાલી છે — લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt + '</span>';
+          subText = 'એક ટૅપમાં આગલું દળણું શરૂ કરો';
+          actionBtnHtml = '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;" data-aq-start-next="' + nextW.id + '">▶ #' + nextW.billNumber + ' શરૂ કરો</button>';
+        } else {
+          titleHtml = '<span>✨ અત્યારે કોઈ ઓર્ડર લાઈનમાં નથી</span>';
+          subText = on ? 'નવું બિલ સેવ કરતા જ ઓટો-ક્યૂથી આપોઆપ પ્રોસેસિંગ શરૂ થશે' : 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો';
+        }
+
+        const toggleBtnHtml = '<button type="button" class="aq-toggle ' + (on ? 'on' : 'off') + '" data-aq-toggle="1">' +
+          (on ? '⚡ ઓટો-ક્યૂ: ચાલુ' : 'ઓટો-ક્યૂ: બંધ') + '</button>';
+
+        bar.innerHTML =
+          '<div class="aq-main">' +
+          '  <div class="aq-title">' + titleHtml + '</div>' +
+          '  <div class="aq-sub">' + subText + '</div>' +
+          '</div>' +
+          '<div class="aq-actions">' + actionBtnHtml + toggleBtnHtml + '</div>';
+
+        syncBillStatusDefault();
+      }
+
+      function toggleAutoQueue() {
+        state.autoQueueEnabled = !isAutoQueueOn();
+        statusManuallyEdited = false;
+        saveState(true);
+        renderAutoQueueBar();
+        showToast(state.autoQueueEnabled ? '⚡ ઓટો-ક્યૂ ચાલુ થઈ ગયું!' : 'ઓટો-ક્યૂ બંધ કર્યું (મેન્યુઅલ મોડ)');
       }
 
       function setMode(mode) {
@@ -1738,12 +1858,13 @@
         document.getElementById('bill-paid-amount').value = '';
         document.getElementById('bill-note').value = '';
         document.getElementById('bill-date').value = getTodayISO();
-        document.getElementById('bill-live-status').value = 'waiting';
         document.getElementById('bill-eta-mins').value = '20';
         document.getElementById('toggle-include-prev').checked = false;
         currentPaymentMode = 'none';
         paidManuallyEdited = false;
         etaManuallyEdited = false;
+        statusManuallyEdited = false;
+        syncBillStatusDefault();
         document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.remove('active'));
         updateSelectedCustomerUI();
         renderBillItems();
@@ -1804,7 +1925,10 @@
 
         const billNumber = state.nextBillNumber++;
         const billDate = document.getElementById('bill-date').value || getTodayISO();
-        const status = document.getElementById('bill-live-status').value || 'waiting';
+        const usedAutoQueue = isAutoQueueOn() && !statusManuallyEdited;
+        const status = usedAutoQueue
+          ? (getCurrentProcessingBill() ? 'waiting' : 'processing')
+          : (document.getElementById('bill-live-status').value || 'waiting');
         const etaMins = Math.max(5, parseInt(document.getElementById('bill-eta-mins').value, 10) || 20);
         const ts = nowISO();
 
@@ -1861,7 +1985,14 @@
           cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'બિલ Cloud સેવ ભૂલ');
         }
         renderHeader();
-        showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
+        if (usedAutoQueue && status === 'processing') {
+          showToast('બિલ #' + billNumber + ' સેવ → 🔄 આપોઆપ પ્રોસેસિંગમાં શરૂ!');
+        } else if (usedAutoQueue && status === 'waiting') {
+          const wPos = getWaitingQueue().findIndex(x => x.id === bill.id) + 1;
+          showToast('બિલ #' + billNumber + ' સેવ → ⏳ લાઈનમાં મૂક્યું (ક્રમ #' + (wPos || 1) + ')');
+        } else {
+          showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
+        }
         resetBillForm();
         if (openReceipt) openReceiptModal(bill.id);
       }
@@ -1870,6 +2001,7 @@
       function updateOrderStatus(billId, newStatus) {
         const b = state.bills.find(x => x.id === billId);
         if (!b || b.status === newStatus) return;
+        const prevStatus = b.status;
         const ts = nowISO();
         b.status = newStatus;
         b.updatedAt = ts;
@@ -1878,16 +2010,41 @@
         if (newStatus === 'completed') { if (!b.processingAt) b.processingAt = ts; b.completedAt = ts; b.deliveredAt = null; playReadyChime(); }
         if (newStatus === 'delivered') { if (!b.completedAt) b.completedAt = ts; b.deliveredAt = ts; }
 
+        let promotedBill = null;
+        if (
+          isAutoQueueOn() &&
+          prevStatus === 'processing' &&
+          (newStatus === 'completed' || newStatus === 'delivered') &&
+          !state.bills.some(x => x.id !== b.id && x.status === 'processing')
+        ) {
+          const waiting = getWaitingQueue().filter(x => x.id !== b.id);
+          if (waiting.length > 0) {
+            promotedBill = waiting[0];
+            promotedBill.status = 'processing';
+            promotedBill.processingAt = ts;
+            promotedBill.completedAt = null;
+            promotedBill.deliveredAt = null;
+            promotedBill.updatedAt = ts;
+          }
+        }
+
         saveState(true);
         if (isCloudAdmin()) {
           cloudSafeRun(window.MillCloud.updateBillStatus(b), 'સ્ટેટસ Cloud અપડેટ ભૂલ');
+          if (promotedBill) {
+            cloudSafeRun(window.MillCloud.updateBillStatus(promotedBill), 'ઓટો-ક્યૂ Cloud અપડેટ ભૂલ');
+          }
         }
         renderHeader();
         if (adminTab === 'tracker') renderAdminOrders();
         if (adminTab === 'history') renderHistory();
         if (adminTab === 'customers') renderCustomers();
         if (appMode === 'customer') renderCustomerLiveView();
-        showToast('ટોકન #' + b.billNumber + ' → ' + STATUS_META[newStatus].label);
+        if (promotedBill) {
+          showToast('✅ #' + b.billNumber + ' તૈયાર → 🔄 આગલું #' + promotedBill.billNumber + ' આપોઆપ પ્રોસેસિંગમાં શરૂ!');
+        } else {
+          showToast('ટોકન #' + b.billNumber + ' → ' + STATUS_META[newStatus].label);
+        }
       }
 
       function renderAdminOrders() {
@@ -2828,6 +2985,20 @@
         document.getElementById('btn-billing-add-customer').addEventListener('click', () => openCustomerModal(null));
         document.getElementById('toggle-include-prev').addEventListener('change', () => { paidManuallyEdited = false; updateBillSummary(); });
         document.getElementById('bill-eta-mins').addEventListener('input', () => { etaManuallyEdited = true; });
+        document.getElementById('bill-live-status').addEventListener('change', () => { statusManuallyEdited = true; syncBillStatusDefault(); });
+        const aqBarEl = document.getElementById('auto-queue-bar');
+        if (aqBarEl) {
+          aqBarEl.addEventListener('click', (e) => {
+            const tog = e.target.closest('[data-aq-toggle]');
+            if (tog) { toggleAutoQueue(); return; }
+            const doneBtn = e.target.closest('[data-aq-complete-next]');
+            if (doneBtn) { updateOrderStatus(doneBtn.getAttribute('data-aq-complete-next'), 'completed'); return; }
+            const startBtn = e.target.closest('[data-aq-start-next]');
+            if (startBtn) { updateOrderStatus(startBtn.getAttribute('data-aq-start-next'), 'processing'); return; }
+          });
+        }
+        const aqSetBtn = document.getElementById('btn-settings-toggle-auto-queue');
+        if (aqSetBtn) aqSetBtn.addEventListener('click', toggleAutoQueue);
 
         const itemsEl = document.getElementById('bill-items-container');
         itemsEl.addEventListener('change', (e) => {
