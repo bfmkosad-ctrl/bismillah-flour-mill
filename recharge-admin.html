@@ -133,9 +133,38 @@
       padding: 9px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99;
     }
     .toast.show { opacity: 1; }
+    @keyframes alertPulse {
+      0%, 100% { box-shadow: 0 6px 22px rgba(185, 28, 28, 0.35); }
+      50% { box-shadow: 0 8px 30px rgba(245, 158, 11, 0.55); }
+    }
+    .top-alert {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 20px); max-width: 740px; z-index: 220;
+      background: #b91c1c; color: #fff; border: 2px solid #fef08a;
+      border-radius: 15px; padding: 12px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      animation: alertPulse 1.1s infinite;
+    }
+    .top-alert.claim { background: #b45309; border-color: #fde68a; }
+    .top-alert-title { font-size: 0.96rem; font-weight: 900; line-height: 1.25; }
+    .top-alert-detail { font-size: 0.84rem; font-weight: 700; opacity: 0.95; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .top-alert-btn {
+      border: none; border-radius: 9px; padding: 7px 12px; font-size: 0.8rem; font-weight: 900; cursor: pointer;
+    }
   </style>
 </head>
 <body>
+  <!-- Fixed Top Alert Notification Bar (new request / UPI claim) -->
+  <div id="top-alert-bar" class="top-alert hidden" role="alert">
+    <div style="min-width:170px;flex:1;">
+      <div id="top-alert-title" class="top-alert-title">🔔 નવી રિચાર્જ રિક્વેસ્ટ!</div>
+      <div id="top-alert-detail" class="top-alert-detail"></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0;">
+      <button id="btn-alert-view" type="button" class="top-alert-btn" style="background:#fff;color:#991b1b;">જુઓ</button>
+      <button id="btn-alert-stop" type="button" class="top-alert-btn" style="background:#fef08a;color:#18221b;">🔇 રિંગ બંધ</button>
+    </div>
+  </div>
   <div class="wrap">
     <!-- Login Card -->
     <section id="login-view" class="card" style="max-width:420px;margin:24px auto;width:100%;display:flex;flex-direction:column;gap:12px;">
@@ -183,6 +212,10 @@
         </nav>
       </header>
 
+      <div id="notif-enable-bar" class="warn-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="notif-enable-text" style="font-size:0.8rem;font-weight:700;"></span>
+        <button id="btn-enable-notif" type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;"></button>
+      </div>
       <div id="rules-warn" class="warn-box hidden"></div>
 
       <!-- TAB 1: LIVE QUEUE -->
@@ -492,25 +525,149 @@
         toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
       }
 
-      function playChime(force) {
-        if (!force && !config.soundOn) return;
+      /* ---------------- Loud Ring + Top Alert + OS Notification ---------------- */
+      let audioCtx = null;
+      let ringInterval = null;
+      let ringCount = 0;
+      const MAX_RINGS = 6; // repeats up to ~17s or until shopkeeper taps Stop/View/Action
+
+      function unlockAudio() {
         try {
           const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          const ctx = new Ctx();
-          [660, 880].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = freq;
-            gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.14 + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.25);
-            osc.connect(gain); gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + i * 0.14);
-            osc.stop(ctx.currentTime + i * 0.14 + 0.28);
+          if (!Ctx) return null;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playLoudRingOnce(force) {
+        if (!force && !config.soundOn) return;
+        try { if (navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 450]); } catch (e) {}
+        try {
+          const ctx = unlockAudio();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          // Loud telephone / shop-bell style triple chime with harmonic richness
+          const pattern = [
+            { f1: 880, f2: 1320, t: 0.00, d: 0.22 },
+            { f1: 1175, f2: 1760, t: 0.26, d: 0.22 },
+            { f1: 988, f2: 1480, t: 0.52, d: 0.26 },
+            { f1: 1319, f2: 1976, t: 0.82, d: 0.34 }
+          ];
+          pattern.forEach((n) => {
+            [n.f1, n.f2].forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = idx === 0 ? 'triangle' : 'sine';
+              osc.frequency.setValueAtTime(freq, now + n.t);
+              const peak = idx === 0 ? 0.52 : 0.26;
+              gain.gain.setValueAtTime(0.001, now + n.t);
+              gain.gain.exponentialRampToValueAtTime(peak, now + n.t + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + n.t);
+              osc.stop(now + n.t + n.d + 0.03);
+            });
           });
         } catch (e) {}
+      }
+
+      function playChime(force) {
+        playLoudRingOnce(force);
+      }
+
+      function stopLoudAlarm() {
+        if (ringInterval) {
+          clearInterval(ringInterval);
+          ringInterval = null;
+        }
+        ringCount = 0;
+        const bar = $('top-alert-bar');
+        if (bar) bar.classList.add('hidden');
+      }
+
+      async function showOsNotification(title, body, tag) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const opts = {
+          body: String(body || ''),
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          tag: tag || ('bfm-rech-' + Date.now()),
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [350, 120, 350, 120, 450],
+          data: { url: './recharge-admin.html' }
+        };
+        try {
+          if (navigator.serviceWorker) {
+            const reg = await navigator.serviceWorker.getRegistration('./recharge-admin.html');
+            if (reg && reg.showNotification) {
+              await reg.showNotification(title, opts);
+              return;
+            }
+          }
+        } catch (e) {}
+        try { new Notification(title, opts); } catch (e) {}
+      }
+
+      function startLoudAlarm(title, detail, kind, tag, forceSound) {
+        const bar = $('top-alert-bar');
+        if (bar) {
+          bar.classList.toggle('claim', kind === 'claim');
+          $('top-alert-title').textContent = title;
+          $('top-alert-detail').textContent = detail || '';
+          $('btn-alert-view').textContent = lang === 'gu' ? 'જુઓ' : 'देखें';
+          $('btn-alert-stop').textContent = lang === 'gu' ? '🔇 રિંગ બંધ' : '🔇 रिंग बंद';
+          bar.classList.remove('hidden');
+        }
+        toast(title + (detail ? ' — ' + detail : ''));
+        showOsNotification(title, detail, tag);
+
+        if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
+        ringCount = 0;
+        if (forceSound || config.soundOn) {
+          playLoudRingOnce(Boolean(forceSound));
+          ringCount = 1;
+          ringInterval = setInterval(() => {
+            if (ringCount >= MAX_RINGS) {
+              clearInterval(ringInterval);
+              ringInterval = null;
+              return;
+            }
+            ringCount++;
+            playLoudRingOnce(Boolean(forceSound));
+          }, 2600);
+        }
+      }
+
+      function syncNotifBanner() {
+        const bar = $('notif-enable-bar');
+        if (!bar) return;
+        const canAsk = ('Notification' in window) && Notification.permission === 'default';
+        bar.classList.toggle('hidden', !canAsk);
+        $('notif-enable-text').textContent = lang === 'gu'
+          ? '🔔 નવી રિક્વેસ્ટ પર લાઉડ રિંગ અને ઉપર નોટિફિકેશન ચાલુ કરો.'
+          : '🔔 नई रिक्वेस्ट पर लाउड रिंग और ऊपर नोटिफिकेशन चालू करें।';
+        $('btn-enable-notif').textContent = lang === 'gu' ? 'ચાલુ કરો' : 'चालू करें';
+      }
+
+      async function enableAlertsAndTest() {
+        unlockAudio();
+        if ('Notification' in window && Notification.permission === 'default') {
+          try { await Notification.requestPermission(); } catch (e) {}
+        }
+        syncNotifBanner();
+        startLoudAlarm(
+          lang === 'gu' ? '🔔 રિંગ અને નોટિફિકેશન ટેસ્ટ!' : '🔔 रिंग और नोटिफिकेशन टेस्ट!',
+          lang === 'gu' ? 'R-1001 • Jio • ₹299 — નવી રિક્વેસ્ટ આ રીતે વાગશે' : 'R-1001 • Jio • ₹299 — नई रिक्वेस्ट ऐसे बजेगी',
+          'req',
+          'bfm-rech-test',
+          true
+        );
       }
 
       function fmtTime(iso) {
@@ -753,28 +910,54 @@
         });
         adminUnsub = window.RechargeCore.watchAdminData({
           onRequests(rows) {
-            let hasNew = false;
+            const fresh = [];
             rows.forEach((r) => {
               if (!seenReqIds.has(r.token)) {
                 seenReqIds.add(r.token);
-                if (firstLoadDone && r.status === 'pending') hasNew = true;
+                if (firstLoadDone && r.status === 'pending') fresh.push(r);
               }
             });
             requests = rows;
             firstLoadDone = true;
-            if (hasNew) { playChime(false); toast(t('newReqToast')); }
+            if (fresh.length) {
+              const latest = fresh[0];
+              const di = window.RechargeCore.parseDiscountTag(latest.planDesc, latest.amount);
+              const payLabel = latest.payMethod === 'upi'
+                ? (di.discount > 0 ? ('UPI ₹' + di.payableAmount) : 'UPI')
+                : (lang === 'gu' ? 'રોકડા' : 'Cash');
+              const detail = latest.token + ' • ' + latest.operator + ' • ' + latest.phone + ' • ₹' + latest.amount + ' (' + payLabel + ')';
+              startLoudAlarm(
+                lang === 'gu' ? '🔔 નવી રિચાર્જ રિક્વેસ્ટ!' : '🔔 नई रिचार्ज रिक्वेस्ट!',
+                detail,
+                'req',
+                'bfm-req-' + latest.token,
+                false
+              );
+            }
             renderQueue();
           },
           onClaims(map) {
-            let hasNew = false;
+            const freshToks = [];
             Object.keys(map).forEach((tok) => {
               if (!seenClaimIds.has(tok)) {
                 seenClaimIds.add(tok);
-                if (firstLoadDone) hasNew = true;
+                if (firstLoadDone) freshToks.push(tok);
               }
             });
             claims = map;
-            if (hasNew) { playChime(false); toast(t('newClaimToast')); }
+            if (freshToks.length) {
+              const tok = freshToks[0];
+              const claim = map[tok] || {};
+              const req = requests.find((r) => r.token === tok);
+              const detail = tok + (req ? (' • ' + req.operator + ' • ₹' + req.amount) : '') + (claim.utr ? (' • UTR: ' + claim.utr) : '');
+              startLoudAlarm(
+                lang === 'gu' ? '💸 UPI પેમેન્ટ સૂચના!' : '💸 UPI पेमेंट सूचना!',
+                detail + (lang === 'gu' ? ' — Bank SMS ચેક કરો!' : ' — Bank SMS चेक करें!'),
+                'claim',
+                'bfm-claim-' + tok,
+                false
+              );
+            }
             renderQueue();
           },
           onError(err) {
@@ -786,6 +969,18 @@
         });
       }
 
+      document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+      $('btn-enable-notif').addEventListener('click', enableAlertsAndTest);
+      $('btn-alert-stop').addEventListener('click', stopLoudAlarm);
+      $('btn-alert-view').addEventListener('click', () => {
+        stopLoudAlarm();
+        activeTab = 'queue';
+        flt = 'all';
+        renderStatic();
+        renderQueue();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
       document.addEventListener('click', async (e) => {
         const lb = e.target.closest('[data-lang]');
         if (lb) {
@@ -793,6 +988,7 @@
           try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
           renderStatic();
           renderQueue();
+          syncNotifBanner();
           if (activeTab === 'settings') renderPlansEditor();
           return;
         }
@@ -816,6 +1012,7 @@
 
         const sb = e.target.closest('[data-st]');
         if (sb) {
+          stopLoudAlarm();
           try { await window.RechargeCore.updateStatus(sb.dataset.tok, sb.dataset.st); } catch (err) { toast(t('rulesWarn')); }
           return;
         }
@@ -823,6 +1020,7 @@
         const dbBtn = e.target.closest('[data-del-req]');
         if (dbBtn) {
           if (!confirm(t('delConfirm'))) return;
+          stopLoudAlarm();
           try { await window.RechargeCore.deleteRequest(dbBtn.dataset.delReq); } catch (err) { toast(t('rulesWarn')); }
           return;
         }
@@ -840,7 +1038,7 @@
         }
       });
 
-      $('btn-chime-test').addEventListener('click', () => playChime(true));
+      $('btn-chime-test').addEventListener('click', enableAlertsAndTest);
 
       async function shareAnyUrl(title, text, url) {
         if (navigator.share) {
@@ -1001,6 +1199,7 @@
       });
 
       $('btn-logout').addEventListener('click', async () => {
+        stopLoudAlarm();
         stopPinTicker();
         if (adminUnsub) { adminUnsub(); adminUnsub = null; }
         if (cfgUnsub) { cfgUnsub(); cfgUnsub = null; }
@@ -1101,9 +1300,11 @@
           syncInstallButtons();
           if (loggedIn) {
             renderStatic();
+            syncNotifBanner();
             startAdminStreams();
             startPinTicker(false);
           } else {
+            stopLoudAlarm();
             stopPinTicker();
           }
         });
