@@ -743,6 +743,7 @@
     const batch = db.batch();
     batch.update(db.collection('privateBills').doc(bill.id), {
       status: bill.status,
+      onHold: Boolean(bill.onHold),
       waitingAt: bill.waitingAt || null,
       processingAt: bill.processingAt || null,
       completedAt: bill.completedAt || null,
