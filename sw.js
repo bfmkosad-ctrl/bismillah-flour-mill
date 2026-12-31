@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bismillah-flour-mill-v20';
+const CACHE_NAME = 'bismillah-flour-mill-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './firebase-config.js',
   './cloud.js',
   './chatbot.js',
+  './weight-assist.js',
   './manifest.json',
   './track-manifest.json',
   './icon-192.png',
@@ -39,7 +40,8 @@ self.addEventListener('fetch', (event) => {
     reqUrl.pathname.endsWith('styles.css') ||
     reqUrl.pathname.endsWith('firebase-config.js') ||
     reqUrl.pathname.endsWith('cloud.js') ||
-    reqUrl.pathname.endsWith('chatbot.js');
+    reqUrl.pathname.endsWith('chatbot.js') ||
+    reqUrl.pathname.endsWith('weight-assist.js');
 
   if (isFresh) {
     event.respondWith(

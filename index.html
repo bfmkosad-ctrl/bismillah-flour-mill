@@ -938,6 +938,7 @@
 
   <script src="./firebase-config.js"></script>
   <script src="./cloud.js"></script>
+  <script src="./weight-assist.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1602,6 +1603,13 @@
           if (isCustom) {
             html += '  <div class="grid grid-cols-3 gap-2"><input type="text" class="app-input app-input-md col-span-2" placeholder="વસ્તુનું નામ લખો" value="' + escapeHtml(row.name) + '" data-field="name" data-row-id="' + row.rowId + '" /><input type="text" class="app-input app-input-md" placeholder="એકમ (કિલો)" value="' + escapeHtml(row.unit) + '" data-field="unit" data-row-id="' + row.rowId + '" /></div>';
           }
+          const curVoiceLang = (window.MillWeightAssist && window.MillWeightAssist.getVoiceLang) ? window.MillWeightAssist.getVoiceLang() : 'gu-IN';
+          const curVoiceLabel = curVoiceLang === 'hi-IN' ? 'હિં' : (curVoiceLang === 'en-IN' ? 'EN' : 'ગુજ');
+          html += '  <div class="wa-toolbar">';
+          html += '    <button type="button" class="wa-btn primary" data-scan-qty="' + row.rowId + '">📷 સ્કેન</button>';
+          html += '    <button type="button" class="wa-btn" data-voice-qty="' + row.rowId + '">🎤 બોલો</button>';
+          html += '    <button type="button" class="wa-btn" data-voice-lang-toggle="1" title="બોલવાની ભાષા બદલો (ગુજ / હિં / EN)">🌐 <span data-voice-lang-label>' + curVoiceLabel + '</span></button>';
+          html += '  </div>';
           html += '  <div class="weight-input-row">';
           html += '    <div class="weight-col-main"><label class="block text-sm font-bold text-[var(--foreground)] mb-1">કુલ વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="દા.ત. 11.2" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
           html += '    <div><label class="block text-sm font-bold text-[var(--muted-foreground)] mb-1">ડબ્બો બાદ (<span data-unit-label-tare="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="0" value="' + escapeHtml(row.tareQty) + '" data-field="tareQty" data-row-id="' + row.rowId + '" /></div>';
@@ -2902,6 +2910,47 @@
             if (inp) inp.value = w;
             refreshRowDisplay(row);
             updateBillSummary();
+            return;
+          }
+          const scanBtn = e.target.closest('[data-scan-qty]');
+          if (scanBtn) {
+            const rid = scanBtn.getAttribute('data-scan-qty');
+            const row = draftRows.find(r => r.rowId === rid);
+            if (!row || !window.MillWeightAssist) return;
+            window.MillWeightAssist.openScanner((val) => {
+              row.qty = val;
+              const inp = itemsEl.querySelector('input[data-field="qty"][data-row-id="' + rid + '"]');
+              if (inp) inp.value = val;
+              refreshRowDisplay(row);
+              updateBillSummary();
+              showToast('📷 સ્કેન થયેલું વજન: ' + val + ' ' + (row.unit || 'કિલો'));
+            });
+            return;
+          }
+          const voiceBtn = e.target.closest('[data-voice-qty]');
+          if (voiceBtn) {
+            const rid = voiceBtn.getAttribute('data-voice-qty');
+            const row = draftRows.find(r => r.rowId === rid);
+            if (!row || !window.MillWeightAssist) return;
+            window.MillWeightAssist.startVoice(voiceBtn, (val) => {
+              row.qty = val;
+              const inp = itemsEl.querySelector('input[data-field="qty"][data-row-id="' + rid + '"]');
+              if (inp) inp.value = val;
+              refreshRowDisplay(row);
+              updateBillSummary();
+            }, showToast);
+            return;
+          }
+          const langBtn = e.target.closest('[data-voice-lang-toggle]');
+          if (langBtn) {
+            if (!window.MillWeightAssist) return;
+            const cur = window.MillWeightAssist.getVoiceLang();
+            const next = cur === 'gu-IN' ? 'hi-IN' : (cur === 'hi-IN' ? 'en-IN' : 'gu-IN');
+            window.MillWeightAssist.setVoiceLang(next);
+            const nextLbl = next === 'hi-IN' ? 'હિં' : (next === 'en-IN' ? 'EN' : 'ગુજ');
+            const nextName = next === 'hi-IN' ? 'હિન્દી' : (next === 'en-IN' ? 'English' : 'ગુજરાતી');
+            document.querySelectorAll('[data-voice-lang-label]').forEach(el => { el.textContent = nextLbl; });
+            showToast('🌐 બોલવાની ભાષા: ' + nextName);
             return;
           }
           const tc = e.target.closest('[data-quick-tare]');

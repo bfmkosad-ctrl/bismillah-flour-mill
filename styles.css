@@ -1156,6 +1156,90 @@ table { border-spacing: 0; }
   color: var(--warning);
 }
 
+/* Camera Scale Scanner & Voice Weight Assist */
+.wa-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+.wa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0.3rem 0.72rem;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border: 1.5px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.wa-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.wa-btn.primary {
+  background-color: color-mix(in srgb, var(--primary) 12%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--primary);
+}
+.wa-btn.listening {
+  background-color: color-mix(in srgb, var(--error) 16%, var(--card));
+  border-color: var(--error);
+  color: var(--error);
+  animation: pulse-ring 1.2s ease-in-out infinite;
+}
+@keyframes pulse-ring {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+.scan-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0b1116;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scan-viewport video,
+.scan-viewport img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scan-guide-box {
+  position: absolute;
+  width: 82%;
+  height: 36%;
+  border: 3px dashed #22c55e;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.3rem;
+}
+.scan-guide-box span {
+  background: rgba(15, 81, 50, 0.88);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.14rem 0.55rem;
+  border-radius: 9999px;
+}
+
+
 
 
 
