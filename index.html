@@ -1852,7 +1852,7 @@
           grpEl.innerHTML =
             '<div class="rounded-xl p-2.5 space-y-1.5 border" style="background:color-mix(in srgb,var(--error) 6%,var(--card));border-color:color-mix(in srgb,var(--error) 35%,transparent);">' +
             '  <div class="flex items-center justify-between text-xs font-extrabold text-[var(--error)] px-0.5">' +
-            '    <span>🔴 બાકી ઉધાર ગ્રાહક</span><span class="tabular-nums">' + totalDueCount + '</span>' +
+            '    <span>🔴 બાકી ઉધાર ગ્રાહક <span class="font-semibold opacity-80">(ટૅપ → પૈસા જમા કરો)</span></span><span class="tabular-nums">' + totalDueCount + '</span>' +
             '  </div>' +
             '  <div class="space-y-1.5" style="max-height:175px;overflow-y:auto;">' + buildDueItems() + '</div>' +
             '</div>';
@@ -3472,18 +3472,12 @@
           bcgEl.addEventListener('click', (e) => {
             const pickCust = e.target.closest('[data-pick-cust-id]');
             if (pickCust) {
-              const cid = pickCust.getAttribute('data-pick-cust-id');
-              const sel = document.getElementById('bill-customer-select');
-              if (sel) {
-                sel.value = (sel.value === cid) ? '' : cid;
-                sel.dispatchEvent(new Event('change'));
-                renderCustomerDropdown(sel.value);
-              }
+              openPaymentModal(pickCust.getAttribute('data-pick-cust-id'), null);
               return;
             }
             const pickBill = e.target.closest('[data-pick-bill-view]');
             if (pickBill) {
-              openReceiptModal(pickBill.getAttribute('data-pick-bill-view'));
+              openPaymentModal(null, pickBill.getAttribute('data-pick-bill-view'));
             }
           });
         }
