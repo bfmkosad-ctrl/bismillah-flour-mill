@@ -24,38 +24,38 @@
   let currentUser = null;
 
   const DEFAULT_CONFIG = {
-    shopName: 'बिस्मिल्लाह मोबाइल रिचार्ज',
+    shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     upiId: '',
     allowUdhaar: true,
     soundOn: true,
     plans: {
       Jio: [
-        { id: 'j1', amount: 199, validity: '18 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'j2', amount: 299, validity: '28 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'j3', amount: 349, validity: '28 दिन', desc: '2GB/दिन + 5G Unlimited', cat: 'popular' },
-        { id: 'j4', amount: 666, validity: '70 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'j5', amount: 19, validity: '1 दिन', desc: '1GB Data Add-on', cat: 'data' },
-        { id: 'j6', amount: 29, validity: '2 दिन', desc: '2GB Data Add-on', cat: 'data' }
+        { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'j2', amount: 299, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'j3', amount: 349, validity: '28 દિવસ', desc: '2GB/દિવસ + 5G અનલિમિટેડ', cat: 'popular' },
+        { id: 'j4', amount: 666, validity: '70 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'j5', amount: 19, validity: '1 દિવસ', desc: '1GB ડેટા એડ-ઓન', cat: 'data' },
+        { id: 'j6', amount: 29, validity: '2 દિવસ', desc: '2GB ડેટા એડ-ઓન', cat: 'data' }
       ],
       Airtel: [
-        { id: 'a1', amount: 199, validity: '28 दिन', desc: '2GB Total + Unlimited', cat: 'popular' },
-        { id: 'a2', amount: 299, validity: '28 दिन', desc: '1GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'a3', amount: 349, validity: '28 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'a4', amount: 579, validity: '56 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'a5', amount: 22, validity: '1 दिन', desc: '1GB Data Pack', cat: 'data' },
-        { id: 'a6', amount: 33, validity: '1 दिन', desc: '2GB Data Pack', cat: 'data' }
+        { id: 'a1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'a2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'a3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'a4', amount: 579, validity: '56 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'a5', amount: 22, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' },
+        { id: 'a6', amount: 33, validity: '1 દિવસ', desc: '2GB ડેટા પેક', cat: 'data' }
       ],
       Vi: [
-        { id: 'v1', amount: 199, validity: '28 दिन', desc: '2GB Total + Unlimited', cat: 'popular' },
-        { id: 'v2', amount: 299, validity: '28 दिन', desc: '1GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'v3', amount: 349, validity: '28 दिन', desc: '1.5GB/दिन + Night Free', cat: 'popular' },
-        { id: 'v4', amount: 23, validity: '1 दिन', desc: '1GB Data Pack', cat: 'data' }
+        { id: 'v1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'v2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'v3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + નાઇટ ફ્રી', cat: 'popular' },
+        { id: 'v4', amount: 23, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' }
       ],
       BSNL: [
-        { id: 'b1', amount: 107, validity: '35 दिन', desc: '3GB + 200 मिनट', cat: 'popular' },
-        { id: 'b2', amount: 197, validity: '70 दिन', desc: '2GB/दिन (15 दिन)', cat: 'popular' },
-        { id: 'b3', amount: 249, validity: '45 दिन', desc: '2GB/दिन + Unlimited', cat: 'popular' },
-        { id: 'b4', amount: 16, validity: '1 दिन', desc: '2GB Data Pack', cat: 'data' }
+        { id: 'b1', amount: 107, validity: '35 દિવસ', desc: '3GB + 200 મિનિટ', cat: 'popular' },
+        { id: 'b2', amount: 197, validity: '70 દિવસ', desc: '2GB/દિવસ (15 દિવસ)', cat: 'popular' },
+        { id: 'b3', amount: 249, validity: '45 દિવસ', desc: '2GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'b4', amount: 16, validity: '1 દિવસ', desc: '2GB ડેટા પેક', cat: 'data' }
       ]
     }
   };

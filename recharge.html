@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="gu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f5132" />
-  <title>मोबाइल रिचार्ज — बिस्मिल्लाह मोबाइल रिचार्ज</title>
+  <title>મોબાઇલ રિચાર્જ — બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ</title>
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="manifest" href="./recharge-manifest.json" />
@@ -205,12 +205,12 @@
   <div class="wrap">
     <header class="card hdr">
       <div>
-        <h1 id="hdr-title">बिस्मिल्लाह मोबाइल रिचार्ज</h1>
+        <h1 id="hdr-title">બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ</h1>
         <p id="hdr-sub"></p>
       </div>
       <div class="lang-switch">
-        <button type="button" data-lang="hi">हिंदी</button>
         <button type="button" data-lang="gu">ગુજ</button>
+        <button type="button" data-lang="hi">हिंदी</button>
       </div>
     </header>
 
@@ -296,7 +296,7 @@
       'use strict';
 
       const ACTIVE_KEY = 'bfm_recharge_active_v1';
-      const LANG_KEY = 'bfm_recharge_lang_v1';
+      const LANG_KEY = 'bfm_recharge_lang_v2';
       const CLAIMED_KEY = 'bfm_recharge_claimed_v1';
 
       const I18N = {
@@ -407,8 +407,8 @@
         { id: 'BSNL', color: '#0d9488' }
       ];
 
-      let lang = 'hi';
-      try { if (localStorage.getItem(LANG_KEY) === 'gu') lang = 'gu'; } catch (e) {}
+      let lang = 'gu';
+      try { if (localStorage.getItem(LANG_KEY) === 'hi') lang = 'hi'; } catch (e) {}
 
       let config = window.RechargeCore.normalizeConfig(null);
       let selectedOp = 'Jio';
@@ -428,7 +428,7 @@
       } catch (e) {}
 
       const $ = (id) => document.getElementById(id);
-      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.hi[k] || k;
+      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.gu[k] || k;
       const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
       let toastTimer = null;

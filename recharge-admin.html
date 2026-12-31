@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="gu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#0f5132" />
-  <title>रिचार्ज दुकानदार पैनल</title>
+  <title>રિચાર્જ દુકાનદાર પેનલ</title>
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
@@ -140,8 +140,8 @@
     <section id="login-view" class="card" style="max-width:420px;margin:24px auto;width:100%;display:flex;flex-direction:column;gap:12px;">
       <div style="text-align:center;">
         <div style="font-size:2rem;">🔐</div>
-        <h1 style="margin:4px 0;font-size:1.2rem;">रिचार्ज दुकानदार पैनल</h1>
-        <p style="margin:0;font-size:0.8rem;color:var(--muted);">वही Firebase Email व Password डालें जो आप बिस्मिल्लाह फ्लोर मिल ऐप में यूज़ करते हैं।</p>
+        <h1 style="margin:4px 0;font-size:1.2rem;">રિચાર્જ દુકાનદાર પેનલ</h1>
+        <p style="margin:0;font-size:0.8rem;color:var(--muted);">બિસ્મિલ્લાહ ફ્લોર મિલ એપમાં જે Firebase Email અને Password વાપરો છો તે જ નાખો.</p>
       </div>
       <div id="login-err" class="err-box hidden"></div>
       <div class="field">
@@ -152,7 +152,7 @@
         <label for="inp-pwd">Password</label>
         <input id="inp-pwd" class="input" type="password" autocomplete="current-password" placeholder="••••••••" />
       </div>
-      <button id="btn-login" type="button" class="btn btn-primary" style="padding:12px;font-size:0.95rem;">लॉग इन करें →</button>
+      <button id="btn-login" type="button" class="btn btn-primary" style="padding:12px;font-size:0.95rem;">લોગ ઇન કરો →</button>
     </section>
 
     <!-- Authenticated Admin Panel -->
@@ -160,13 +160,13 @@
       <header class="card hdr">
         <div class="hdr-top">
           <div>
-            <h1 id="hdr-title">बिस्मिल्लाह मोबाइल रिचार्ज</h1>
+            <h1 id="hdr-title">બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ</h1>
             <p id="hdr-sub"></p>
           </div>
           <div class="hdr-actions">
             <div class="lang-switch">
-              <button type="button" data-lang="hi">हिंदी</button>
               <button type="button" data-lang="gu">ગુજ</button>
+              <button type="button" data-lang="hi">हिंदी</button>
             </div>
             <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
             <button id="btn-logout" type="button" class="ghost-btn"></button>
@@ -231,9 +231,9 @@
           </div>
           <div class="add-plan-grid">
             <div class="field"><label for="np-amt" id="lbl-np-amt"></label><input id="np-amt" class="input" type="number" min="1" placeholder="399" /></div>
-            <div class="field"><label for="np-val" id="lbl-np-val"></label><input id="np-val" class="input" type="text" placeholder="28 दिन" /></div>
-            <div class="field"><label for="np-desc" id="lbl-np-desc"></label><input id="np-desc" class="input" type="text" placeholder="2GB/दिन + Unlimited" /></div>
-            <div class="field"><label for="np-cat" id="lbl-np-cat"></label><select id="np-cat"><option value="popular">Popular</option><option value="data">Data</option></select></div>
+            <div class="field"><label for="np-val" id="lbl-np-val"></label><input id="np-val" class="input" type="text" placeholder="28 દિવસ" /></div>
+            <div class="field"><label for="np-desc" id="lbl-np-desc"></label><input id="np-desc" class="input" type="text" placeholder="2GB/દિવસ + અનલિમિટેડ" /></div>
+            <div class="field"><label for="np-cat" id="lbl-np-cat"></label><select id="np-cat"><option value="popular">પોપ્યુલર</option><option value="data">ડેટા</option></select></div>
             <button id="btn-add-plan" type="button" class="btn btn-primary" style="height:40px;"></button>
           </div>
           <div id="plans-list" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -265,7 +265,7 @@
     (function () {
       'use strict';
 
-      const LANG_KEY = 'bfm_recharge_admin_lang_v1';
+      const LANG_KEY = 'bfm_recharge_admin_lang_v2';
       const I18N = {
         hi: {
           sub: 'लाइव रिचार्ज रिक्वेस्ट कतार • सुरक्षित एडमिन पैनल',
@@ -380,8 +380,8 @@
       const OP_COLORS = { Jio: '#0a66c2', Airtel: '#dc2626', Vi: '#eab308', BSNL: '#0d9488' };
       const CUSTOMER_URL = new URL('./recharge.html', location.href).href;
 
-      let lang = 'hi';
-      try { if (localStorage.getItem(LANG_KEY) === 'gu') lang = 'gu'; } catch (e) {}
+      let lang = 'gu';
+      try { if (localStorage.getItem(LANG_KEY) === 'hi') lang = 'hi'; } catch (e) {}
 
       let activeTab = 'queue';
       let flt = 'all';
@@ -396,7 +396,7 @@
       let firstLoadDone = false;
 
       const $ = (id) => document.getElementById(id);
-      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.hi[k] || k;
+      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.gu[k] || k;
       const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
       let toastTimer = null;
@@ -530,10 +530,10 @@
                   : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
 
           const payText = r.payMethod === 'upi'
-            ? ('📲 UPI' + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? ' (Paid ✓)' : ''))
+            ? ('📲 UPI' + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? (lang === 'gu' ? ' (પેમેન્ટ કર્યું ✓)' : ' (Paid ✓)') : ''))
             : r.payMethod === 'udhaar'
-              ? ('📒 Udhaar' + (r.customerName ? ': ' + esc(r.customerName) : ''))
-              : '💵 Cash';
+              ? ((lang === 'gu' ? '📒 ઉધાર' : '📒 Udhaar') + (r.customerName ? ': ' + esc(r.customerName) : ''))
+              : (lang === 'gu' ? '💵 રોકડા' : '💵 Cash');
 
           const canAct = r.status === 'pending' || r.status === 'processing';
           return '<div class="req-card ' + (claimedOpen ? 'claimed' : '') + '">' +
@@ -587,7 +587,7 @@
               '<strong style="font-size:1rem;font-variant-numeric:tabular-nums;">₹' + esc(p.amount) + '</strong>' +
               (p.validity ? '<span class="op-pill">' + esc(p.validity) + '</span>' : '') +
               '<span style="font-size:0.8rem;color:var(--muted);">' + esc(p.desc) + '</span>' +
-              '<span style="font-size:0.72rem;background:var(--primary-soft);color:var(--primary);padding:2px 7px;border-radius:6px;font-weight:700;">' + esc(p.cat) + '</span>' +
+              '<span style="font-size:0.72rem;background:var(--primary-soft);color:var(--primary);padding:2px 7px;border-radius:6px;font-weight:700;">' + esc(p.cat === 'data' ? (lang === 'gu' ? 'ડેટા' : 'Data') : (lang === 'gu' ? 'પોપ્યુલર' : 'Popular')) + '</span>' +
             '</div>' +
             '<button type="button" class="btn btn-danger" data-del-plan="' + esc(p.id) + '">' + esc(t('delPlan')) + '</button>' +
           '</div>'
@@ -716,7 +716,7 @@
         const amt = Math.round(Number($('np-amt').value) || 0);
         if (amt < 1) return;
         const val = ($('np-val').value || '').trim();
-        const desc = ($('np-desc').value || '').trim() || 'Unlimited';
+        const desc = ($('np-desc').value || '').trim() || (lang === 'gu' ? 'અનલિમિટેડ' : 'Unlimited');
         const cat = $('np-cat').value || 'popular';
         if (!config.plans[editOp]) config.plans[editOp] = [];
         config.plans[editOp].push({ id: editOp.toLowerCase() + '-' + Date.now(), amount: amt, validity: val, desc, cat });
