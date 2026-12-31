@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0f5132" />
+  <title>रिचार्ज दुकानदार पैनल</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #f4f5f0;
+      --card: #ffffff;
+      --surface: #f7f8f4;
+      --border: #dfe4da;
+      --text: #18221b;
+      --muted: #5a6a5e;
+      --primary: #0f5132;
+      --primary-hover: #0b3f27;
+      --primary-soft: #e6f3ec;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --err: #b91c1c;
+      --err-soft: #fee2e2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --radius: 16px;
+      --shadow: 0 2px 10px rgba(15, 81, 50, 0.06);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Noto Sans Gujarati", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .hdr {
+      background: linear-gradient(135deg, #0f5132 0%, #166534 100%);
+      color: #fff; border: none; display: flex; flex-direction: column; gap: 12px;
+    }
+    .hdr-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .hdr h1 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+    .hdr p { margin: 2px 0 0; font-size: 0.78rem; opacity: 0.9; }
+    .hdr-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ghost-btn {
+      border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.14); color: #fff;
+      padding: 6px 10px; border-radius: 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }
+    .lang-switch { display: inline-flex; background: rgba(255,255,255,0.16); border-radius: 9px; padding: 2px; }
+    .lang-switch button { border: none; background: transparent; color: #fff; font-size: 0.74rem; font-weight: 700; padding: 4px 8px; border-radius: 7px; cursor: pointer; }
+    .lang-switch button.active { background: #fff; color: var(--primary); }
+
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-top: 2px; }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.12); color: #fff;
+      padding: 8px 12px; border-radius: 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tab-btn.active { background: #fff; color: var(--primary); border-color: #fff; }
+    .badge { background: #f59e0b; color: #111; font-size: 0.72rem; font-weight: 800; padding: 1px 6px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 560px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .stat-lbl { font-size: 0.74rem; color: var(--muted); font-weight: 700; }
+    .stat-val { font-size: 1.4rem; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; }
+    .chip {
+      border: 1.5px solid var(--border); background: #fff; color: var(--text);
+      padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .req-card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
+    .req-card.claimed { border-color: #f59e0b; border-width: 2px; }
+    .req-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+    .req-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .tok { background: var(--primary-soft); color: var(--primary); font-size: 0.76rem; font-weight: 800; padding: 3px 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+    .op-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 800; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+    .dot { width: 9px; height: 9px; border-radius: 99px; }
+    .st-pill { font-size: 0.74rem; font-weight: 800; padding: 3px 8px; border-radius: 99px; }
+    .st-pending { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .st-claimed { background: var(--warn-soft); color: var(--warn); }
+    .st-processing { background: #dbeafe; color: #1d4ed8; }
+    .st-done { background: var(--ok-soft); color: var(--ok); }
+    .st-cancelled { background: var(--err-soft); color: var(--err); }
+
+    .req-mid { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .phone-big { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; user-select: all; }
+    .amt-big { font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; text-align: right; }
+    .req-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .btn {
+      border: none; border-radius: 10px; font-size: 0.8rem; font-weight: 800; padding: 8px 12px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px; text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-blue { background: #1d4ed8; color: #fff; }
+    .btn-outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-danger { background: var(--surface); color: var(--err); border: 1.5px solid #fecaca; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+    .input, select {
+      width: 100%; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface);
+      padding: 9px 11px; font-size: 0.92rem; color: var(--text); outline: none;
+    }
+    .input:focus, select:focus { border-color: var(--primary); background: #fff; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .add-plan-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    @media (min-width: 600px) { .add-plan-grid { grid-template-columns: 90px 1fr 1.4fr 100px 90px; align-items: end; } }
+
+    .plan-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface); border-radius: 11px; padding: 9px 12px; }
+    .qr-box { background: #fff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); display: inline-block; line-height: 0; }
+    .err-box { background: var(--err-soft); color: var(--err); border: 1px solid #fecaca; border-radius: 11px; padding: 10px 12px; font-size: 0.82rem; font-weight: 700; }
+    .warn-box { background: var(--warn-soft); color: var(--warn); border: 1px solid #fde68a; border-radius: 11px; padding: 10px 12px; font-size: 0.8rem; font-weight: 600; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #18221b; color: #fff; font-size: 0.82rem; font-weight: 700;
+      padding: 9px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Login Card -->
+    <section id="login-view" class="card" style="max-width:420px;margin:24px auto;width:100%;display:flex;flex-direction:column;gap:12px;">
+      <div style="text-align:center;">
+        <div style="font-size:2rem;">🔐</div>
+        <h1 style="margin:4px 0;font-size:1.2rem;">रिचार्ज दुकानदार पैनल</h1>
+        <p style="margin:0;font-size:0.8rem;color:var(--muted);">वही Firebase Email व Password डालें जो आप बिस्मिल्लाह फ्लोर मिल ऐप में यूज़ करते हैं।</p>
+      </div>
+      <div id="login-err" class="err-box hidden"></div>
+      <div class="field">
+        <label for="inp-email">Email</label>
+        <input id="inp-email" class="input" type="email" autocomplete="username" placeholder="yourshop@gmail.com" />
+      </div>
+      <div class="field">
+        <label for="inp-pwd">Password</label>
+        <input id="inp-pwd" class="input" type="password" autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <button id="btn-login" type="button" class="btn btn-primary" style="padding:12px;font-size:0.95rem;">लॉग इन करें →</button>
+    </section>
+
+    <!-- Authenticated Admin Panel -->
+    <div id="admin-app" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <header class="card hdr">
+        <div class="hdr-top">
+          <div>
+            <h1 id="hdr-title">बिस्मिल्लाह मोबाइल रिचार्ज</h1>
+            <p id="hdr-sub"></p>
+          </div>
+          <div class="hdr-actions">
+            <div class="lang-switch">
+              <button type="button" data-lang="hi">हिंदी</button>
+              <button type="button" data-lang="gu">ગુજ</button>
+            </div>
+            <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
+            <button id="btn-logout" type="button" class="ghost-btn"></button>
+          </div>
+        </div>
+        <nav class="tabs">
+          <button type="button" class="tab-btn" data-tab="queue"><span id="tab-q-lbl"></span> <span id="q-badge" class="badge hidden">0</span></button>
+          <button type="button" class="tab-btn" data-tab="settings" id="tab-s-lbl"></button>
+          <button type="button" class="tab-btn" data-tab="share" id="tab-l-lbl"></button>
+        </nav>
+      </header>
+
+      <div id="rules-warn" class="warn-box hidden"></div>
+
+      <!-- TAB 1: LIVE QUEUE -->
+      <section id="pane-queue" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-lbl" id="st-lbl-p"></div><div class="stat-val" id="st-p">0</div></div>
+          <div class="stat-card"><div class="stat-lbl" id="st-lbl-v"></div><div class="stat-val" id="st-v" style="color:var(--warn);">0</div></div>
+          <div class="stat-card"><div class="stat-lbl" id="st-lbl-d"></div><div class="stat-val" id="st-d" style="color:var(--ok);">0</div></div>
+          <div class="stat-card"><div class="stat-lbl" id="st-lbl-t"></div><div class="stat-val" id="st-t">₹0</div></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="chips">
+            <button type="button" class="chip" data-flt="all"></button>
+            <button type="button" class="chip" data-flt="pending"></button>
+            <button type="button" class="chip" data-flt="claimed"></button>
+            <button type="button" class="chip" data-flt="done"></button>
+          </div>
+        </div>
+
+        <div id="req-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+
+      <!-- TAB 2: SETTINGS & PLANS -->
+      <section id="pane-settings" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <h2 id="set-h1" style="margin:0;font-size:1rem;"></h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="set-name" id="set-l-name"></label>
+              <input id="set-name" class="input" type="text" />
+            </div>
+            <div class="field">
+              <label for="set-upi" id="set-l-upi"></label>
+              <input id="set-upi" class="input" type="text" placeholder="yourshop@ybl" style="font-family:monospace;" />
+            </div>
+          </div>
+          <p id="set-upi-tip" style="margin:0;font-size:0.78rem;color:var(--muted);"></p>
+          <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.86rem;font-weight:600;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-udhaar" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-udhaar"></span></label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-sound" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-sound"></span></label>
+          </div>
+          <div><button id="btn-save-cfg" type="button" class="btn btn-primary"></button></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 id="set-h2" style="margin:0;font-size:1rem;"></h2>
+            <div id="edit-ops" class="chips"></div>
+          </div>
+          <div class="add-plan-grid">
+            <div class="field"><label for="np-amt" id="lbl-np-amt"></label><input id="np-amt" class="input" type="number" min="1" placeholder="399" /></div>
+            <div class="field"><label for="np-val" id="lbl-np-val"></label><input id="np-val" class="input" type="text" placeholder="28 दिन" /></div>
+            <div class="field"><label for="np-desc" id="lbl-np-desc"></label><input id="np-desc" class="input" type="text" placeholder="2GB/दिन + Unlimited" /></div>
+            <div class="field"><label for="np-cat" id="lbl-np-cat"></label><select id="np-cat"><option value="popular">Popular</option><option value="data">Data</option></select></div>
+            <button id="btn-add-plan" type="button" class="btn btn-primary" style="height:40px;"></button>
+          </div>
+          <div id="plans-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SHARE LINK & QR -->
+      <section id="pane-share" class="hidden">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
+          <h2 id="shr-title" style="margin:0;font-size:1.05rem;"></h2>
+          <p id="shr-sub" style="margin:0;font-size:0.82rem;color:var(--muted);max-width:440px;"></p>
+          <div id="shr-qr" class="qr-box"></div>
+          <div id="shr-url" style="font-family:monospace;font-size:0.82rem;background:var(--surface);border:1px solid var(--border);padding:8px 12px;border-radius:10px;word-break:break-all;max-width:100%;"></div>
+          <div class="btn-row" style="justify-content:center;">
+            <button id="btn-copy-link" type="button" class="btn btn-primary"></button>
+            <a id="btn-wa-link" href="#" target="_blank" rel="noopener" class="btn btn-ok"></a>
+            <a href="./recharge-poster.html" target="_blank" rel="noopener" class="btn btn-outline" id="btn-open-poster"></a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./recharge-core.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const LANG_KEY = 'bfm_recharge_admin_lang_v1';
+      const I18N = {
+        hi: {
+          sub: 'लाइव रिचार्ज रिक्वेस्ट कतार • सुरक्षित एडमिन पैनल',
+          logout: 'लॉग आउट',
+          tabQ: '📥 रिक्वेस्ट क्यू',
+          tabS: '⚙️ प्लान / UPI',
+          tabL: '🔗 लिंक व QR',
+          stP: 'पेंडिंग',
+          stV: 'पेमेंट चेक',
+          stD: 'आज हो गया',
+          stT: 'आज का कुल',
+          fltAll: 'सभी',
+          fltP: 'पेंडिंग',
+          fltV: 'पेमेंट चेक',
+          fltD: 'हो गया',
+          empty: 'अभी इस फ़िल्टर में कोई रिक्वेस्ट नहीं है।',
+          copy: '📋 कॉपी',
+          copied: 'कॉपी हो गया:',
+          btnProc: '⚡ चालू',
+          btnDone: '✅ हो गया',
+          btnVerifyDone: '✅ पेमेंट मिला & हो गया',
+          btnCancel: '❌ रद्द',
+          btnDel: '🗑️',
+          delConfirm: 'क्या इस रिक्वेस्ट को हटाना है?',
+          rulesWarn: 'Firebase में नई recharge rules अभी पेस्ट नहीं हुई हैं — कृपया firestore.rules को Firebase Console > Firestore > Rules में अपडेट करके Publish करें।',
+          setH1: 'दुकान और UPI सेटिंग',
+          setLName: 'दुकान का नाम',
+          setLUpi: 'आपकी UPI ID (सिर्फ़ पैसा लेने वाली)',
+          setUpiTip: 'सलाह: रोज़ के काम के लिए PhonePe Business / GPay for Business / Paytm Business की फ्री मर्चेंट UPI ID डालें।',
+          setLUdhaar: 'उधार (Udhaar) ऑप्शन चालू रखें',
+          setLSound: 'नई रिक्वेस्ट आने पर घंटी (Sound) बजाएं',
+          btnSave: 'सेटिंग सेव करें',
+          saved: 'सेटिंग लाइव सेव हो गई!',
+          setH2: 'पॉपुलर प्लान लिस्ट एडिट करें',
+          npAmt: '₹ अमाउंट',
+          npVal: 'वैलिडिटी',
+          npDesc: 'फायदे',
+          npCat: 'कैटेगरी',
+          btnAdd: '+ जोड़ें',
+          delPlan: 'हटाएं',
+          planTip: 'प्लान जोड़ने के बाद ऊपर “सेटिंग सेव करें” दबाएं ताकि कस्टमर को तुरंत दिखे।',
+          shrTitle: 'कस्टमर रिचार्ज लिंक व QR',
+          shrSub: 'कस्टमर यह QR स्कैन करके सीधे अपने फोन से नंबर, सिम और प्लान चुन सकते हैं।',
+          btnCopyLink: '📋 लिंक कॉपी करें',
+          btnWa: '💬 WhatsApp शेयर',
+          btnPoster: '🖨️ A4 QR पोस्टर खोलें',
+          statusPending: '🕒 पेंडिंग',
+          statusClaimed: '⏳ पेमेंट चेक',
+          statusProc: '⚡ चालू',
+          statusDone: '✅ हो गया',
+          statusCancel: '❌ रद्द',
+          loginErr: 'गलत Email या Password, या यह ईमेल एडमिन नहीं है।',
+          newReqToast: 'नई रिचार्ज रिक्वेस्ट आई!',
+          newClaimToast: 'पेमेंट की सूचना आई — Bank SMS चेक करें!'
+        },
+        gu: {
+          sub: 'લાઇવ રિચાર્જ રિક્વેસ્ટ કતાર • સુરક્ષિત એડમિન પેનલ',
+          logout: 'લોગ આઉટ',
+          tabQ: '📥 રિક્વેસ્ટ કતાર',
+          tabS: '⚙️ પ્લાન / UPI',
+          tabL: '🔗 લિંક અને QR',
+          stP: 'પેન્ડિંગ',
+          stV: 'પેમેન્ટ ચેક',
+          stD: 'આજે પૂર્ણ',
+          stT: 'આજનું કુલ',
+          fltAll: 'બધા',
+          fltP: 'પેન્ડિંગ',
+          fltV: 'પેમેન્ટ ચેક',
+          fltD: 'પૂર્ણ',
+          empty: 'હાલ આ ફિલ્ટરમાં કોઈ રિક્વેસ્ટ નથી.',
+          copy: '📋 કોપી',
+          copied: 'કોપી થયું:',
+          btnProc: '⚡ ચાલુ',
+          btnDone: '✅ પૂર્ણ',
+          btnVerifyDone: '✅ પેમેન્ટ મળ્યું & પૂર્ણ',
+          btnCancel: '❌ રદ',
+          btnDel: '🗑️',
+          delConfirm: 'શું આ રિક્વેસ્ટ હટાવવી છે?',
+          rulesWarn: 'Firebase માં નવા recharge નિયમો હજુ પેસ્ટ નથી થયા — કૃપા કરીને firestore.rules ને Firebase Console > Firestore > Rules માં Publish કરો.',
+          setH1: 'દુકાન અને UPI સેટિંગ',
+          setLName: 'દુકાનનું નામ',
+          setLUpi: 'તમારી UPI ID (ફક્ત પેમેન્ટ લેવાની)',
+          setUpiTip: 'સલાહ: રોજના કામ માટે PhonePe Business / GPay for Business / Paytm Business ની ફ્રી મર્ચન્ટ UPI ID મૂકો.',
+          setLUdhaar: 'ઉધાર ઓપ્શન ચાલુ રાખો',
+          setLSound: 'નવી રિક્વેસ્ટ પર ઘંટડી વગાડો',
+          btnSave: 'સેટિંગ સેવ કરો',
+          saved: 'સેટિંગ લાઇવ સેવ થઈ ગયું!',
+          setH2: 'પોપ્યુલર પ્લાન લિસ્ટ એડિટ કરો',
+          npAmt: '₹ રકમ',
+          npVal: 'વેલિડિટી',
+          npDesc: 'ફાયદા',
+          npCat: 'કેટેગરી',
+          btnAdd: '+ ઉમેરો',
+          delPlan: 'હટાવો',
+          planTip: 'પ્લાન ઉમેર્યા પછી “સેટિંગ સેવ કરો” દબાવો.',
+          shrTitle: 'ગ્રાહક રિચાર્જ લિંક અને QR',
+          shrSub: 'ગ્રાહક આ QR સ્કેન કરીને સીધા પોતાના ફોનથી નંબર, સિમ અને પ્લાન પસંદ કરી શકશે.',
+          btnCopyLink: '📋 લિંક કોપી કરો',
+          btnWa: '💬 WhatsApp શેર',
+          btnPoster: '🖨️ A4 QR પોસ્ટર ખોલો',
+          statusPending: '🕒 પેન્ડિંગ',
+          statusClaimed: '⏳ પેમેન્ટ ચેક',
+          statusProc: '⚡ ચાલુ',
+          statusDone: '✅ પૂર્ણ',
+          statusCancel: '❌ રદ',
+          loginErr: 'ખોટો Email અથવા Password.',
+          newReqToast: 'નવી રિચાર્જ રિક્વેસ્ટ આવી!',
+          newClaimToast: 'પેમેન્ટની જાણ થઈ — Bank SMS ચેક કરો!'
+        }
+      };
+
+      const OP_COLORS = { Jio: '#0a66c2', Airtel: '#dc2626', Vi: '#eab308', BSNL: '#0d9488' };
+      const CUSTOMER_URL = new URL('./recharge.html', location.href).href;
+
+      let lang = 'hi';
+      try { if (localStorage.getItem(LANG_KEY) === 'gu') lang = 'gu'; } catch (e) {}
+
+      let activeTab = 'queue';
+      let flt = 'all';
+      let editOp = 'Jio';
+      let config = window.RechargeCore.normalizeConfig(null);
+      let requests = [];
+      let claims = {};
+      let adminUnsub = null;
+      let cfgUnsub = null;
+      let seenReqIds = new Set();
+      let seenClaimIds = new Set();
+      let firstLoadDone = false;
+
+      const $ = (id) => document.getElementById(id);
+      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.hi[k] || k;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+      let toastTimer = null;
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function playChime(force) {
+        if (!force && !config.soundOn) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          const ctx = new Ctx();
+          [660, 880].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.14 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.25);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.14);
+            osc.stop(ctx.currentTime + i * 0.14 + 0.28);
+          });
+        } catch (e) {}
+      }
+
+      function fmtTime(iso) {
+        try { return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }); } catch (e) { return ''; }
+      }
+      function isToday(iso) {
+        try { return new Date(iso).toDateString() === new Date().toDateString(); } catch (e) { return false; }
+      }
+
+      function renderStatic() {
+        document.documentElement.lang = lang;
+        $('hdr-title').textContent = config.shopName;
+        $('hdr-sub').textContent = t('sub');
+        $('btn-logout').textContent = t('logout');
+        $('tab-q-lbl').textContent = t('tabQ');
+        $('tab-s-lbl').textContent = t('tabS');
+        $('tab-l-lbl').textContent = t('tabL');
+
+        document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === lang));
+        document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
+
+        $('pane-queue').classList.toggle('hidden', activeTab !== 'queue');
+        $('pane-settings').classList.toggle('hidden', activeTab !== 'settings');
+        $('pane-share').classList.toggle('hidden', activeTab !== 'share');
+
+        $('st-lbl-p').textContent = t('stP');
+        $('st-lbl-v').textContent = t('stV');
+        $('st-lbl-d').textContent = t('stD');
+        $('st-lbl-t').textContent = t('stT');
+
+        const fltLabels = { all: t('fltAll'), pending: t('fltP'), claimed: t('fltV'), done: t('fltD') };
+        document.querySelectorAll('[data-flt]').forEach((b) => {
+          b.textContent = fltLabels[b.dataset.flt];
+          b.classList.toggle('active', b.dataset.flt === flt);
+        });
+
+        $('set-h1').textContent = t('setH1');
+        $('set-l-name').textContent = t('setLName');
+        $('set-l-upi').textContent = t('setLUpi');
+        $('set-upi-tip').textContent = t('setUpiTip');
+        $('set-l-udhaar').textContent = t('setLUdhaar');
+        $('set-l-sound').textContent = t('setLSound');
+        $('btn-save-cfg').textContent = t('btnSave');
+        $('set-h2').textContent = t('setH2');
+        $('lbl-np-amt').textContent = t('npAmt');
+        $('lbl-np-val').textContent = t('npVal');
+        $('lbl-np-desc').textContent = t('npDesc');
+        $('lbl-np-cat').textContent = t('npCat');
+        $('btn-add-plan').textContent = t('btnAdd');
+
+        $('shr-title').textContent = t('shrTitle');
+        $('shr-sub').textContent = t('shrSub');
+        $('shr-url').textContent = CUSTOMER_URL;
+        $('shr-qr').innerHTML = window.RechargeCore.QR.toSvg(CUSTOMER_URL, 210);
+        $('btn-copy-link').textContent = t('btnCopyLink');
+        $('btn-wa-link').textContent = t('btnWa');
+        $('btn-wa-link').href = 'https://wa.me/?text=' + encodeURIComponent(config.shopName + ' - ' + CUSTOMER_URL);
+        $('btn-open-poster').textContent = t('btnPoster');
+      }
+
+      function renderQueue() {
+        const isClaimed = (r) => Boolean(claims[r.token]) && (r.status === 'pending' || r.status === 'processing');
+        const pCnt = requests.filter((r) => r.status === 'pending' && !claims[r.token]).length;
+        const vCnt = requests.filter((r) => isClaimed(r)).length;
+        const todayDone = requests.filter((r) => r.status === 'done' && isToday(r.updatedAt || r.createdAt));
+        const todaySum = todayDone.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+        $('st-p').textContent = String(pCnt);
+        $('st-v').textContent = String(vCnt);
+        $('st-d').textContent = String(todayDone.length);
+        $('st-t').textContent = '₹' + todaySum;
+
+        const openTotal = pCnt + vCnt;
+        const badge = $('q-badge');
+        badge.textContent = String(openTotal);
+        badge.classList.toggle('hidden', openTotal === 0);
+
+        const list = requests.filter((r) => {
+          if (flt === 'pending') return r.status === 'pending' && !claims[r.token];
+          if (flt === 'claimed') return isClaimed(r);
+          if (flt === 'done') return r.status === 'done';
+          return true;
+        });
+
+        if (!list.length) {
+          $('req-list').innerHTML = '<div class="card" style="text-align:center;color:var(--muted);font-size:0.84rem;">' + esc(t('empty')) + '</div>';
+          return;
+        }
+
+        $('req-list').innerHTML = list.map((r) => {
+          const claim = claims[r.token];
+          const claimedOpen = isClaimed(r);
+          const stHtml = r.status === 'done'
+            ? '<span class="st-pill st-done">' + esc(t('statusDone')) + '</span>'
+            : r.status === 'cancelled'
+              ? '<span class="st-pill st-cancelled">' + esc(t('statusCancel')) + '</span>'
+              : r.status === 'processing'
+                ? '<span class="st-pill st-processing">' + esc(t('statusProc')) + '</span>'
+                : claimedOpen
+                  ? '<span class="st-pill st-claimed">' + esc(t('statusClaimed')) + '</span>'
+                  : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
+
+          const payText = r.payMethod === 'upi'
+            ? ('📲 UPI' + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? ' (Paid ✓)' : ''))
+            : r.payMethod === 'udhaar'
+              ? ('📒 Udhaar' + (r.customerName ? ': ' + esc(r.customerName) : ''))
+              : '💵 Cash';
+
+          const canAct = r.status === 'pending' || r.status === 'processing';
+          return '<div class="req-card ' + (claimedOpen ? 'claimed' : '') + '">' +
+            '<div class="req-top">' +
+              '<div class="req-badges">' +
+                '<span class="tok">' + esc(r.token) + '</span>' +
+                '<span class="op-pill"><span class="dot" style="background:' + (OP_COLORS[r.operator] || '#64748b') + '"></span>' + esc(r.operator) + '</span>' +
+                stHtml +
+              '</div>' +
+              '<span style="font-size:0.75rem;color:var(--muted);font-variant-numeric:tabular-nums;">' + esc(fmtTime(r.createdAt)) + '</span>' +
+            '</div>' +
+            '<div class="req-mid">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<span class="phone-big">' + esc(r.phone) + '</span>' +
+                '<button type="button" class="btn btn-outline" data-copy="' + esc(r.phone) + '">' + esc(t('copy')) + '</button>' +
+              '</div>' +
+              '<div>' +
+                '<div class="amt-big">₹' + esc(r.amount) + '</div>' +
+                (r.planDesc ? '<div style="font-size:0.75rem;color:var(--muted);text-align:right;">' + esc(r.planDesc) + '</div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="req-foot">' +
+              '<span style="font-size:0.8rem;font-weight:700;color:var(--muted);">' + payText + '</span>' +
+              '<div class="btn-row">' +
+                (canAct && r.status === 'pending' ? '<button type="button" class="btn btn-blue" data-st="processing" data-tok="' + esc(r.token) + '">' + esc(t('btnProc')) + '</button>' : '') +
+                (canAct ? '<button type="button" class="btn btn-ok" data-st="done" data-tok="' + esc(r.token) + '">' + esc(claimedOpen ? t('btnVerifyDone') : t('btnDone')) + '</button>' : '') +
+                (canAct ? '<button type="button" class="btn btn-danger" data-st="cancelled" data-tok="' + esc(r.token) + '">' + esc(t('btnCancel')) + '</button>' : '') +
+                '<button type="button" class="btn btn-outline" data-del-req="' + esc(r.token) + '">' + esc(t('btnDel')) + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      function renderSettingsForm() {
+        $('set-name').value = config.shopName;
+        $('set-upi').value = config.upiId || '';
+        $('set-udhaar').checked = config.allowUdhaar !== false;
+        $('set-sound').checked = config.soundOn !== false;
+        renderPlansEditor();
+      }
+
+      function renderPlansEditor() {
+        $('edit-ops').innerHTML = window.RechargeCore.VALID_OPERATORS.map((op) =>
+          '<button type="button" class="chip ' + (editOp === op ? 'active' : '') + '" data-edit-op="' + op + '">' + op + '</button>'
+        ).join('');
+        const list = (config.plans && config.plans[editOp]) || [];
+        $('plans-list').innerHTML = list.map((p) =>
+          '<div class="plan-row">' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">' +
+              '<strong style="font-size:1rem;font-variant-numeric:tabular-nums;">₹' + esc(p.amount) + '</strong>' +
+              (p.validity ? '<span class="op-pill">' + esc(p.validity) + '</span>' : '') +
+              '<span style="font-size:0.8rem;color:var(--muted);">' + esc(p.desc) + '</span>' +
+              '<span style="font-size:0.72rem;background:var(--primary-soft);color:var(--primary);padding:2px 7px;border-radius:6px;font-weight:700;">' + esc(p.cat) + '</span>' +
+            '</div>' +
+            '<button type="button" class="btn btn-danger" data-del-plan="' + esc(p.id) + '">' + esc(t('delPlan')) + '</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      function startAdminStreams() {
+        if (adminUnsub) { adminUnsub(); adminUnsub = null; }
+        if (cfgUnsub) { cfgUnsub(); cfgUnsub = null; }
+        $('rules-warn').classList.add('hidden');
+        cfgUnsub = window.RechargeCore.watchConfig((cfg) => {
+          config = cfg;
+          renderStatic();
+          if (activeTab === 'settings') renderSettingsForm();
+        });
+        adminUnsub = window.RechargeCore.watchAdminData({
+          onRequests(rows) {
+            let hasNew = false;
+            rows.forEach((r) => {
+              if (!seenReqIds.has(r.token)) {
+                seenReqIds.add(r.token);
+                if (firstLoadDone && r.status === 'pending') hasNew = true;
+              }
+            });
+            requests = rows;
+            firstLoadDone = true;
+            if (hasNew) { playChime(false); toast(t('newReqToast')); }
+            renderQueue();
+          },
+          onClaims(map) {
+            let hasNew = false;
+            Object.keys(map).forEach((tok) => {
+              if (!seenClaimIds.has(tok)) {
+                seenClaimIds.add(tok);
+                if (firstLoadDone) hasNew = true;
+              }
+            });
+            claims = map;
+            if (hasNew) { playChime(false); toast(t('newClaimToast')); }
+            renderQueue();
+          },
+          onError(err) {
+            if (err && err.code === 'permission-denied') {
+              $('rules-warn').textContent = t('rulesWarn');
+              $('rules-warn').classList.remove('hidden');
+            }
+          }
+        });
+      }
+
+      document.addEventListener('click', async (e) => {
+        const lb = e.target.closest('[data-lang]');
+        if (lb) {
+          lang = lb.dataset.lang;
+          try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
+          renderStatic();
+          renderQueue();
+          if (activeTab === 'settings') renderPlansEditor();
+          return;
+        }
+        const tb = e.target.closest('[data-tab]');
+        if (tb) {
+          activeTab = tb.dataset.tab;
+          renderStatic();
+          if (activeTab === 'settings') renderSettingsForm();
+          return;
+        }
+        const fb = e.target.closest('[data-flt]');
+        if (fb) { flt = fb.dataset.flt; renderStatic(); renderQueue(); return; }
+
+        const cb = e.target.closest('[data-copy]');
+        if (cb) {
+          const val = cb.dataset.copy;
+          if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
+          toast(t('copied') + ' ' + val);
+          return;
+        }
+
+        const sb = e.target.closest('[data-st]');
+        if (sb) {
+          try { await window.RechargeCore.updateStatus(sb.dataset.tok, sb.dataset.st); } catch (err) { toast(t('rulesWarn')); }
+          return;
+        }
+
+        const dbBtn = e.target.closest('[data-del-req]');
+        if (dbBtn) {
+          if (!confirm(t('delConfirm'))) return;
+          try { await window.RechargeCore.deleteRequest(dbBtn.dataset.delReq); } catch (err) { toast(t('rulesWarn')); }
+          return;
+        }
+
+        const eo = e.target.closest('[data-edit-op]');
+        if (eo) { editOp = eo.dataset.editOp; renderPlansEditor(); return; }
+
+        const dp = e.target.closest('[data-del-plan]');
+        if (dp) {
+          const pid = dp.dataset.delPlan;
+          config.plans[editOp] = (config.plans[editOp] || []).filter((p) => p.id !== pid);
+          renderPlansEditor();
+          try { await window.RechargeCore.saveConfig(config); toast(t('saved')); } catch (err) { toast(t('rulesWarn')); }
+          return;
+        }
+      });
+
+      $('btn-chime-test').addEventListener('click', () => playChime(true));
+      $('btn-copy-link').addEventListener('click', () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(CUSTOMER_URL).catch(() => {});
+        toast(t('copied') + ' ' + CUSTOMER_URL);
+      });
+
+      $('btn-save-cfg').addEventListener('click', async () => {
+        config.shopName = ($('set-name').value || '').trim() || config.shopName;
+        config.upiId = ($('set-upi').value || '').trim();
+        config.allowUdhaar = $('set-udhaar').checked;
+        config.soundOn = $('set-sound').checked;
+        try {
+          await window.RechargeCore.saveConfig(config);
+          renderStatic();
+          toast(t('saved'));
+        } catch (err) {
+          toast(t('rulesWarn'));
+        }
+      });
+
+      $('btn-add-plan').addEventListener('click', async () => {
+        const amt = Math.round(Number($('np-amt').value) || 0);
+        if (amt < 1) return;
+        const val = ($('np-val').value || '').trim();
+        const desc = ($('np-desc').value || '').trim() || 'Unlimited';
+        const cat = $('np-cat').value || 'popular';
+        if (!config.plans[editOp]) config.plans[editOp] = [];
+        config.plans[editOp].push({ id: editOp.toLowerCase() + '-' + Date.now(), amount: amt, validity: val, desc, cat });
+        config.plans[editOp].sort((a, b) => a.amount - b.amount);
+        $('np-amt').value = '';
+        $('np-val').value = '';
+        $('np-desc').value = '';
+        renderPlansEditor();
+        try { await window.RechargeCore.saveConfig(config); toast(t('saved')); } catch (err) { toast(t('rulesWarn')); }
+      });
+
+      $('btn-login').addEventListener('click', async () => {
+        const err = $('login-err');
+        err.classList.add('hidden');
+        try {
+          await window.RechargeCore.signIn($('inp-email').value, $('inp-pwd').value);
+        } catch (e) {
+          err.textContent = t('loginErr');
+          err.classList.remove('hidden');
+        }
+      });
+
+      $('btn-logout').addEventListener('click', async () => {
+        if (adminUnsub) { adminUnsub(); adminUnsub = null; }
+        if (cfgUnsub) { cfgUnsub(); cfgUnsub = null; }
+        await window.RechargeCore.signOut();
+      });
+
+      (async function boot() {
+        await window.RechargeCore.init();
+        window.RechargeCore.onAuthChanged((user, allowed) => {
+          const loggedIn = Boolean(user && allowed);
+          $('login-view').classList.toggle('hidden', loggedIn);
+          $('admin-app').classList.toggle('hidden', !loggedIn);
+          if (loggedIn) {
+            renderStatic();
+            startAdminStreams();
+          }
+        });
+      })();
+    })();
+  </script>
+</body>
+</html>

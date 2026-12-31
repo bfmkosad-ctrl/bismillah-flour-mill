@@ -89,6 +89,60 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Mobile Recharge requests inbox: customers can ONLY create pending requests; ONLY Admin can read/manage (NO public phone exposure)
+    match /publicRecharges/{token} {
+      allow create: if request.resource.data.keys().hasOnly([
+          'id', 'token', 'phone', 'operator', 'amount', 'planDesc',
+          'payMethod', 'customerName', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.token == token
+        && request.resource.data.status == 'pending'
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]{10}$')
+        && request.resource.data.operator in ['Jio', 'Airtel', 'Vi', 'BSNL']
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 10
+        && request.resource.data.amount <= 5000
+        && request.resource.data.payMethod in ['upi', 'cash', 'udhaar']
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() <= 80
+        && request.resource.data.planDesc is string
+        && request.resource.data.planDesc.size() <= 120
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Privacy-safe recharge status lookup (exact token GET only, NO list, NO phone/name/UTR)
+    match /publicRechargeStatus/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly([
+          'token', 'operator', 'amount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.token == token
+        && request.resource.data.status == 'pending'
+        && request.resource.data.operator in ['Jio', 'Airtel', 'Vi', 'BSNL']
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 10
+        && request.resource.data.amount <= 5000
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow update, delete: if isAdmin();
+    }
+
+    // Customer "I Paid" UPI claim note (create-only, Admin-only read/delete so no tampering)
+    match /publicRechargeClaims/{token} {
+      allow create: if request.resource.data.keys().hasOnly([
+          'token', 'utr', 'createdAt'
+        ])
+        && request.resource.data.token == token
+        && request.resource.data.utr is string
+        && request.resource.data.utr.size() <= 20
+        && request.resource.data.createdAt is string;
+      allow read, update, delete: if isAdmin();
+    }
+
     // Private shopkeeper-only collections (requires Firebase Auth login)
     match /privateSettings/{docId} {
       allow read, write: if isAdmin();

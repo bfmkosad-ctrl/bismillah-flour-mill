@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f5132" />
+  <title>मोबाइल रिचार्ज — बिस्मिल्लाह मोबाइल रिचार्ज</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./recharge-manifest.json" />
+  <style>
+    :root {
+      --bg: #f4f5f0;
+      --card: #ffffff;
+      --surface: #f7f8f4;
+      --border: #dfe4da;
+      --text: #18221b;
+      --muted: #5a6a5e;
+      --primary: #0f5132;
+      --primary-hover: #0b3f27;
+      --primary-soft: #e6f3ec;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --err: #b91c1c;
+      --err-soft: #fee2e2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --radius: 16px;
+      --shadow: 0 2px 10px rgba(15, 81, 50, 0.06);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Noto Sans Gujarati", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 32px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .hdr {
+      background: linear-gradient(135deg, #0f5132 0%, #166534 100%);
+      color: #fff;
+      border: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hdr h1 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
+    .hdr p { margin: 4px 0 0; font-size: 0.78rem; opacity: 0.9; }
+    .lang-switch {
+      display: inline-flex;
+      background: rgba(255,255,255,0.16);
+      border-radius: 10px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .lang-switch button {
+      border: none; background: transparent; color: #fff; font-size: 0.75rem; font-weight: 700;
+      padding: 5px 9px; border-radius: 8px; cursor: pointer;
+    }
+    .lang-switch button.active { background: #fff; color: var(--primary); }
+
+    .step-title { font-size: 0.92rem; font-weight: 800; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+    .step-count { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    .phone-box {
+      display: flex; align-items: center; gap: 8px;
+      border: 2px solid var(--border); border-radius: 14px; background: var(--surface);
+      padding: 10px 12px; transition: border-color .15s;
+    }
+    .phone-box:focus-within { border-color: var(--primary); background: #fff; }
+    .phone-prefix { font-weight: 700; color: var(--muted); font-size: 1rem; }
+    .phone-input {
+      width: 100%; border: none; background: transparent; outline: none;
+      font-size: 1.3rem; font-weight: 800; letter-spacing: 1px; color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .clear-btn {
+      border: none; background: #e5e7eb; color: #374151; border-radius: 8px;
+      padding: 5px 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .hint { font-size: 0.76rem; color: var(--muted); margin: 6px 0 0; }
+
+    .ops-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 440px) { .ops-grid { grid-template-columns: repeat(4, 1fr); } }
+    .op-btn {
+      border: 2px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 13px; padding: 11px 8px; font-size: 0.92rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; transition: all .15s;
+    }
+    .op-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .dot { width: 11px; height: 11px; border-radius: 99px; flex-shrink: 0; }
+
+    .cat-bar { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; margin-bottom: 10px; }
+    .cat-btn {
+      border: none; background: transparent; color: var(--muted); font-size: 0.78rem; font-weight: 700;
+      padding: 6px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    }
+    .cat-btn.active { background: var(--primary); color: #fff; }
+
+    .plans-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 420px) { .plans-grid { grid-template-columns: 1fr 1fr; } }
+    .plan-card {
+      text-align: left; border: 2px solid var(--border); background: var(--surface);
+      border-radius: 13px; padding: 11px 12px; cursor: pointer; transition: all .15s;
+    }
+    .plan-card.active { border-color: var(--primary); background: var(--primary-soft); }
+    .plan-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .plan-amt { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .plan-val { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #fff; border: 1px solid var(--border); }
+    .plan-desc { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    .custom-box { border: 1px solid var(--border); background: var(--surface); border-radius: 13px; padding: 12px; }
+    .amt-input-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .amt-input {
+      width: 100%; border: 2px solid var(--border); border-radius: 11px; background: #fff;
+      padding: 9px 12px; font-size: 1.2rem; font-weight: 800; outline: none; font-variant-numeric: tabular-nums;
+    }
+    .amt-input:focus { border-color: var(--primary); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 5px 10px; border-radius: 9px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+
+    .pay-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .pay-btn {
+      text-align: left; border: 2px solid var(--border); background: var(--surface);
+      border-radius: 13px; padding: 11px 12px; cursor: pointer; transition: all .15s;
+    }
+    .pay-btn.active { border-color: var(--primary); background: var(--primary-soft); }
+    .pay-title { font-size: 0.9rem; font-weight: 800; color: var(--text); }
+    .pay-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    .text-input {
+      width: 100%; border: 1.5px solid var(--border); border-radius: 11px; background: #fff;
+      padding: 10px 12px; font-size: 0.92rem; outline: none;
+    }
+    .text-input:focus { border-color: var(--primary); }
+
+    .summary-bar {
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+    }
+    .summary-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .btn-primary {
+      width: 100%; border: none; border-radius: 13px; background: var(--primary); color: #fff;
+      font-size: 0.98rem; font-weight: 800; padding: 13px 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ok {
+      border: none; border-radius: 12px; background: var(--ok); color: #fff;
+      font-size: 0.9rem; font-weight: 800; padding: 11px 14px; cursor: pointer; white-space: nowrap;
+    }
+    .btn-outline {
+      border: 1.5px solid var(--border); border-radius: 11px; background: #fff; color: var(--text);
+      font-size: 0.8rem; font-weight: 700; padding: 7px 11px; cursor: pointer;
+    }
+
+    .err-box { background: var(--err-soft); color: var(--err); border: 1px solid #fecaca; border-radius: 11px; padding: 9px 11px; font-size: 0.82rem; font-weight: 700; }
+    .warn-box { background: var(--warn-soft); color: var(--warn); border: 1px solid #fde68a; border-radius: 11px; padding: 9px 11px; font-size: 0.8rem; font-weight: 600; }
+    .ok-box { background: var(--ok-soft); color: var(--ok); border: 1px solid #bbf7d0; border-radius: 11px; padding: 10px 12px; font-size: 0.84rem; font-weight: 700; }
+
+    .token-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .token-num { font-size: 1.6rem; font-weight: 900; color: var(--primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .steps-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .step-pill { text-align: center; font-size: 0.74rem; font-weight: 700; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+    .step-pill.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .step-pill.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+
+    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-top: 12px; }
+    .qr-box { background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--border); display: inline-block; line-height: 0; }
+    .utr-row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+    .utr-row .text-input { flex: 1; min-width: 150px; }
+
+    .status-line { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; margin-top: 12px; }
+    .st-pending { background: var(--primary-soft); color: var(--primary); }
+    .st-processing { background: var(--warn-soft); color: var(--warn); }
+    .st-done { background: var(--ok-soft); color: var(--ok); }
+    .st-cancelled { background: var(--err-soft); color: var(--err); }
+
+    .hidden { display: none !important; }
+    .footer-note { text-align: center; font-size: 0.74rem; color: var(--muted); padding: 4px 8px; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #18221b; color: #fff; font-size: 0.82rem; font-weight: 700;
+      padding: 9px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .2s;
+      max-width: 90vw; text-align: center; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card hdr">
+      <div>
+        <h1 id="hdr-title">बिस्मिल्लाह मोबाइल रिचार्ज</h1>
+        <p id="hdr-sub"></p>
+      </div>
+      <div class="lang-switch">
+        <button type="button" data-lang="hi">हिंदी</button>
+        <button type="button" data-lang="gu">ગુજ</button>
+      </div>
+    </header>
+
+    <div id="conn-error" class="err-box hidden"></div>
+
+    <!-- Active Token / Live Status View -->
+    <section id="active-card" class="card hidden"></section>
+
+    <!-- New Request Form -->
+    <main id="form-card" class="card" style="display:flex;flex-direction:column;gap:18px;">
+      <div>
+        <div class="step-title">
+          <span id="lbl-step1"></span>
+          <span id="phone-count" class="step-count">0/10</span>
+        </div>
+        <div class="phone-box">
+          <span class="phone-prefix">+91</span>
+          <input id="inp-phone" class="phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" autocomplete="tel" />
+          <button id="btn-clear-phone" type="button" class="clear-btn hidden">✕</button>
+        </div>
+        <p id="phone-hint" class="hint"></p>
+      </div>
+
+      <div>
+        <div id="lbl-step2" class="step-title"></div>
+        <div id="ops-grid" class="ops-grid"></div>
+      </div>
+
+      <div>
+        <div id="lbl-step3" class="step-title"></div>
+        <div class="cat-bar">
+          <button type="button" data-cat="popular" class="cat-btn"></button>
+          <button type="button" data-cat="data" class="cat-btn"></button>
+          <button type="button" data-cat="custom" class="cat-btn"></button>
+        </div>
+        <div id="plans-grid" class="plans-grid"></div>
+        <div id="custom-box" class="custom-box hidden">
+          <label for="inp-custom-amt" id="lbl-custom" style="font-size:0.78rem;font-weight:700;color:var(--muted);"></label>
+          <div class="amt-input-row">
+            <span style="font-size:1.25rem;font-weight:800;">₹</span>
+            <input id="inp-custom-amt" class="amt-input" type="number" inputmode="numeric" min="10" max="5000" placeholder="299" />
+          </div>
+          <div class="chips">
+            <button type="button" class="chip" data-quick="19">₹19</button>
+            <button type="button" class="chip" data-quick="49">₹49</button>
+            <button type="button" class="chip" data-quick="199">₹199</button>
+            <button type="button" class="chip" data-quick="299">₹299</button>
+            <button type="button" class="chip" data-quick="349">₹349</button>
+            <button type="button" class="chip" data-quick="599">₹599</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div id="lbl-step4" class="step-title"></div>
+        <div id="pay-grid" class="pay-grid"></div>
+        <div id="name-box" class="hidden" style="margin-top:8px;">
+          <label for="inp-name" id="lbl-name" style="font-size:0.78rem;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;"></label>
+          <input id="inp-name" class="text-input" type="text" maxlength="80" />
+        </div>
+      </div>
+
+      <div id="form-err" class="err-box hidden"></div>
+
+      <div class="summary-bar">
+        <div class="summary-top">
+          <span id="sum-lbl" style="font-size:0.78rem;color:var(--muted);font-weight:700;"></span>
+          <strong id="sum-val" style="font-size:1rem;font-variant-numeric:tabular-nums;"></strong>
+        </div>
+        <button id="btn-submit" type="button" class="btn-primary"></button>
+      </div>
+    </main>
+
+    <div class="footer-note" id="footer-note"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./recharge-core.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const ACTIVE_KEY = 'bfm_recharge_active_v1';
+      const LANG_KEY = 'bfm_recharge_lang_v1';
+      const CLAIMED_KEY = 'bfm_recharge_claimed_v1';
+
+      const I18N = {
+        hi: {
+          sub: 'अपना नंबर, सिम और प्लान चुनें — तुरंत रिचार्ज करवाएं',
+          step1: '1. मोबाइल नंबर डालें',
+          phoneHint: 'आपका नंबर गुप्त रहता है — केवल दुकानदार को दिखता है।',
+          step2: '2. सिम (ऑपरेटर) चुनें',
+          step3: '3. प्लान चुनें या अमाउंट लिखें',
+          catPopular: 'पॉपुलर',
+          catData: 'डेटा',
+          catCustom: 'अन्य अमाउंट ₹',
+          customLbl: 'जितने रुपये का रिचार्ज चाहिए लिखें (₹10–₹5000)',
+          customText: 'कस्टम अमाउंट',
+          step4: '4. पेमेंट का तरीका चुनें',
+          payUpi: 'UPI (GPay / PhonePe / Paytm)',
+          payUpiSub: '₹0 शुल्क • सीधा QR व ऐप लिंक',
+          payUpiNoId: 'दुकानदार ने अभी UPI ID सेट नहीं की है',
+          payCash: 'कैश (काउंटर पर)',
+          payCashSub: 'रिचार्ज के वक्त नकद दें',
+          payUdhaar: 'उधार (नियमित ग्राहक)',
+          payUdhaarSub: 'नाम लिखकर भेजें',
+          nameLbl: 'आपका नाम (उधार के लिए ज़रूरी)',
+          namePh: 'जैसे: रमेश भाई',
+          sumLbl: 'आपकी रिक्वेस्ट',
+          sumEmpty: 'नंबर और प्लान चुनें',
+          submitBtn: 'रिक्वेस्ट भेजें →',
+          sending: 'भेजा जा रहा है...',
+          errPhone: 'कृपया सही 10 अंकों का मोबाइल नंबर डालें।',
+          errAmt: 'कृपया कोई प्लान चुनें या ₹10 से ₹5000 के बीच अमाउंट लिखें।',
+          errName: 'उधार के लिए कृपया अपना नाम लिखें।',
+          errPerm: 'Firebase नियम अभी अपडेट नहीं हुए हैं — कृपया दुकानदार को बताएं।',
+          errNet: 'रिक्वेस्ट नहीं जा सकी। इंटरनेट चेक करके फिर कोशिश करें।',
+          tokenLbl: 'आपका टोकन',
+          newBtn: '+ नया रिचार्ज',
+          stPending: 'रिक्वेस्ट भेजी गई — दुकानदार देख रहा है',
+          stProcessing: 'रिचार्ज चालू है...',
+          stDone: 'रिचार्ज पूरा हो गया! धन्यवाद।',
+          stCancelled: 'यह रिक्वेस्ट रद्द कर दी गई।',
+          s1: 'भेजी',
+          s2: 'प्रोसेस',
+          s3: 'हो गया',
+          upiOpen: 'UPI ऐप में खोलें',
+          upiScan: 'या किसी दूसरे फोन से यह QR स्कैन करें',
+          utrLbl: 'वैकल्पिक: UTR / ट्रांजैक्शन के आखिरी 4–6 अंक',
+          utrPh: 'जैसे: 482910',
+          btnPaid: 'मैंने पेमेंट कर दिया ✓',
+          paidSent: 'पेमेंट की सूचना दुकानदार को भेज दी गई है। Bank SMS कन्फर्म होते ही रिचार्ज पूरा होगा।',
+          toastSent: 'रिक्वेस्ट भेज दी गई!',
+          toastPaid: 'पेमेंट सूचना भेजी गई!',
+          footer: 'आपका मोबाइल नंबर पब्लिक में कहीं नहीं दिखता • 100% सुरक्षित'
+        },
+        gu: {
+          sub: 'તમારો નંબર, સિમ અને પ્લાન પસંદ કરો — તરત રિચાર્જ કરાવો',
+          step1: '1. મોબાઇલ નંબર લખો',
+          phoneHint: 'તમારો નંબર ગુપ્ત રહે છે — ફક્ત દુકાનદારને જ દેખાય છે.',
+          step2: '2. સિમ (ઓપરેટર) પસંદ કરો',
+          step3: '3. પ્લાન પસંદ કરો અથવા રકમ લખો',
+          catPopular: 'પોપ્યુલર',
+          catData: 'ડેટા',
+          catCustom: 'બીજી રકમ ₹',
+          customLbl: 'જેટલા રૂપિયાનું રિચાર્જ જોઈએ તે લખો (₹10–₹5000)',
+          customText: 'કસ્ટમ રકમ',
+          step4: '4. પેમેન્ટની રીત પસંદ કરો',
+          payUpi: 'UPI (GPay / PhonePe / Paytm)',
+          payUpiSub: '₹0 ચાર્જ • સીધું QR અને એપ લિંક',
+          payUpiNoId: 'દુકાનદારે હજુ UPI ID સેટ કરી નથી',
+          payCash: 'રોકડા (કાઉન્ટર પર)',
+          payCashSub: 'રિચાર્જ વખતે રોકડા આપો',
+          payUdhaar: 'ઉધાર (નિયમિત ગ્રાહક)',
+          payUdhaarSub: 'નામ લખીને મોકલો',
+          nameLbl: 'તમારું નામ (ઉધાર માટે જરૂરી)',
+          namePh: 'જેમ કે: રમેશભાઈ',
+          sumLbl: 'તમારી રિક્વેસ્ટ',
+          sumEmpty: 'નંબર અને પ્લાન પસંદ કરો',
+          submitBtn: 'રિક્વેસ્ટ મોકલો →',
+          sending: 'મોકલાય છે...',
+          errPhone: 'કૃપા કરીને સાચો 10 અંકનો મોબાઇલ નંબર લખો.',
+          errAmt: 'કૃપા કરીને પ્લાન પસંદ કરો અથવા ₹10 થી ₹5000 લખો.',
+          errName: 'ઉધાર માટે કૃપા કરીને તમારું નામ લખો.',
+          errPerm: 'Firebase નિયમો હજુ અપડેટ નથી થયા — દુકાનદારને જણાવો.',
+          errNet: 'રિક્વેસ્ટ મોકલાઈ શકી નથી. ઇન્ટરનેટ ચેક કરી ફરી પ્રયાસ કરો.',
+          tokenLbl: 'તમારો ટોકન',
+          newBtn: '+ નવું રિચાર્જ',
+          stPending: 'રિક્વેસ્ટ મોકલાઈ ગઈ — દુકાનદાર જોઈ રહ્યા છે',
+          stProcessing: 'રિચાર્જ ચાલુ છે...',
+          stDone: 'રિચાર્જ પૂર્ણ થઈ ગયું! આભાર.',
+          stCancelled: 'આ રિક્વેસ્ટ રદ કરવામાં આવી છે.',
+          s1: 'મોકલી',
+          s2: 'પ્રોસેસ',
+          s3: 'પૂર્ણ',
+          upiOpen: 'UPI એપમાં ખોલો',
+          upiScan: 'અથવા બીજા ફોનથી આ QR સ્કેન કરો',
+          utrLbl: 'મરજિયાત: UTR / ટ્રાન્ઝેક્શનના છેલ્લા 4–6 અંક',
+          utrPh: 'જેમ કે: 482910',
+          btnPaid: 'મેં પેમેન્ટ કરી દીધું ✓',
+          paidSent: 'પેમેન્ટની જાણ દુકાનદારને થઈ ગઈ છે. Bank SMS કન્ફર્મ થતાં જ રિચાર્જ થશે.',
+          toastSent: 'રિક્વેસ્ટ મોકલાઈ ગઈ!',
+          toastPaid: 'પેમેન્ટની જાણ થઈ!',
+          footer: 'તમારો મોબાઇલ નંબર પબ્લિકમાં દેખાતો નથી • 100% સુરક્ષિત'
+        }
+      };
+
+      const OPS = [
+        { id: 'Jio', color: '#0a66c2' },
+        { id: 'Airtel', color: '#dc2626' },
+        { id: 'Vi', color: '#eab308' },
+        { id: 'BSNL', color: '#0d9488' }
+      ];
+
+      let lang = 'hi';
+      try { if (localStorage.getItem(LANG_KEY) === 'gu') lang = 'gu'; } catch (e) {}
+
+      let config = window.RechargeCore.normalizeConfig(null);
+      let selectedOp = 'Jio';
+      let selectedCat = 'popular';
+      let selectedPlanId = 'j2';
+      let customAmt = '';
+      let selectedPay = 'upi';
+      let activeOrder = null;
+      let statusUnsub = null;
+      let claimedMap = {};
+
+      try {
+        const saved = localStorage.getItem(ACTIVE_KEY);
+        if (saved) activeOrder = JSON.parse(saved);
+        const cl = localStorage.getItem(CLAIMED_KEY);
+        if (cl) claimedMap = JSON.parse(cl) || {};
+      } catch (e) {}
+
+      const $ = (id) => document.getElementById(id);
+      const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.hi[k] || k;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+      let toastTimer = null;
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function saveActive(ord) {
+        activeOrder = ord;
+        try {
+          if (ord) localStorage.setItem(ACTIVE_KEY, JSON.stringify(ord));
+          else localStorage.removeItem(ACTIVE_KEY);
+        } catch (e) {}
+      }
+
+      function getSelectedPlan() {
+        if (selectedCat === 'custom') {
+          const amt = Math.round(Number(customAmt) || 0);
+          return (amt >= 10 && amt <= 5000) ? { amount: amt, desc: t('customText') } : null;
+        }
+        const list = (config.plans && config.plans[selectedOp]) || [];
+        const p = list.find((it) => it.id === selectedPlanId);
+        return p ? { amount: Number(p.amount), desc: (p.validity ? p.validity + ' • ' : '') + p.desc } : null;
+      }
+
+      function render() {
+        document.documentElement.lang = lang;
+        document.title = config.shopName;
+        $('hdr-title').textContent = config.shopName;
+        $('hdr-sub').textContent = t('sub');
+        $('footer-note').textContent = t('footer');
+
+        document.querySelectorAll('[data-lang]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.lang === lang);
+        });
+
+        $('lbl-step1').textContent = t('step1');
+        $('phone-hint').textContent = t('phoneHint');
+        $('lbl-step2').textContent = t('step2');
+        $('lbl-step3').textContent = t('step3');
+        $('lbl-step4').textContent = t('step4');
+        $('lbl-custom').textContent = t('customLbl');
+        $('lbl-name').textContent = t('nameLbl');
+        $('inp-name').placeholder = t('namePh');
+        $('sum-lbl').textContent = t('sumLbl');
+        $('btn-submit').textContent = t('submitBtn');
+
+        $('ops-grid').innerHTML = OPS.map((op) =>
+          '<button type="button" class="op-btn ' + (selectedOp === op.id ? 'active' : '') + '" data-op="' + op.id + '">' +
+          '<span class="dot" style="background:' + op.color + '"></span>' + op.id + '</button>'
+        ).join('');
+
+        const cats = { popular: t('catPopular'), data: t('catData'), custom: t('catCustom') };
+        document.querySelectorAll('.cat-btn').forEach((b) => {
+          b.textContent = cats[b.dataset.cat];
+          b.classList.toggle('active', b.dataset.cat === selectedCat);
+        });
+
+        const isCustom = selectedCat === 'custom';
+        $('plans-grid').classList.toggle('hidden', isCustom);
+        $('custom-box').classList.toggle('hidden', !isCustom);
+        if (!isCustom) {
+          const list = ((config.plans && config.plans[selectedOp]) || []).filter((p) => p.cat === selectedCat);
+          if (!list.some((p) => p.id === selectedPlanId) && list.length) selectedPlanId = list[0].id;
+          $('plans-grid').innerHTML = list.map((p) =>
+            '<button type="button" class="plan-card ' + (p.id === selectedPlanId ? 'active' : '') + '" data-plan="' + esc(p.id) + '">' +
+            '<div class="plan-top"><span class="plan-amt">₹' + esc(p.amount) + '</span>' +
+            (p.validity ? '<span class="plan-val">' + esc(p.validity) + '</span>' : '') + '</div>' +
+            '<div class="plan-desc">' + esc(p.desc) + '</div></button>'
+          ).join('');
+        }
+
+        const hasUpi = Boolean(config.upiId && config.upiId.includes('@'));
+        if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
+        if (!config.allowUdhaar && selectedPay === 'udhaar') selectedPay = hasUpi ? 'upi' : 'cash';
+
+        const methods = [];
+        if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: t('payUpiSub') });
+        methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub') });
+        if (config.allowUdhaar) methods.push({ id: 'udhaar', icon: '📒', title: t('payUdhaar'), sub: t('payUdhaarSub') });
+
+        $('pay-grid').innerHTML = methods.map((m) =>
+          '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
+          '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
+          '<div class="pay-sub">' + esc(m.sub) + '</div></button>'
+        ).join('');
+        $('name-box').classList.toggle('hidden', selectedPay !== 'udhaar');
+
+        updateSummary();
+        renderActiveCard();
+      }
+
+      function updateSummary() {
+        const phone = $('inp-phone').value.replace(/\D/g, '');
+        $('phone-count').textContent = phone.length + '/10';
+        $('btn-clear-phone').classList.toggle('hidden', phone.length === 0);
+        const plan = getSelectedPlan();
+        $('sum-val').textContent = plan ? (selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '')) : t('sumEmpty');
+      }
+
+      function renderActiveCard() {
+        const card = $('active-card');
+        if (!activeOrder || !activeOrder.token) {
+          card.classList.add('hidden');
+          $('form-card').classList.remove('hidden');
+          return;
+        }
+        card.classList.remove('hidden');
+        $('form-card').classList.add('hidden');
+
+        const st = activeOrder.status || 'pending';
+        const isDone = st === 'done';
+        const isCancel = st === 'cancelled';
+        const isProc = st === 'processing';
+        const stClass = isDone ? 'st-done' : isCancel ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
+        const stIcon = isDone ? '✅' : isCancel ? '❌' : isProc ? '⚡' : '🕒';
+        const stText = isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending');
+
+        const showUpi = activeOrder.payMethod === 'upi' && config.upiId && config.upiId.includes('@') && !isDone && !isCancel;
+        const upiUri = showUpi ? window.RechargeCore.buildUpiUri(config.upiId, config.shopName, activeOrder.amount, activeOrder.token) : '';
+        const qrSvg = showUpi && upiUri ? window.RechargeCore.QR.toSvg(upiUri, 180) : '';
+        const claimed = claimedMap[activeOrder.token];
+
+        card.innerHTML =
+          '<div class="token-hdr">' +
+            '<div>' +
+              '<div style="font-size:0.76rem;color:var(--muted);font-weight:700;">' + esc(t('tokenLbl')) + '</div>' +
+              '<div class="token-num">' + esc(activeOrder.token) + '</div>' +
+              '<div style="font-size:0.88rem;font-weight:700;margin-top:4px;">' + esc(activeOrder.operator) + ' • ₹' + esc(activeOrder.amount) + '</div>' +
+              (activeOrder.planDesc ? '<div style="font-size:0.78rem;color:var(--muted);">' + esc(activeOrder.planDesc) + '</div>' : '') +
+            '</div>' +
+            '<button type="button" id="btn-new-req" class="btn-outline">' + esc(t('newBtn')) + '</button>' +
+          '</div>' +
+          '<div class="status-line ' + stClass + '"><span>' + stIcon + '</span><span>' + esc(stText) + '</span></div>' +
+          (!isCancel ?
+            '<div class="steps-row">' +
+              '<div class="step-pill on">1. ' + esc(t('s1')) + ' ✓</div>' +
+              '<div class="step-pill ' + (isProc || isDone ? 'on' : '') + '">2. ' + esc(t('s2')) + (isDone ? ' ✓' : '') + '</div>' +
+              '<div class="step-pill ' + (isDone ? 'done' : '') + '">3. ' + esc(t('s3')) + (isDone ? ' ✓' : '') + '</div>' +
+            '</div>' : '') +
+          (showUpi ?
+            '<div class="qr-wrap">' +
+              (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
+              '<div style="font-size:0.78rem;color:var(--muted);">' + esc(t('upiScan')) + '<br><strong style="color:var(--text);font-family:monospace;">' + esc(config.upiId) + '</strong></div>' +
+              '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(activeOrder.amount) + ')</a>' +
+              (claimed ?
+                '<div class="warn-box" style="width:100%;text-align:left;">' + esc(t('paidSent')) + (claimed.utr ? ' (UTR: ' + esc(claimed.utr) + ')' : '') + '</div>' :
+                '<div style="width:100%;text-align:left;border-top:1px solid var(--border);padding-top:10px;">' +
+                  '<label for="inp-utr" style="font-size:0.76rem;font-weight:700;color:var(--muted);">' + esc(t('utrLbl')) + '</label>' +
+                  '<div class="utr-row">' +
+                    '<input id="inp-utr" class="text-input" type="text" maxlength="16" placeholder="' + esc(t('utrPh')) + '" style="font-family:monospace;" />' +
+                    '<button type="button" id="btn-claim-paid" class="btn-ok">' + esc(t('btnPaid')) + '</button>' +
+                  '</div>' +
+                '</div>') +
+            '</div>' : '');
+      }
+
+      function attachStatusListener(token) {
+        if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+        if (!token) return;
+        statusUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
+          if (doc && activeOrder && activeOrder.token === token) {
+            activeOrder.status = doc.status;
+            saveActive(activeOrder);
+            renderActiveCard();
+          }
+        });
+      }
+
+      document.addEventListener('click', async (e) => {
+        const lb = e.target.closest('[data-lang]');
+        if (lb) {
+          lang = lb.dataset.lang;
+          try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
+          render();
+          return;
+        }
+        const ob = e.target.closest('[data-op]');
+        if (ob) {
+          selectedOp = ob.dataset.op;
+          const first = ((config.plans && config.plans[selectedOp]) || []).find((p) => p.cat === selectedCat);
+          selectedPlanId = first ? first.id : '';
+          render();
+          return;
+        }
+        const cb = e.target.closest('[data-cat]');
+        if (cb) { selectedCat = cb.dataset.cat; render(); return; }
+        const pb = e.target.closest('[data-plan]');
+        if (pb) { selectedPlanId = pb.dataset.plan; render(); return; }
+        const qb = e.target.closest('[data-quick]');
+        if (qb) { customAmt = qb.dataset.quick; $('inp-custom-amt').value = customAmt; updateSummary(); return; }
+        const payb = e.target.closest('[data-pay]');
+        if (payb) { selectedPay = payb.dataset.pay; render(); return; }
+
+        if (e.target.id === 'btn-new-req') {
+          if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+          saveActive(null);
+          $('inp-phone').value = '';
+          $('inp-name').value = '';
+          render();
+          return;
+        }
+
+        if (e.target.id === 'btn-claim-paid' && activeOrder) {
+          const btn = e.target;
+          btn.disabled = true;
+          const utr = ($('inp-utr').value || '').trim();
+          try {
+            await window.RechargeCore.submitPaymentClaim(activeOrder.token, utr);
+            claimedMap[activeOrder.token] = { utr, at: Date.now() };
+            try { localStorage.setItem(CLAIMED_KEY, JSON.stringify(claimedMap)); } catch (err) {}
+            toast(t('toastPaid'));
+            renderActiveCard();
+          } catch (err) {
+            btn.disabled = false;
+            toast(err && err.code === 'permission-denied' ? t('errPerm') : t('errNet'));
+          }
+          return;
+        }
+      });
+
+      $('inp-phone').addEventListener('input', () => {
+        const clean = $('inp-phone').value.replace(/\D/g, '').slice(0, 10);
+        if ($('inp-phone').value !== clean) $('inp-phone').value = clean;
+        $('form-err').classList.add('hidden');
+        updateSummary();
+      });
+      $('btn-clear-phone').addEventListener('click', () => { $('inp-phone').value = ''; updateSummary(); $('inp-phone').focus(); });
+      $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
+
+      $('btn-submit').addEventListener('click', async () => {
+        const errEl = $('form-err');
+        errEl.classList.add('hidden');
+        const phone = $('inp-phone').value.replace(/\D/g, '');
+        if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
+        const plan = getSelectedPlan();
+        if (!plan) { errEl.textContent = t('errAmt'); errEl.classList.remove('hidden'); return; }
+        const customerName = ($('inp-name').value || '').trim();
+        if (selectedPay === 'udhaar' && !customerName) { errEl.textContent = t('errName'); errEl.classList.remove('hidden'); $('inp-name').focus(); return; }
+
+        const btn = $('btn-submit');
+        btn.disabled = true;
+        btn.textContent = t('sending');
+        try {
+          const created = await window.RechargeCore.submitRequest({
+            phone,
+            operator: selectedOp,
+            amount: plan.amount,
+            planDesc: plan.desc,
+            payMethod: selectedPay,
+            customerName
+          });
+          saveActive(created);
+          attachStatusListener(created.token);
+          toast(t('toastSent'));
+          render();
+        } catch (err) {
+          errEl.textContent = (err && err.code === 'permission-denied') ? t('errPerm') : t('errNet');
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t('submitBtn');
+        }
+      });
+
+      (async function boot() {
+        render();
+        try {
+          const ok = await window.RechargeCore.init();
+          if (!ok) return;
+          window.RechargeCore.watchConfig((cfg) => {
+            config = cfg;
+            render();
+          });
+          if (activeOrder && activeOrder.token) {
+            attachStatusListener(activeOrder.token);
+          }
+        } catch (err) {
+          $('conn-error').textContent = t('errNet');
+          $('conn-error').classList.remove('hidden');
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

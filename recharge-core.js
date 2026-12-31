@@ -1,0 +1,600 @@
+/* ==========================================================================
+   બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ — Core Firebase + UPI + ISO 18004 QR Module
+   - Reuses existing window.FIREBASE_CONFIG (bismillah-flour-mill, ₹0 free tier)
+   - Privacy-first:
+       * publicRecharges/{token}       -> create-only (Admin read/update/delete)
+       * publicRechargeStatus/{token}  -> exact GET only (NO phone/name/UTR)
+       * publicRechargeClaims/{token}  -> create-only UPI "I Paid" + optional UTR
+       * publicShop/recharge           -> public read (name, upiId, plans), Admin write
+   - Completely separate from Bismillah Flour Mill billing & tracking data
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const FIREBASE_SDK_VERSION = '13.5.1';
+  const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
+  const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi', 'BSNL'];
+  const VALID_PAY_METHODS = ['upi', 'cash', 'udhaar'];
+
+  let initialized = false;
+  let initPromise = null;
+  let auth = null;
+  let db = null;
+  let currentUser = null;
+
+  const DEFAULT_CONFIG = {
+    shopName: 'बिस्मिल्लाह मोबाइल रिचार्ज',
+    upiId: '',
+    allowUdhaar: true,
+    soundOn: true,
+    plans: {
+      Jio: [
+        { id: 'j1', amount: 199, validity: '18 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'j2', amount: 299, validity: '28 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'j3', amount: 349, validity: '28 दिन', desc: '2GB/दिन + 5G Unlimited', cat: 'popular' },
+        { id: 'j4', amount: 666, validity: '70 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'j5', amount: 19, validity: '1 दिन', desc: '1GB Data Add-on', cat: 'data' },
+        { id: 'j6', amount: 29, validity: '2 दिन', desc: '2GB Data Add-on', cat: 'data' }
+      ],
+      Airtel: [
+        { id: 'a1', amount: 199, validity: '28 दिन', desc: '2GB Total + Unlimited', cat: 'popular' },
+        { id: 'a2', amount: 299, validity: '28 दिन', desc: '1GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'a3', amount: 349, validity: '28 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'a4', amount: 579, validity: '56 दिन', desc: '1.5GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'a5', amount: 22, validity: '1 दिन', desc: '1GB Data Pack', cat: 'data' },
+        { id: 'a6', amount: 33, validity: '1 दिन', desc: '2GB Data Pack', cat: 'data' }
+      ],
+      Vi: [
+        { id: 'v1', amount: 199, validity: '28 दिन', desc: '2GB Total + Unlimited', cat: 'popular' },
+        { id: 'v2', amount: 299, validity: '28 दिन', desc: '1GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'v3', amount: 349, validity: '28 दिन', desc: '1.5GB/दिन + Night Free', cat: 'popular' },
+        { id: 'v4', amount: 23, validity: '1 दिन', desc: '1GB Data Pack', cat: 'data' }
+      ],
+      BSNL: [
+        { id: 'b1', amount: 107, validity: '35 दिन', desc: '3GB + 200 मिनट', cat: 'popular' },
+        { id: 'b2', amount: 197, validity: '70 दिन', desc: '2GB/दिन (15 दिन)', cat: 'popular' },
+        { id: 'b3', amount: 249, validity: '45 दिन', desc: '2GB/दिन + Unlimited', cat: 'popular' },
+        { id: 'b4', amount: 16, validity: '1 दिन', desc: '2GB Data Pack', cat: 'data' }
+      ]
+    }
+  };
+
+  /* ---------------- Pure-JS ISO 18004 QR Code Generator (Byte mode, EC L, Versions 1..10) ---------------- */
+  const QR = (function () {
+    const VERSIONS = [
+      null,
+      { size: 21, total: 26, ecPerBlock: 7, blocks: [19], align: [] },
+      { size: 25, total: 44, ecPerBlock: 10, blocks: [34], align: [6, 18] },
+      { size: 29, total: 70, ecPerBlock: 15, blocks: [55], align: [6, 22] },
+      { size: 33, total: 100, ecPerBlock: 20, blocks: [80], align: [6, 26] },
+      { size: 37, total: 134, ecPerBlock: 26, blocks: [108], align: [6, 30] },
+      { size: 41, total: 172, ecPerBlock: 18, blocks: [68, 68], align: [6, 34] },
+      { size: 45, total: 196, ecPerBlock: 20, blocks: [78, 78], align: [6, 22, 38] },
+      { size: 49, total: 242, ecPerBlock: 24, blocks: [97, 97], align: [6, 24, 42] },
+      { size: 53, total: 292, ecPerBlock: 30, blocks: [116, 116], align: [6, 26, 46] },
+      { size: 57, total: 346, ecPerBlock: 18, blocks: [68, 68, 69, 69], align: [6, 28, 50] }
+    ];
+
+    const EXP = new Array(512);
+    const LOG = new Array(256).fill(0);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      EXP[i] = x;
+      LOG[x] = i;
+      x <<= 1;
+      if (x & 256) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+    function gfMul(a, b) {
+      return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    }
+
+    function rsGenPoly(deg) {
+      let poly = [1];
+      for (let i = 0; i < deg; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= gfMul(poly[j], EXP[i]);
+        }
+        poly = next;
+      }
+      return poly;
+    }
+
+    function rsEncode(data, ecLen) {
+      const gen = rsGenPoly(ecLen);
+      const msg = data.concat(new Array(ecLen).fill(0));
+      for (let i = 0; i < data.length; i++) {
+        const coef = msg[i];
+        if (coef === 0) continue;
+        for (let j = 0; j < gen.length; j++) {
+          msg[i + j] ^= gfMul(gen[j], coef);
+        }
+      }
+      return msg.slice(data.length);
+    }
+
+    function bchFormat(formatBits) {
+      let d = formatBits << 10;
+      const g = 0x537;
+      for (let i = 14; i >= 10; i--) {
+        if ((d >> i) & 1) d ^= (g << (i - 10));
+      }
+      return ((formatBits << 10) | d) ^ 0x5412;
+    }
+
+    function bchVersion(ver) {
+      let d = ver << 12;
+      const g = 0x1f25;
+      for (let i = 17; i >= 12; i--) {
+        if ((d >> i) & 1) d ^= (g << (i - 12));
+      }
+      return (ver << 12) | d;
+    }
+
+    function makeMatrix(text) {
+      const bytes = Array.from(new TextEncoder().encode(String(text || '')));
+      let ver = 1;
+      while (ver < VERSIONS.length) {
+        const ccLen = ver <= 9 ? 8 : 16;
+        const totalData = VERSIONS[ver].blocks.reduce((s, b) => s + b, 0);
+        if (4 + ccLen + bytes.length * 8 <= totalData * 8) break;
+        ver++;
+      }
+      if (ver >= VERSIONS.length) return null;
+
+      const info = VERSIONS[ver];
+      const size = info.size;
+      const totalData = info.blocks.reduce((s, b) => s + b, 0);
+      const bits = [];
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+
+      pushBits(4, 4);
+      pushBits(bytes.length, ver <= 9 ? 8 : 16);
+      bytes.forEach((b) => pushBits(b, 8));
+      pushBits(0, Math.min(4, totalData * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const codewords = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let byte = 0;
+        for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        codewords.push(byte);
+      }
+      let padToggle = true;
+      while (codewords.length < totalData) {
+        codewords.push(padToggle ? 0xec : 0x11);
+        padToggle = !padToggle;
+      }
+
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let offset = 0;
+      for (const blen of info.blocks) {
+        const blk = codewords.slice(offset, offset + blen);
+        offset += blen;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEncode(blk, info.ecPerBlock));
+      }
+      const finalBytes = [];
+      const maxDataLen = Math.max(...info.blocks);
+      for (let i = 0; i < maxDataLen; i++) {
+        for (const blk of dataBlocks) if (i < blk.length) finalBytes.push(blk[i]);
+      }
+      for (let i = 0; i < info.ecPerBlock; i++) {
+        for (const ec of ecBlocks) finalBytes.push(ec[i]);
+      }
+      const finalBits = [];
+      finalBytes.forEach((b) => {
+        for (let i = 7; i >= 0; i--) finalBits.push((b >> i) & 1);
+      });
+
+      const mat = Array.from({ length: size }, () => new Array(size).fill(0));
+      const res = Array.from({ length: size }, () => new Array(size).fill(false));
+      const setMod = (r, c, v, isRes = true) => {
+        if (r < 0 || c < 0 || r >= size || c >= size) return;
+        mat[r][c] = v ? 1 : 0;
+        if (isRes) res[r][c] = true;
+      };
+
+      const drawFinder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+            const onBorder = (r === -1 || r === 7 || c === -1 || c === 7);
+            const onOuter = (r === 0 || r === 6 || c === 0 || c === 6);
+            const inInner = (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+            setMod(rr, cc, !onBorder && (onOuter || inInner), true);
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        setMod(6, i, i % 2 === 0, true);
+        setMod(i, 6, i % 2 === 0, true);
+      }
+
+      if (info.align.length) {
+        for (const ar of info.align) {
+          for (const ac of info.align) {
+            if (res[ar][ac]) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                setMod(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1, true);
+              }
+            }
+          }
+        }
+      }
+
+      setMod(size - 8, 8, 1, true);
+
+      for (let i = 0; i < 9; i++) {
+        if (!res[8][i]) setMod(8, i, 0, true);
+        if (!res[i][8]) setMod(i, 8, 0, true);
+      }
+      for (let i = size - 8; i < size; i++) {
+        if (!res[8][i]) setMod(8, i, 0, true);
+      }
+      for (let i = size - 7; i < size; i++) {
+        if (!res[i][8]) setMod(i, 8, 0, true);
+      }
+
+      if (ver >= 7) {
+        const vb = bchVersion(ver);
+        for (let i = 0; i < 18; i++) {
+          const bit = (vb >> i) & 1;
+          const r = Math.floor(i / 3);
+          const c = size - 11 + (i % 3);
+          setMod(r, c, bit, true);
+          setMod(c, r, bit, true);
+        }
+      }
+
+      let bitIdx = 0;
+      let up = true;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let step = 0; step < size; step++) {
+          const r = up ? (size - 1 - step) : step;
+          for (let dc = 0; dc < 2; dc++) {
+            const c = col - dc;
+            if (res[r][c]) continue;
+            const b = bitIdx < finalBits.length ? finalBits[bitIdx++] : 0;
+            mat[r][c] = b ^ (((r + c) % 2 === 0) ? 1 : 0);
+          }
+        }
+        up = !up;
+      }
+
+      const fmt = bchFormat((1 << 3) | 0);
+      const tlCoords = [
+        [8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],
+        [7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]
+      ];
+      const splitCoords = [
+        [size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],
+        [8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]
+      ];
+      for (let i = 0; i < 15; i++) {
+        const bit = (fmt >> (14 - i)) & 1;
+        mat[tlCoords[i][0]][tlCoords[i][1]] = bit;
+        mat[splitCoords[i][0]][splitCoords[i][1]] = bit;
+      }
+      return mat;
+    }
+
+    function toSvg(text, px) {
+      const sizePx = Number(px) || 180;
+      const mat = makeMatrix(text);
+      if (!mat) return '';
+      const n = mat.length;
+      const q = 3;
+      const total = n + q * 2;
+      let paths = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (mat[r][c]) paths += 'M' + (c + q) + ',' + (r + q) + 'h1v1h-1z';
+        }
+      }
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" width="' + sizePx + '" height="' + sizePx + '" shape-rendering="crispEdges" role="img" aria-label="QR Code"><rect width="' + total + '" height="' + total + '" fill="#ffffff"/><path d="' + paths + '" fill="#000000"/></svg>';
+    }
+
+    return { toSvg, makeMatrix };
+  })();
+
+  function isConfigured() {
+    const cfg = window.FIREBASE_CONFIG;
+    return Boolean(cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId && cfg.appId);
+  }
+
+  function isAllowedAdmin(user) {
+    if (!user) return false;
+    const allow = Array.isArray(window.ADMIN_EMAILS)
+      ? window.ADMIN_EMAILS.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (allow.length === 0) return true;
+    return allow.includes(String(user.email || '').trim().toLowerCase());
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src="' + src + '"]');
+      if (existing) {
+        if (existing.dataset.loaded === '1') { resolve(); return; }
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('SDK load failed: ' + src)), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+      s.onerror = () => reject(new Error('SDK load failed: ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function init() {
+    if (!isConfigured()) return false;
+    if (initialized) return true;
+    if (initPromise) return initPromise;
+
+    initPromise = (async () => {
+      await loadScript(SDK_BASE + 'firebase-app-compat.js');
+      await loadScript(SDK_BASE + 'firebase-auth-compat.js');
+      await loadScript(SDK_BASE + 'firebase-firestore-compat.js');
+
+      if (!window.firebase.apps || window.firebase.apps.length === 0) {
+        window.firebase.initializeApp(window.FIREBASE_CONFIG);
+      }
+      auth = window.firebase.auth();
+      db = window.firebase.firestore();
+      initialized = true;
+      return true;
+    })();
+
+    try {
+      return await initPromise;
+    } catch (err) {
+      initPromise = null;
+      throw err;
+    }
+  }
+
+  function normalizeConfig(data) {
+    const d = data && typeof data === 'object' ? data : {};
+    const plans = {};
+    VALID_OPERATORS.forEach((op) => {
+      const list = d.plans && Array.isArray(d.plans[op]) ? d.plans[op] : DEFAULT_CONFIG.plans[op];
+      plans[op] = list.map((p) => ({
+        id: String(p.id || (op.toLowerCase() + '-' + p.amount)),
+        amount: Math.max(1, Math.round(Number(p.amount) || 0)),
+        validity: String(p.validity || '').slice(0, 40),
+        desc: String(p.desc || '').slice(0, 80),
+        cat: p.cat === 'data' ? 'data' : 'popular'
+      })).filter((p) => p.amount >= 1);
+    });
+    return {
+      shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
+      upiId: String(d.upiId || '').trim(),
+      allowUdhaar: d.allowUdhaar !== false,
+      soundOn: d.soundOn !== false,
+      plans
+    };
+  }
+
+  function buildUpiUri(upiId, shopName, amount, token) {
+    const cleanUpi = String(upiId || '').trim();
+    if (!cleanUpi || !cleanUpi.includes('@')) return '';
+    const pa = encodeURIComponent(cleanUpi);
+    const rawPn = String(shopName || '').trim();
+    // Keep pn only when short printable ASCII so QR stays compact & UPI apps show verified bank name otherwise
+    const pnPart = /^[\x20-\x7E]{1,36}$/.test(rawPn) ? ('&pn=' + encodeURIComponent(rawPn)) : '';
+    const am = Number(amount || 0).toFixed(2);
+    const tn = encodeURIComponent(('Recharge ' + String(token || '')).trim());
+    return 'upi://pay?pa=' + pa + pnPart + '&am=' + am + '&cu=INR&tn=' + tn;
+  }
+
+  function generateToken() {
+    const nowPart = String(Date.now()).slice(-3);
+    const randPart = String(Math.floor(10 + Math.random() * 89));
+    return 'R-' + nowPart + randPart;
+  }
+
+  function watchConfig(onData, onError) {
+    if (!db) { onData(normalizeConfig(null)); return () => {}; }
+    return db.collection('publicShop').doc('recharge').onSnapshot(
+      (snap) => { onData(normalizeConfig(snap.exists ? snap.data() : null)); },
+      (err) => { if (onError) onError(err); onData(normalizeConfig(null)); }
+    );
+  }
+
+  async function saveConfig(cfg) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const clean = normalizeConfig(cfg);
+    await db.collection('publicShop').doc('recharge').set({
+      shopName: clean.shopName,
+      upiId: clean.upiId,
+      allowUdhaar: clean.allowUdhaar,
+      soundOn: clean.soundOn,
+      plans: clean.plans,
+      updatedAt: new Date().toISOString()
+    });
+    return clean;
+  }
+
+  async function submitRequest(payload) {
+    if (!db) throw new Error('Firebase not ready');
+    const phone = String(payload.phone || '').replace(/\D/g, '');
+    if (!/^\d{10}$/.test(phone)) throw new Error('Invalid phone');
+    const operator = VALID_OPERATORS.includes(payload.operator) ? payload.operator : 'Jio';
+    const amount = Math.round(Number(payload.amount) || 0);
+    if (amount < 10 || amount > 5000) throw new Error('Invalid amount');
+    const payMethod = VALID_PAY_METHODS.includes(payload.payMethod) ? payload.payMethod : 'upi';
+    const customerName = String(payload.customerName || '').trim().slice(0, 80);
+    const planDesc = String(payload.planDesc || '').trim().slice(0, 120);
+
+    const token = generateToken();
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+
+    batch.set(db.collection('publicRecharges').doc(token), {
+      id: token,
+      token,
+      phone,
+      operator,
+      amount,
+      planDesc,
+      payMethod,
+      customerName,
+      status: 'pending',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+
+    // Public status doc contains NO phone, NO name, NO UTR
+    batch.set(db.collection('publicRechargeStatus').doc(token), {
+      token,
+      operator,
+      amount,
+      status: 'pending',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+
+    await batch.commit();
+    return { token, operator, amount, payMethod, planDesc, status: 'pending', createdAt: nowIso };
+  }
+
+  async function submitPaymentClaim(token, utr) {
+    if (!db) throw new Error('Firebase not ready');
+    const cleanToken = String(token || '').trim();
+    const cleanUtr = String(utr || '').trim().slice(0, 20);
+    await db.collection('publicRechargeClaims').doc(cleanToken).set({
+      token: cleanToken,
+      utr: cleanUtr,
+      createdAt: new Date().toISOString()
+    });
+    return true;
+  }
+
+  function watchOrderStatus(token, onData, onError) {
+    if (!db || !token) return () => {};
+    return db.collection('publicRechargeStatus').doc(String(token)).onSnapshot(
+      (snap) => { onData(snap.exists ? snap.data() : null); },
+      (err) => { if (onError) onError(err); }
+    );
+  }
+
+  function watchAdminData(callbacks) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return () => {};
+    const unsubs = [];
+    unsubs.push(
+      db.collection('publicRecharges').orderBy('createdAt', 'desc').limit(150).onSnapshot(
+        (snap) => {
+          const rows = [];
+          snap.forEach((doc) => rows.push(doc.data()));
+          if (callbacks.onRequests) callbacks.onRequests(rows);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+    unsubs.push(
+      db.collection('publicRechargeClaims').limit(200).onSnapshot(
+        (snap) => {
+          const map = {};
+          snap.forEach((doc) => { map[doc.id] = doc.data(); });
+          if (callbacks.onClaims) callbacks.onClaims(map);
+        },
+        (err) => { if (callbacks.onError) callbacks.onError(err); }
+      )
+    );
+    return () => unsubs.forEach((fn) => { try { fn(); } catch (e) {} });
+  }
+
+  async function updateStatus(token, status) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const cleanToken = String(token || '').trim();
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.update(db.collection('publicRecharges').doc(cleanToken), { status, updatedAt: nowIso });
+    batch.update(db.collection('publicRechargeStatus').doc(cleanToken), { status, updatedAt: nowIso });
+    await batch.commit();
+  }
+
+  async function deleteRequest(token) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const cleanToken = String(token || '').trim();
+    const batch = db.batch();
+    batch.delete(db.collection('publicRecharges').doc(cleanToken));
+    batch.delete(db.collection('publicRechargeStatus').doc(cleanToken));
+    batch.delete(db.collection('publicRechargeClaims').doc(cleanToken));
+    await batch.commit();
+  }
+
+  function onAuthChanged(cb) {
+    if (!auth) { cb(null, false); return () => {}; }
+    return auth.onAuthStateChanged((user) => {
+      if (user && isAllowedAdmin(user)) {
+        currentUser = user;
+        cb(user, true);
+      } else {
+        currentUser = null;
+        cb(user || null, false);
+      }
+    });
+  }
+
+  async function signIn(email, password) {
+    if (!auth) throw new Error('Firebase not ready');
+    const cred = await auth.signInWithEmailAndPassword(String(email || '').trim(), String(password || ''));
+    if (!isAllowedAdmin(cred.user)) {
+      await auth.signOut();
+      throw new Error('UNAUTHORIZED_EMAIL');
+    }
+    currentUser = cred.user;
+    return cred.user;
+  }
+
+  async function signOut() {
+    currentUser = null;
+    if (auth) await auth.signOut();
+  }
+
+  window.RechargeCore = {
+    DEFAULT_CONFIG,
+    VALID_OPERATORS,
+    QR,
+    init,
+    isConfigured,
+    normalizeConfig,
+    buildUpiUri,
+    watchConfig,
+    saveConfig,
+    submitRequest,
+    submitPaymentClaim,
+    watchOrderStatus,
+    watchAdminData,
+    updateStatus,
+    deleteRequest,
+    onAuthChanged,
+    signIn,
+    signOut
+  };
+})();
