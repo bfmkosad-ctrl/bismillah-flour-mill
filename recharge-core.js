@@ -14,7 +14,7 @@
 
   const FIREBASE_SDK_VERSION = '13.5.1';
   const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
-  const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi', 'BSNL'];
+  const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi'];
   const VALID_PAY_METHODS = ['upi', 'cash'];
 
   let initialized = false;
@@ -57,12 +57,6 @@
         { id: 'v2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'v3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + નાઇટ ફ્રી', cat: 'popular' },
         { id: 'v4', amount: 23, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' }
-      ],
-      BSNL: [
-        { id: 'b1', amount: 107, validity: '35 દિવસ', desc: '3GB + 200 મિનિટ', cat: 'popular' },
-        { id: 'b2', amount: 197, validity: '70 દિવસ', desc: '2GB/દિવસ (15 દિવસ)', cat: 'popular' },
-        { id: 'b3', amount: 249, validity: '45 દિવસ', desc: '2GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
-        { id: 'b4', amount: 16, validity: '1 દિવસ', desc: '2GB ડેટા પેક', cat: 'data' }
       ]
     }
   };
