@@ -1,10 +1,11 @@
 {
+  "id": "./recharge.html",
   "name": "બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ",
   "short_name": "મોબાઇલ રિચાર્જ",
   "description": "તમારો મોબાઇલ નંબર, સિમ અને પ્લાન પસંદ કરીને તરત રિચાર્જ કરાવો.",
   "lang": "gu",
   "start_url": "./recharge.html",
-  "scope": "./",
+  "scope": "./recharge.html",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f4f5f0",
