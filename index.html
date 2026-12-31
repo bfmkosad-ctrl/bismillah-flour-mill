@@ -115,6 +115,10 @@
               <span id="sound-icon">🔔</span>
               <span id="sound-label">એલર્ટ: ચાલુ</span>
             </button>
+            <button id="btn-wakelock-toggle" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="એપ ખુલ્લી હોય ત્યારે મોબાઇલ સ્ક્રીન બંધ ન થવા દો">
+              <span id="wakelock-icon">🌙</span>
+              <span id="wakelock-label">સ્ક્રીન ઓન: બંધ</span>
+            </button>
             <button id="btn-admin-share-link" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5" title="બીજા ફોનમાં લોગિન કરવા માટે દુકાનદાર એપ લિંક શેર કરો">↗ એપ લિંક</button>
             <button id="btn-admin-logout" type="button" class="app-btn-secondary text-xs min-h-[34px] px-2.5 hidden">લૉગઆઉટ</button>
           </div>
@@ -2968,6 +2972,98 @@
           renderHeader();
           showToast(state.soundEnabled ? 'એલર્ટ અવાજ ચાલુ' : 'એલર્ટ અવાજ બંધ');
         });
+
+        // Screen Wake Lock (keep mobile screen ON while billing app is visible)
+        const WAKELOCK_KEY = 'bfm_keep_screen_on_v1';
+        let wakeLockSentinel = null;
+        let keepScreenOnPref = false;
+        try { keepScreenOnPref = localStorage.getItem(WAKELOCK_KEY) === '1'; } catch (e) {}
+
+        function renderWakeLockBtn() {
+          const btn = document.getElementById('btn-wakelock-toggle');
+          const icon = document.getElementById('wakelock-icon');
+          const lbl = document.getElementById('wakelock-label');
+          if (!btn || !icon || !lbl) return;
+          if (keepScreenOnPref) {
+            icon.textContent = '💡';
+            lbl.textContent = 'સ્ક્રીન ઓન: ચાલુ';
+            btn.className = 'app-btn-secondary text-xs min-h-[34px] px-2.5 soft-success';
+          } else {
+            icon.textContent = '🌙';
+            lbl.textContent = 'સ્ક્રીન ઓન: બંધ';
+            btn.className = 'app-btn-secondary text-xs min-h-[34px] px-2.5';
+          }
+        }
+
+        async function acquireWakeLock(silent) {
+          if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') {
+            if (!silent) showToast('આ બ્રાઉઝરમાં સ્ક્રીન ચાલુ રાખવાની સુવિધા ઉપલબ્ધ નથી');
+            keepScreenOnPref = false;
+            try { localStorage.setItem(WAKELOCK_KEY, '0'); } catch (e) {}
+            renderWakeLockBtn();
+            return false;
+          }
+          if (wakeLockSentinel) return true;
+          try {
+            const s = await navigator.wakeLock.request('screen');
+            wakeLockSentinel = s;
+            s.addEventListener('release', () => {
+              if (wakeLockSentinel === s) wakeLockSentinel = null;
+            });
+            return true;
+          } catch (err) {
+            if (!silent) showToast('સ્ક્રીન ઓન શરૂ ન થયું (Battery Saver તપાસો)');
+            return false;
+          }
+        }
+
+        async function releaseWakeLock() {
+          if (!wakeLockSentinel) return;
+          try {
+            const s = wakeLockSentinel;
+            wakeLockSentinel = null;
+            await s.release();
+          } catch (e) {}
+        }
+
+        const wakeBtn = document.getElementById('btn-wakelock-toggle');
+        if (wakeBtn) {
+          wakeBtn.addEventListener('click', async () => {
+            if (!keepScreenOnPref) {
+              keepScreenOnPref = true;
+              try { localStorage.setItem(WAKELOCK_KEY, '1'); } catch (e) {}
+              const ok = await acquireWakeLock(false);
+              if (!ok) {
+                keepScreenOnPref = false;
+                try { localStorage.setItem(WAKELOCK_KEY, '0'); } catch (e) {}
+              } else {
+                showToast('💡 સ્ક્રીન ઓન ચાલુ — એપ ખુલ્લી રહે ત્યાં સુધી સ્ક્રીન બંધ નહીં થાય');
+              }
+              renderWakeLockBtn();
+            } else {
+              keepScreenOnPref = false;
+              try { localStorage.setItem(WAKELOCK_KEY, '0'); } catch (e) {}
+              await releaseWakeLock();
+              renderWakeLockBtn();
+              showToast('🌙 સ્ક્રીન ઓન બંધ (સામાન્ય મોબાઇલ સેટિંગ)');
+            }
+          });
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && keepScreenOnPref && !wakeLockSentinel) {
+            acquireWakeLock(true);
+          }
+        });
+        document.addEventListener('pointerdown', () => {
+          if (document.visibilityState === 'visible' && keepScreenOnPref && !wakeLockSentinel) {
+            acquireWakeLock(true);
+          }
+        }, { passive: true });
+        renderWakeLockBtn();
+        if (keepScreenOnPref && document.visibilityState === 'visible') {
+          acquireWakeLock(true);
+        }
 
         // Billing events
         document.getElementById('bill-customer-select').addEventListener('change', () => {
