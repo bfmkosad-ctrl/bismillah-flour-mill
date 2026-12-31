@@ -1726,8 +1726,7 @@
           const curVoiceLang = (window.MillWeightAssist && window.MillWeightAssist.getVoiceLang) ? window.MillWeightAssist.getVoiceLang() : 'gu-IN';
           const curVoiceLabel = curVoiceLang === 'hi-IN' ? 'હિં' : (curVoiceLang === 'en-IN' ? 'EN' : 'ગુજ');
           html += '  <div class="wa-toolbar">';
-          html += '    <button type="button" class="wa-btn primary" data-scan-qty="' + row.rowId + '">📷 સ્કેન</button>';
-          html += '    <button type="button" class="wa-btn" data-voice-qty="' + row.rowId + '">🎤 બોલો</button>';
+          html += '    <button type="button" class="wa-btn primary" data-voice-qty="' + row.rowId + '">🎤 બોલો</button>';
           html += '    <button type="button" class="wa-btn" data-voice-lang-toggle="1" title="બોલવાની ભાષા બદલો (ગુજ / હિં / EN)">🌐 <span data-voice-lang-label>' + curVoiceLabel + '</span></button>';
           html += '  </div>';
           html += '  <div class="weight-input-row">';
@@ -3081,21 +3080,6 @@
             if (inp) inp.value = w;
             refreshRowDisplay(row);
             updateBillSummary();
-            return;
-          }
-          const scanBtn = e.target.closest('[data-scan-qty]');
-          if (scanBtn) {
-            const rid = scanBtn.getAttribute('data-scan-qty');
-            const row = draftRows.find(r => r.rowId === rid);
-            if (!row || !window.MillWeightAssist) return;
-            window.MillWeightAssist.openScanner((val) => {
-              row.qty = val;
-              const inp = itemsEl.querySelector('input[data-field="qty"][data-row-id="' + rid + '"]');
-              if (inp) inp.value = val;
-              refreshRowDisplay(row);
-              updateBillSummary();
-              showToast('📷 સ્કેન થયેલું વજન: ' + val + ' ' + (row.unit || 'કિલો'));
-            });
             return;
           }
           const voiceBtn = e.target.closest('[data-voice-qty]');
