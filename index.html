@@ -279,6 +279,10 @@
               <span>- વળતર</span>
               <span id="sum-discount" class="font-semibold text-[var(--success)] tabular-nums">-₹0</span>
             </div>
+            <div id="sum-roundoff-row" class="hidden flex items-center justify-between text-[var(--muted-foreground)]">
+              <span>+ રાઉન્ડ ઓફ</span>
+              <span id="sum-roundoff" class="font-semibold text-[var(--foreground)] tabular-nums">+₹0</span>
+            </div>
             <div class="flex items-center justify-between pt-2.5 border-t border-[var(--card-border)]">
               <span class="font-bold text-base text-[var(--foreground)]">આજનું કુલ બિલ</span>
               <span id="sum-current-total" class="font-extrabold text-[var(--primary)] tabular-nums" style="font-size:1.55rem;line-height:1.2;">₹0</span>
@@ -1231,6 +1235,11 @@
       function uid(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
       function round2(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; }
       function round3(n) { const v = Number(n); return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0; }
+      function ceilRupee(n) {
+        const paise = Math.round(round2(n) * 100);
+        if (paise <= 0) return 0;
+        return Math.ceil(paise / 100);
+      }
       function formatKg(n) {
         const val = round3(n);
         return val.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
@@ -1622,12 +1631,14 @@
         subtotal = round2(subtotal);
         const extra = Math.max(0, round2(document.getElementById('bill-extra-charge').value));
         const discount = Math.max(0, round2(document.getElementById('bill-discount').value));
-        const currentTotal = Math.max(0, round2(subtotal + extra - discount));
+        const rawCurrentTotal = Math.max(0, round2(subtotal + extra - discount));
+        const currentTotal = ceilRupee(rawCurrentTotal);
+        const roundOff = round2(currentTotal - rawCurrentTotal);
         const cid = document.getElementById('bill-customer-select').value;
         const prevBalance = cid ? getCustomerStats(cid).balance : 0;
         const includePrev = Boolean(cid && prevBalance > 0 && document.getElementById('toggle-include-prev').checked);
-        const grandTotal = includePrev ? round2(currentTotal + prevBalance) : currentTotal;
-        return { subtotal, extra, discount, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round3(totalQty), totalGross: round3(totalGross), totalTare: round3(totalTare) };
+        const grandTotal = ceilRupee(includePrev ? round2(currentTotal + prevBalance) : currentTotal);
+        return { subtotal, extra, discount, rawCurrentTotal, roundOff, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round3(totalQty), totalGross: round3(totalGross), totalTare: round3(totalTare) };
       }
 
       function updateBillSummary() {
@@ -1641,6 +1652,12 @@
         document.getElementById('sum-extra').textContent = formatINR(t.extra);
         document.getElementById('sum-discount-row').classList.toggle('hidden', t.discount <= 0);
         document.getElementById('sum-discount').textContent = '-' + formatINR(t.discount);
+        const roRow = document.getElementById('sum-roundoff-row');
+        const roVal = document.getElementById('sum-roundoff');
+        if (roRow && roVal) {
+          roRow.classList.toggle('hidden', t.roundOff <= 0);
+          roVal.textContent = '+' + formatINR(t.roundOff);
+        }
         document.getElementById('sum-current-total').textContent = formatINR(t.currentTotal);
 
         document.getElementById('total-payable-row').classList.toggle('hidden', !t.includePrev);
@@ -1787,6 +1804,7 @@
           subtotal: t.subtotal,
           extraCharge: t.extra,
           discount: t.discount,
+          roundOff: t.roundOff,
           currentTotal: t.currentTotal,
           prevBalanceAtBill: t.prevBalance,
           includedPrevBalance: t.includePrev,
@@ -2376,6 +2394,7 @@
           '<div class="flex justify-between"><span>વસ્તુ કુલ</span><span class="tabular-nums font-semibold">' + formatINR(b.subtotal) + '</span></div>' +
           (b.extraCharge > 0 ? '<div class="flex justify-between"><span>+ અન્ય ચાર્જ</span><span class="tabular-nums">' + formatINR(b.extraCharge) + '</span></div>' : '') +
           (b.discount > 0 ? '<div class="flex justify-between"><span>- વળતર</span><span class="tabular-nums">-' + formatINR(b.discount) + '</span></div>' : '') +
+          (b.roundOff > 0 ? '<div class="flex justify-between"><span>+ રાઉન્ડ ઓફ</span><span class="tabular-nums">+' + formatINR(b.roundOff) + '</span></div>' : '') +
           '<div class="flex justify-between text-sm font-extrabold pt-1 border-t border-[var(--border)]"><span>આજનું કુલ બિલ</span><span class="tabular-nums">' + formatINR(b.currentTotal) + '</span></div>' +
           (b.includedPrevBalance && b.prevBalanceAtBill > 0 ? '<div class="flex justify-between"><span>+ અગાઉની બાકી</span><span class="tabular-nums">' + formatINR(b.prevBalanceAtBill) + '</span></div><div class="flex justify-between font-bold"><span>કુલ ચૂકવવાપાત્ર</span><span class="tabular-nums">' + formatINR(payable) + '</span></div>' : '') +
           '<div class="flex justify-between"><span>જમા (' + getPaymentModeLabel(b.paymentMode) + ')</span><span class="tabular-nums font-semibold">' + formatINR(totalPaidNow) + '</span></div>' +
@@ -2406,6 +2425,7 @@
           '------------------------',
           ...(b.extraCharge > 0 ? ['અન્ય ચાર્જ: ' + formatINR(b.extraCharge)] : []),
           ...(b.discount > 0 ? ['વળતર: -' + formatINR(b.discount)] : []),
+          ...(b.roundOff > 0 ? ['રાઉન્ડ ઓફ: +' + formatINR(b.roundOff)] : []),
           '*કુલ બિલ: ' + formatINR(b.currentTotal) + '*',
           ...(b.includedPrevBalance && b.prevBalanceAtBill > 0 ? ['અગાઉની બાકી: ' + formatINR(b.prevBalanceAtBill), 'કુલ ચૂકવવાપાત્ર: ' + formatINR(payable)] : []),
           'જમા: ' + formatINR(totalPaid),
