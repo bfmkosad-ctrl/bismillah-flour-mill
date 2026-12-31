@@ -305,7 +305,7 @@
           <div class="space-y-3 pt-2 border-t border-[var(--card-border)]">
             <div class="text-xs font-semibold text-[var(--muted-foreground)]">ચુકવણીની રીત</div>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" class="pay-chip active" data-pay-mode="cash">રોકડ (પૂરું)</button>
+              <button type="button" class="pay-chip" data-pay-mode="cash">રોકડ (પૂરું)</button>
               <button type="button" class="pay-chip" data-pay-mode="online">ઓનલાઇન / UPI</button>
               <button type="button" class="pay-chip" data-pay-mode="partial">અંશતઃ જમા</button>
               <button type="button" class="pay-chip" data-pay-mode="udhaar">પૂરું ઉધાર</button>
@@ -1181,7 +1181,7 @@
       let adminTab = 'billing';
       let customerFilter = 'all';
       let orderFilter = 'active';
-      let currentPaymentMode = 'cash';
+      let currentPaymentMode = 'none';
       let paidManuallyEdited = false;
       let etaManuallyEdited = false;
       let trackedQuery = '1002';
@@ -1669,12 +1669,6 @@
         }
 
         const paidInp = document.getElementById('bill-paid-amount');
-        if ((currentPaymentMode === 'cash' || currentPaymentMode === 'online') && !paidManuallyEdited) {
-          paidInp.value = t.grandTotal > 0 ? String(t.grandTotal) : '0';
-        } else if (currentPaymentMode === 'udhaar') {
-          paidInp.value = '0';
-        }
-
         const paid = Math.max(0, round2(paidInp.value));
         const diff = round2(t.grandTotal - paid);
         const box = document.getElementById('payment-outcome-box');
@@ -1702,7 +1696,7 @@
         document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.toggle('active', b.getAttribute('data-pay-mode') === mode));
         const paidInp = document.getElementById('bill-paid-amount');
         const t = computeDraftTotals();
-        if (mode === 'cash' || mode === 'online') paidInp.value = String(t.grandTotal);
+        if (mode === 'cash' || mode === 'online') paidInp.value = t.grandTotal > 0 ? String(t.grandTotal) : '';
         else if (mode === 'udhaar') paidInp.value = '0';
         else if (mode === 'partial') {
           if (Number(paidInp.value) >= t.grandTotal || Number(paidInp.value) === 0) paidInp.value = '';
@@ -1719,15 +1713,16 @@
         document.getElementById('walkin-save-customer').checked = false;
         document.getElementById('bill-extra-charge').value = '';
         document.getElementById('bill-discount').value = '';
+        document.getElementById('bill-paid-amount').value = '';
         document.getElementById('bill-note').value = '';
         document.getElementById('bill-date').value = getTodayISO();
         document.getElementById('bill-live-status').value = 'waiting';
         document.getElementById('bill-eta-mins').value = '20';
         document.getElementById('toggle-include-prev').checked = false;
-        currentPaymentMode = 'cash';
+        currentPaymentMode = 'none';
         paidManuallyEdited = false;
         etaManuallyEdited = false;
-        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.toggle('active', b.getAttribute('data-pay-mode') === 'cash'));
+        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.remove('active'));
         updateSelectedCustomerUI();
         renderBillItems();
         updateBillSummary();
@@ -1781,7 +1776,7 @@
 
         const billDue = Math.max(0, round2(t.currentTotal - paidOnBill));
         let storedMode = currentPaymentMode;
-        if (billDue <= 0.01 && (storedMode === 'udhaar' || storedMode === 'partial')) storedMode = 'cash';
+        if (billDue <= 0.01 && (storedMode === 'none' || storedMode === 'udhaar' || storedMode === 'partial')) storedMode = 'cash';
         else if (billDue > 0.01 && paidOnBill > 0) storedMode = 'partial';
         else if (billDue > 0.01 && paidOnBill === 0) storedMode = 'udhaar';
 
