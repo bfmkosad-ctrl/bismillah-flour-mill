@@ -778,6 +778,37 @@
         $('btn-wa-adm-link').href = 'https://wa.me/?text=' + encodeURIComponent((lang === 'gu' ? 'દુકાનદાર રિચાર્જ એડમિન લિંક: ' : 'दुकानदार रिचार्ज एडमिन लिंक: ') + ADMIN_URL);
       }
 
+      // Shared duplicate UTR finder (compares last 4 digits across all loaded claims/requests)
+      function utrLast4(raw) {
+        const digits = String(raw || '').replace(/\D/g, '');
+        return digits.length >= 4 ? digits.slice(-4) : '';
+      }
+      function findDupUtr(tok) {
+        const myClaim = claims[tok];
+        const myLast4 = myClaim ? utrLast4(myClaim.utr) : '';
+        if (!myLast4) return null;
+        const matches = [];
+        Object.keys(claims).forEach((otherTok) => {
+          if (otherTok === tok) return;
+          const oClaim = claims[otherTok];
+          if (oClaim && utrLast4(oClaim.utr) === myLast4) {
+            const oReq = requests.find((x) => x.token === otherTok);
+            matches.push({
+              token: otherTok,
+              phone: oReq ? oReq.phone : '',
+              status: oReq ? oReq.status : 'unknown',
+              amount: oReq ? oReq.amount : ''
+            });
+          }
+        });
+        if (!matches.length) return null;
+        return {
+          last4: myLast4,
+          matches,
+          anyDone: matches.some((m) => m.status === 'done')
+        };
+      }
+
       function renderQueue() {
         const isClaimed = (r) => Boolean(claims[r.token]) && (r.status === 'pending' || r.status === 'processing');
         const isNotRecv = (r) => r.status === 'payment_not_received';
@@ -830,6 +861,7 @@
           const claim = claims[r.token];
           const claimedOpen = isClaimed(r);
           const notRecv = isNotRecv(r);
+          const dupUtr = findDupUtr(r.token);
           const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
           const rPhone = String(r.phone || '').replace(/\D/g, '');
           const rTs = Date.parse(r.createdAt) || 0;
@@ -845,6 +877,15 @@
             + (hasRapidDup
               ? ' <span class="st-pill st-cancelled">' + (lang === 'gu' ? '⏱️ 5 મિ.માં ડુપ્લિકેટ!' : '⏱️ 5 मि. में डुप्लीकेट!') + '</span>'
               : '');
+          const dupUtrBanner = dupUtr
+            ? ('<div style="background:#fef2f2;color:#b91c1c;border:1.5px solid #dc2626;border-radius:10px;padding:7px 10px;font-size:0.78rem;font-weight:800;line-height:1.35;">' +
+                (dupUtr.anyDone
+                  ? (lang === 'gu' ? '🛑 ડુપ્લિકેટ UTR (' + esc(dupUtr.last4) + ') — ' : '🛑 डुप्लीकेट UTR (' + esc(dupUtr.last4) + ') — ')
+                  : (lang === 'gu' ? '🚨 ડુપ્લિકેટ UTR (' + esc(dupUtr.last4) + ') — ' : '🚨 डुप्लीकेट UTR (' + esc(dupUtr.last4) + ') — ')) +
+                dupUtr.matches.map((m) => esc(m.token) + (m.phone ? ' (' + esc(m.phone) + ')' : '') + (m.status === 'done' ? (lang === 'gu' ? ' [રિચાર્જ પૂર્ણ]' : ' [रिचार्ज हो चुका]') : '')).join(', ') +
+                (lang === 'gu' ? ' • બીજો Bank SMS ચેક કરો!' : ' • दूसरा Bank SMS चेक करें!') +
+              '</div>')
+            : '';
           const stHtml = r.status === 'done'
             ? '<span class="st-pill st-done">' + esc(t('statusDone')) + '</span>'
             : r.status === 'cancelled'
@@ -868,7 +909,8 @@
             : '';
 
           const canAct = r.status === 'pending' || r.status === 'processing' || notRecv;
-          return '<div class="req-card ' + ((claimedOpen || notRecv) ? 'claimed' : '') + '">' +
+          return '<div class="req-card ' + ((claimedOpen || notRecv) ? 'claimed' : '') + '"' + (dupUtr ? ' style="border:2px solid #dc2626;"' : '') + '>' +
+            dupUtrBanner +
             '<div class="req-top">' +
               '<div class="req-badges">' +
                 '<span class="tok">' + esc(r.token) + '</span>' +
@@ -1008,17 +1050,30 @@
             });
             claims = map;
             if (freshToks.length) {
-              const tok = freshToks[0];
+              const dupTok = freshToks.find((tk) => Boolean(findDupUtr(tk)));
+              const tok = dupTok || freshToks[0];
               const claim = map[tok] || {};
               const req = requests.find((r) => r.token === tok);
-              const detail = tok + (req ? (' • ' + req.operator + ' • ₹' + req.amount) : '') + (claim.utr ? (' • UTR: ' + claim.utr) : '');
-              startLoudAlarm(
-                lang === 'gu' ? '💸 UPI પેમેન્ટ સૂચના!' : '💸 UPI पेमेंट सूचना!',
-                detail + (lang === 'gu' ? ' — Bank SMS ચેક કરો!' : ' — Bank SMS चेक करें!'),
-                'claim',
-                'bfm-claim-' + tok,
-                false
-              );
+              const dup = findDupUtr(tok);
+              const baseDetail = tok + (req ? (' • ' + req.operator + ' • ₹' + req.amount) : '') + (claim.utr ? (' • UTR: ' + claim.utr) : '');
+              if (dup) {
+                const otherToks = dup.matches.map((m) => m.token + (m.status === 'done' ? (lang === 'gu' ? ' [પૂર્ણ]' : ' [हो चुका]') : '')).join(', ');
+                startLoudAlarm(
+                  lang === 'gu' ? ('🚨 ડુપ્લિકેટ UTR અલર્ટ! (' + dup.last4 + ')') : ('🚨 डुप्लीकेट UTR अलर्ट! (' + dup.last4 + ')'),
+                  baseDetail + (lang === 'gu' ? (' • મેચ: ' + otherToks + ' — બીજો Bank SMS ચેક કરો!') : (' • मैच: ' + otherToks + ' — दूसरा Bank SMS चेक करें!')),
+                  'claim',
+                  'bfm-dup-utr-' + tok,
+                  false
+                );
+              } else {
+                startLoudAlarm(
+                  lang === 'gu' ? '💸 UPI પેમેન્ટ સૂચના!' : '💸 UPI पेमेंट सूचना!',
+                  baseDetail + (lang === 'gu' ? ' — Bank SMS ચેક કરો!' : ' — Bank SMS चेक करें!'),
+                  'claim',
+                  'bfm-claim-' + tok,
+                  false
+                );
+              }
             }
             renderQueue();
           },
@@ -1096,6 +1151,19 @@
 
         const sb = e.target.closest('[data-st]');
         if (sb) {
+          if (sb.dataset.st === 'done') {
+            const dup = findDupUtr(sb.dataset.tok);
+            if (dup) {
+              const otherList = dup.matches.map((m) =>
+                m.token + (m.phone ? ' (' + m.phone + ')' : '') +
+                (m.status === 'done' ? (lang === 'gu' ? ' [રિચાર્જ પૂર્ણ]' : ' [रिचार्ज हो चुका]') : '')
+              ).join(', ');
+              const msg = lang === 'gu'
+                ? ('🚨 ચેતવણી: ડુપ્લિકેટ UTR (' + dup.last4 + ')!\n\nઆ જ UTR ' + otherList + ' માં પણ છે.' + (dup.anyDone ? '\n⚠️ તેમાંથી એક રિચાર્જ પહેલેથી થઈ ચૂક્યું છે!' : '') + '\n\nશું તમે Bank SMS / UPI એપમાં અલગથી 2 પેમેન્ટ મળ્યાંની ખાતરી કરી છે? તો જ OK દબાવો.')
+                : ('🚨 चेतावनी: डुप्लीकेट UTR (' + dup.last4 + ')!\n\nयही UTR ' + otherList + ' में भी है।' + (dup.anyDone ? '\n⚠️ उसमें से एक रिचार्ज पहले ही हो चुका है!' : '') + '\n\nक्या आपने Bank SMS / UPI ऐप में अलग से 2 पेमेंट आने की पुष्टि कर ली है? तभी OK दबाएँ।');
+              if (!confirm(msg)) return;
+            }
+          }
           stopLoudAlarm();
           try { await window.RechargeCore.updateStatus(sb.dataset.tok, sb.dataset.st); } catch (err) { toast(t('rulesWarn')); }
           return;
