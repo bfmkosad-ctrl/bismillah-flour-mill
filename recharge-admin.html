@@ -199,6 +199,7 @@
               <button type="button" data-lang="gu">ગુજ</button>
               <button type="button" data-lang="hi">हिंदी</button>
             </div>
+            <button id="btn-shop-toggle" type="button" class="ghost-btn" style="background:#16a34a;border-color:#bbf7d0;">🟢 દુકાન ચાલુ</button>
             <button type="button" data-install-app class="ghost-btn install-btn">📲 એપ ઇન્સ્ટોલ</button>
             <button id="btn-share-admin-hdr" type="button" class="ghost-btn">📤 એપ શેર</button>
             <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
@@ -212,6 +213,10 @@
         </nav>
       </header>
 
+      <div id="shop-closed-banner" class="err-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="shop-closed-text"></span>
+        <button id="btn-reopen-shop" type="button" class="btn btn-ok" style="padding:6px 12px;font-size:0.78rem;"></button>
+      </div>
       <div id="notif-enable-bar" class="warn-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <span id="notif-enable-text" style="font-size:0.8rem;font-weight:700;"></span>
         <button id="btn-enable-notif" type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;"></button>
@@ -677,11 +682,32 @@
         try { return new Date(iso).toDateString() === new Date().toDateString(); } catch (e) { return false; }
       }
 
+      function syncShopToggleUI() {
+        const isOpen = config.shopOpen !== false;
+        const btn = $('btn-shop-toggle');
+        if (btn) {
+          btn.textContent = isOpen
+            ? (lang === 'gu' ? '🟢 દુકાન ચાલુ' : '🟢 दुकान चालू')
+            : (lang === 'gu' ? '🔴 દુકાન બંધ' : '🔴 दुकान बंद');
+          btn.style.background = isOpen ? '#16a34a' : '#dc2626';
+          btn.style.borderColor = isOpen ? '#bbf7d0' : '#fecaca';
+        }
+        const banner = $('shop-closed-banner');
+        if (banner) {
+          banner.classList.toggle('hidden', isOpen);
+          $('shop-closed-text').textContent = lang === 'gu'
+            ? '🔴 હાલ રિચાર્જ દુકાન બંધ છે — ગ્રાહક નવી રિક્વેસ્ટ મોકલી શકશે નહીં.'
+            : '🔴 अभी रिचार्ज दुकान बंद है — कस्टमर नई रिक्वेस्ट नहीं भेज सकेंगे।';
+          $('btn-reopen-shop').textContent = lang === 'gu' ? '🟢 ચાલુ કરો' : '🟢 चालू करें';
+        }
+      }
+
       function renderStatic() {
         document.documentElement.lang = lang;
         $('hdr-title').textContent = config.shopName;
         $('hdr-sub').textContent = t('sub');
         $('btn-logout').textContent = t('logout');
+        syncShopToggleUI();
         $('tab-q-lbl').textContent = t('tabQ');
         $('tab-s-lbl').textContent = t('tabS');
         $('tab-l-lbl').textContent = t('tabL');
@@ -969,6 +995,28 @@
         });
       }
 
+      async function toggleShopOpen(nextOpen) {
+        const btn = $('btn-shop-toggle');
+        const reBtn = $('btn-reopen-shop');
+        if (btn) btn.disabled = true;
+        if (reBtn) reBtn.disabled = true;
+        try {
+          const savedOpen = await window.RechargeCore.setShopOpen(nextOpen);
+          config.shopOpen = savedOpen;
+          syncShopToggleUI();
+          toast(savedOpen
+            ? (lang === 'gu' ? '🟢 રિચાર્જ દુકાન ચાલુ થઈ ગઈ!' : '🟢 रिचार्ज दुकान चालू हो गई!')
+            : (lang === 'gu' ? '🔴 રિચાર્જ દુકાન બંધ કરી દીધી!' : '🔴 रिचार्ज दुकान बंद कर दी गई!'));
+        } catch (err) {
+          toast(t('rulesWarn'));
+        } finally {
+          if (btn) btn.disabled = false;
+          if (reBtn) reBtn.disabled = false;
+        }
+      }
+
+      $('btn-shop-toggle').addEventListener('click', () => toggleShopOpen(config.shopOpen === false));
+      $('btn-reopen-shop').addEventListener('click', () => toggleShopOpen(true));
       document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
       $('btn-enable-notif').addEventListener('click', enableAlertsAndTest);
       $('btn-alert-stop').addEventListener('click', stopLoudAlarm);

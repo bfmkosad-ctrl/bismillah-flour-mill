@@ -26,6 +26,7 @@
   const DEFAULT_CONFIG = {
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     upiId: '',
+    shopOpen: true,
     soundOn: true,
     upiDiscount: {
       enabled: false,
@@ -403,6 +404,7 @@
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       upiId: String(d.upiId || '').trim(),
+      shopOpen: d.shopOpen !== false,
       soundOn: d.soundOn !== false,
       upiDiscount,
       plans
@@ -589,12 +591,25 @@
     await db.collection('publicShop').doc('recharge').set({
       shopName: clean.shopName,
       upiId: clean.upiId,
+      shopOpen: clean.shopOpen,
       soundOn: clean.soundOn,
       upiDiscount: clean.upiDiscount,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
     });
     return clean;
+  }
+
+  async function setShopOpen(isOpen) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const openFlag = Boolean(isOpen);
+    await db.collection('publicShop').doc('recharge').set(
+      { shopOpen: openFlag, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    return openFlag;
   }
 
   async function submitRequest(payload) {
@@ -608,19 +623,25 @@
     const customerName = '';
     const rawDesc = String(payload.planDesc || '').trim();
 
-    // Re-read live shop config so a customer never gets a stale discount after admin disables/edits it
+    // Always re-read live shop config from server to block requests when closed and prevent stale discounts
     let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };
-    if (payMethod === 'upi') {
-      try {
-        const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
-          db.collection('publicShop').doc('recharge').get()
-        );
-        const liveCfg = normalizeConfig(snap && snap.exists ? snap.data() : null);
+    try {
+      const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
+        db.collection('publicShop').doc('recharge').get()
+      );
+      const liveCfg = normalizeConfig(snap && snap.exists ? snap.data() : null);
+      if (liveCfg.shopOpen === false) {
+        const closedErr = new Error('SHOP_CLOSED');
+        closedErr.code = 'SHOP_CLOSED';
+        throw closedErr;
+      }
+      if (payMethod === 'upi') {
         discInfo = calcUpiDiscount(liveCfg, amount, 'upi');
-      } catch (e) {
-        if (payload.discountConfig) {
-          discInfo = calcUpiDiscount(normalizeConfig({ upiDiscount: payload.discountConfig }), amount, 'upi');
-        }
+      }
+    } catch (e) {
+      if (e && e.code === 'SHOP_CLOSED') throw e;
+      if (payMethod === 'upi' && payload.discountConfig) {
+        discInfo = calcUpiDiscount(normalizeConfig({ upiDiscount: payload.discountConfig }), amount, 'upi');
       }
     }
     const planDesc = formatDiscountTag(rawDesc, discInfo.discount, discInfo.payableAmount);
@@ -784,6 +805,7 @@
     verifyCashPin,
     watchConfig,
     saveConfig,
+    setShopOpen,
     submitRequest,
     submitPaymentClaim,
     watchOrderStatus,
