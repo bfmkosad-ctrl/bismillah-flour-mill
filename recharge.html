@@ -209,6 +209,7 @@
         <p id="hdr-sub"></p>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <button id="btn-share-hdr" type="button" style="border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.16);color:#fff;font-size:0.75rem;font-weight:800;padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;">📤 શેર</button>
         <button id="btn-install-app" type="button" style="border:1px solid rgba(255,255,255,0.4);background:rgba(255,255,255,0.16);color:#fff;font-size:0.75rem;font-weight:800;padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;">📲 એપ ઇન્સ્ટોલ</button>
         <div class="lang-switch">
           <button type="button" data-lang="gu">ગુજ</button>
@@ -287,6 +288,16 @@
         <button id="btn-submit" type="button" class="btn-primary"></button>
       </div>
     </main>
+
+    <section id="share-card" class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;">
+      <div style="font-size:0.86rem;font-weight:800;" id="shr-title">🔗 એપની લિંક બીજા ફોનમાં શેર કરો</div>
+      <div id="shr-url" style="font-family:monospace;font-size:0.74rem;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px;word-break:break-all;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button id="btn-share-native" type="button" class="btn-outline" style="flex:1;min-width:90px;padding:9px 10px;background:var(--primary);color:#fff;border-color:var(--primary);">📤 શેર કરો</button>
+        <button id="btn-share-copy" type="button" class="btn-outline" style="flex:1;min-width:90px;padding:9px 10px;">📋 લિંક કોપી</button>
+        <a id="btn-share-wa" href="#" target="_blank" rel="noopener" class="btn-outline" style="flex:1;min-width:100px;padding:9px 10px;text-decoration:none;text-align:center;background:var(--ok);color:#fff;border-color:var(--ok);">💬 WhatsApp</a>
+      </div>
+    </section>
 
     <div class="footer-note" id="footer-note"></div>
   </div>
@@ -851,7 +862,53 @@
         if (e.target.id === 'install-modal') closeInstallGuide();
       });
 
+      /* ---------------- Share App Link ---------------- */
+      const APP_SHARE_URL = new URL('./recharge.html', location.href).href;
+
+      function syncShareUI() {
+        const msg = config.shopName + ' — ' + (lang === 'gu'
+          ? 'આ લિંકથી સીધું મોબાઇલ રિચાર્જ કરાવો:'
+          : 'इस लिंक से सीधा मोबाइल रिचार्ज करवाएं:');
+        if ($('btn-share-hdr')) $('btn-share-hdr').textContent = lang === 'gu' ? '📤 શેર' : '📤 शेयर';
+        if ($('shr-title')) $('shr-title').textContent = lang === 'gu' ? '🔗 એપની લિંક બીજા ફોનમાં શેર કરો' : '🔗 ऐप का लिंक दूसरे फोन में शेयर करें';
+        if ($('shr-url')) $('shr-url').textContent = APP_SHARE_URL;
+        if ($('btn-share-native')) $('btn-share-native').textContent = lang === 'gu' ? '📤 શેર કરો' : '📤 शेयर करें';
+        if ($('btn-share-copy')) $('btn-share-copy').textContent = lang === 'gu' ? '📋 લિંક કોપી' : '📋 लिंक कॉपी';
+        if ($('btn-share-wa')) $('btn-share-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg + '\n' + APP_SHARE_URL);
+      }
+
+      async function shareCustomerApp() {
+        const msg = config.shopName + ' — ' + (lang === 'gu'
+          ? 'આ લિંકથી સીધું મોબાઇલ રિચાર્જ કરાવો:'
+          : 'इस लिंक से सीधा मोबाइल रिचार्ज करवाएं:');
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: config.shopName, text: msg, url: APP_SHARE_URL });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        copyShareLink();
+      }
+
+      function copyShareLink() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(APP_SHARE_URL).catch(() => {});
+        }
+        toast(lang === 'gu' ? 'લિંક કોપી થઈ ગઈ! ✓' : 'लिंक कॉपी हो गया! ✓');
+      }
+
+      $('btn-share-hdr').addEventListener('click', shareCustomerApp);
+      $('btn-share-native').addEventListener('click', shareCustomerApp);
+      $('btn-share-copy').addEventListener('click', copyShareLink);
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-lang]')) setTimeout(syncShareUI, 0);
+      });
+
       syncInstallButton();
+      syncShareUI();
 
       (async function boot() {
         render();
@@ -861,6 +918,7 @@
           window.RechargeCore.watchConfig((cfg) => {
             config = cfg;
             render();
+            syncShareUI();
           });
           if (activeOrder && activeOrder.token) {
             attachStatusListener(activeOrder.token);

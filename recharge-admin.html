@@ -171,6 +171,7 @@
               <button type="button" data-lang="hi">हिंदी</button>
             </div>
             <button type="button" data-install-app class="ghost-btn install-btn">📲 એપ ઇન્સ્ટોલ</button>
+            <button id="btn-share-admin-hdr" type="button" class="ghost-btn">📤 એપ શેર</button>
             <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
             <button id="btn-logout" type="button" class="ghost-btn"></button>
           </div>
@@ -261,16 +262,28 @@
       </section>
 
       <!-- TAB 3: SHARE LINK & QR -->
-      <section id="pane-share" class="hidden">
+      <section id="pane-share" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
         <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
           <h2 id="shr-title" style="margin:0;font-size:1.05rem;"></h2>
           <p id="shr-sub" style="margin:0;font-size:0.82rem;color:var(--muted);max-width:440px;"></p>
           <div id="shr-qr" class="qr-box"></div>
           <div id="shr-url" style="font-family:monospace;font-size:0.82rem;background:var(--surface);border:1px solid var(--border);padding:8px 12px;border-radius:10px;word-break:break-all;max-width:100%;"></div>
           <div class="btn-row" style="justify-content:center;">
-            <button id="btn-copy-link" type="button" class="btn btn-primary"></button>
+            <button id="btn-share-cust-native" type="button" class="btn btn-primary"></button>
+            <button id="btn-copy-link" type="button" class="btn btn-outline"></button>
             <a id="btn-wa-link" href="#" target="_blank" rel="noopener" class="btn btn-ok"></a>
             <a href="./recharge-poster.html" target="_blank" rel="noopener" class="btn btn-outline" id="btn-open-poster"></a>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;border-color:#f59e0b;">
+          <h2 id="adm-shr-title" style="margin:0;font-size:1rem;"></h2>
+          <p id="adm-shr-sub" style="margin:0;font-size:0.8rem;color:var(--warn);font-weight:700;max-width:440px;"></p>
+          <div id="adm-shr-url" style="font-family:monospace;font-size:0.8rem;background:var(--surface);border:1px solid var(--border);padding:8px 12px;border-radius:10px;word-break:break-all;max-width:100%;"></div>
+          <div class="btn-row" style="justify-content:center;">
+            <button id="btn-share-adm-native" type="button" class="btn btn-primary"></button>
+            <button id="btn-copy-adm-link" type="button" class="btn btn-outline"></button>
+            <a id="btn-wa-adm-link" href="#" target="_blank" rel="noopener" class="btn btn-ok"></a>
           </div>
         </div>
       </section>
@@ -417,6 +430,7 @@
 
       const OP_COLORS = { Jio: '#0a66c2', Airtel: '#dc2626', Vi: '#eab308', BSNL: '#0d9488' };
       const CUSTOMER_URL = new URL('./recharge.html', location.href).href;
+      const ADMIN_URL = new URL('./recharge-admin.html', location.href).href;
 
       let lang = 'gu';
       try { if (localStorage.getItem(LANG_KEY) === 'hi') lang = 'hi'; } catch (e) {}
@@ -517,14 +531,26 @@
         $('lbl-np-cat').textContent = t('npCat');
         $('btn-add-plan').textContent = t('btnAdd');
 
+        $('btn-share-admin-hdr').textContent = lang === 'gu' ? '📤 એપ શેર' : '📤 ऐप शेयर';
         $('shr-title').textContent = t('shrTitle');
         $('shr-sub').textContent = t('shrSub');
         $('shr-url').textContent = CUSTOMER_URL;
         $('shr-qr').innerHTML = window.RechargeCore.QR.toSvg(CUSTOMER_URL, 210);
+        $('btn-share-cust-native').textContent = lang === 'gu' ? '📤 શેર કરો' : '📤 शेयर करें';
         $('btn-copy-link').textContent = t('btnCopyLink');
         $('btn-wa-link').textContent = t('btnWa');
         $('btn-wa-link').href = 'https://wa.me/?text=' + encodeURIComponent(config.shopName + ' - ' + CUSTOMER_URL);
         $('btn-open-poster').textContent = t('btnPoster');
+
+        $('adm-shr-title').textContent = lang === 'gu' ? '🔒 દુકાનદાર એડમિન એપ લિંક' : '🔒 दुकानदार एडमिन ऐप लिंक';
+        $('adm-shr-sub').textContent = lang === 'gu'
+          ? 'આ લિંક ફક્ત તમારા બીજા ફોનમાં એપ ખોલવા માટે છે — ગ્રાહકને ન મોકલો.'
+          : 'यह लिंक सिर्फ़ आपके दूसरे फोन में ऐप खोलने के लिए है — कस्टमर को न भेजें।';
+        $('adm-shr-url').textContent = ADMIN_URL;
+        $('btn-share-adm-native').textContent = lang === 'gu' ? '📤 શેર કરો' : '📤 शेयर करें';
+        $('btn-copy-adm-link').textContent = t('btnCopyLink');
+        $('btn-wa-adm-link').textContent = t('btnWa');
+        $('btn-wa-adm-link').href = 'https://wa.me/?text=' + encodeURIComponent((lang === 'gu' ? 'દુકાનદાર રિચાર્જ એડમિન લિંક: ' : 'दुकानदार रिचार्ज एडमिन लिंक: ') + ADMIN_URL);
       }
 
       function renderQueue() {
@@ -730,9 +756,50 @@
       });
 
       $('btn-chime-test').addEventListener('click', () => playChime(true));
+
+      async function shareAnyUrl(title, text, url) {
+        if (navigator.share) {
+          try {
+            await navigator.share({ title, text, url });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).catch(() => {});
+        }
+        toast(t('copied') + ' ' + url);
+      }
+
+      $('btn-share-admin-hdr').addEventListener('click', () => {
+        shareAnyUrl(
+          config.shopName,
+          lang === 'gu' ? 'દુકાનદાર રિચાર્જ એડમિન લિંક:' : 'दुकानदार रिचार्ज एडमिन लिंक:',
+          ADMIN_URL
+        );
+      });
+      $('btn-share-adm-native').addEventListener('click', () => {
+        shareAnyUrl(
+          config.shopName,
+          lang === 'gu' ? 'દુકાનદાર રિચાર્જ એડમિન લિંક:' : 'दुकानदार रिचार्ज एडमिन लिंक:',
+          ADMIN_URL
+        );
+      });
+      $('btn-share-cust-native').addEventListener('click', () => {
+        shareAnyUrl(
+          config.shopName,
+          lang === 'gu' ? 'આ લિંકથી સીધું મોબાઇલ રિચાર્જ કરાવો:' : 'इस लिंक से सीधा मोबाइल रिचार्ज करवाएं:',
+          CUSTOMER_URL
+        );
+      });
       $('btn-copy-link').addEventListener('click', () => {
         if (navigator.clipboard) navigator.clipboard.writeText(CUSTOMER_URL).catch(() => {});
         toast(t('copied') + ' ' + CUSTOMER_URL);
+      });
+      $('btn-copy-adm-link').addEventListener('click', () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(ADMIN_URL).catch(() => {});
+        toast(t('copied') + ' ' + ADMIN_URL);
       });
 
       $('btn-save-cfg').addEventListener('click', async () => {
