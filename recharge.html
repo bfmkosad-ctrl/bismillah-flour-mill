@@ -346,7 +346,7 @@
         hi: {
           sub: 'अपना नंबर, सिम और प्लान चुनें — तुरंत रिचार्ज करवाएं',
           step1: '1. मोबाइल नंबर डालें',
-          phoneHint: 'आपका नंबर गुप्त रहता है — केवल दुकानदार को दिखता है।',
+          phoneHint: 'आपका नंबर गुप्त रहता है • एक नंबर पर 5 मिनट का गैप और दिन में अधिकतम 3 रिक्वेस्ट।',
           step2: '2. सिम (ऑपरेटर) चुनें',
           step3: '3. प्लान चुनें या अमाउंट लिखें',
           catPopular: 'पॉपुलर',
@@ -398,7 +398,7 @@
         gu: {
           sub: 'તમારો નંબર, સિમ અને પ્લાન પસંદ કરો — તરત રિચાર્જ કરાવો',
           step1: '1. મોબાઇલ નંબર લખો',
-          phoneHint: 'તમારો નંબર ગુપ્ત રહે છે — ફક્ત દુકાનદારને જ દેખાય છે.',
+          phoneHint: 'તમારો નંબર ગુપ્ત રહે છે • એક નંબર પર 5 મિનિટનો ગેપ અને દિવસમાં વધુમાં વધુ 3 રિક્વેસ્ટ.',
           step2: '2. સિમ (ઓપરેટર) પસંદ કરો',
           step3: '3. પ્લાન પસંદ કરો અથવા રકમ લખો',
           catPopular: 'પોપ્યુલર',
@@ -873,6 +873,92 @@
       });
 
       const CASH_CD_KEY = 'bfm_recharge_cash_cd_v1';
+      const NUM_LIMIT_KEY = 'bfm_recharge_num_limits_v1';
+      const NUM_COOLDOWN_MS = 5 * 60 * 1000;
+      const NUM_DAILY_LIMIT = 3;
+
+      function todayDateKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      async function hashPhoneKey(phone) {
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const enc = new TextEncoder().encode('bfm-rl-v1:' + String(phone));
+            const buf = await window.crypto.subtle.digest('SHA-256', enc);
+            return Array.from(new Uint8Array(buf)).slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+          }
+        } catch (e) {}
+        return 'p_' + String(phone);
+      }
+
+      function readNumLimits() {
+        try {
+          const raw = localStorage.getItem(NUM_LIMIT_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function writeNumLimits(map) {
+        try {
+          const today = todayDateKey();
+          const cleaned = {};
+          Object.keys(map || {}).forEach((k) => {
+            const rec = map[k];
+            if (rec && rec.day === today && Array.isArray(rec.ts) && rec.ts.length) {
+              cleaned[k] = { day: today, ts: rec.ts };
+            }
+          });
+          localStorage.setItem(NUM_LIMIT_KEY, JSON.stringify(cleaned));
+        } catch (e) {}
+      }
+
+      async function checkNumberLimit(phone) {
+        const key = await hashPhoneKey(phone);
+        const today = todayDateKey();
+        const map = readNumLimits();
+        const rec = map[key];
+        const tsList = (rec && rec.day === today && Array.isArray(rec.ts)) ? rec.ts.map(Number).filter(Boolean).sort((a, b) => a - b) : [];
+        if (tsList.length >= NUM_DAILY_LIMIT) {
+          return { ok: false, reason: 'daily_limit', count: tsList.length };
+        }
+        if (tsList.length > 0) {
+          const elapsed = Date.now() - tsList[tsList.length - 1];
+          if (elapsed < NUM_COOLDOWN_MS) {
+            return { ok: false, reason: 'cooldown', waitSec: Math.ceil((NUM_COOLDOWN_MS - elapsed) / 1000), count: tsList.length };
+          }
+        }
+        return { ok: true, count: tsList.length };
+      }
+
+      async function recordNumberSubmit(phone) {
+        const key = await hashPhoneKey(phone);
+        const today = todayDateKey();
+        const map = readNumLimits();
+        const rec = map[key];
+        const tsList = (rec && rec.day === today && Array.isArray(rec.ts)) ? rec.ts.map(Number).filter(Boolean) : [];
+        tsList.push(Date.now());
+        map[key] = { day: today, ts: tsList };
+        writeNumLimits(map);
+      }
+
+      function formatWaitTime(totalSec) {
+        const s = Math.max(1, Math.ceil(Number(totalSec) || 0));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        if (lang === 'gu') {
+          return m > 0 ? (m + ' મિ. ' + (rem ? rem + ' સે.' : '')).trim() : (rem + ' સે.');
+        }
+        return m > 0 ? (m + ' मि. ' + (rem ? rem + ' से.' : '')).trim() : (rem + ' से.');
+      }
+
       $('btn-submit').addEventListener('click', async () => {
         const errEl = $('form-err');
         errEl.classList.add('hidden');
@@ -883,6 +969,24 @@
 
         const btn = $('btn-submit');
         btn.disabled = true;
+
+        // Enforce 5-minute cooldown & max 3 requests/day for the same mobile number
+        const lim = await checkNumberLimit(phone);
+        if (!lim.ok) {
+          if (lim.reason === 'daily_limit') {
+            errEl.textContent = lang === 'gu'
+              ? '🚫 આ નંબર પર આજે વધુમાં વધુ 3 રિક્વેસ્ટની લિમિટ પૂરી થઈ ગઈ છે. આવતીકાલે ફરી પ્રયાસ કરો.'
+              : '🚫 इस नंबर पर आज अधिकतम 3 रिक्वेस्ट की सीमा पूरी हो चुकी है। कृपया कल फिर कोशिश करें।';
+          } else {
+            const wt = formatWaitTime(lim.waitSec);
+            errEl.textContent = lang === 'gu'
+              ? ('⏳ આ નંબર પર બીજી રિક્વેસ્ટ માટે હજુ ' + wt + ' રાહ જુઓ (5 મિનિટ વેઇટિંગ).')
+              : ('⏳ इस नंबर पर दूसरी रिक्वेस्ट के लिए अभी ' + wt + ' इंतज़ार करें (5 मिनट वेटिंग)।');
+          }
+          errEl.classList.remove('hidden');
+          btn.disabled = false;
+          return;
+        }
 
         if (selectedPay === 'cash') {
           try {
@@ -939,6 +1043,7 @@
             payMethod: selectedPay,
             discountConfig: config.upiDiscount
           });
+          await recordNumberSubmit(phone);
           if (selectedPay === 'cash') {
             try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}
           }

@@ -811,11 +811,40 @@
           return;
         }
 
+        // Cross-device per-number tracker (catches duplicates/3+ limit even across different phones)
+        const todayReqsByPhone = {};
+        const allReqsByPhone = {};
+        requests.forEach((item) => {
+          const ph = String(item.phone || '').replace(/\D/g, '');
+          if (!ph) return;
+          const ts = Date.parse(item.createdAt) || 0;
+          if (!allReqsByPhone[ph]) allReqsByPhone[ph] = [];
+          allReqsByPhone[ph].push({ token: item.token, ts });
+          if (isToday(item.createdAt)) {
+            if (!todayReqsByPhone[ph]) todayReqsByPhone[ph] = 0;
+            todayReqsByPhone[ph]++;
+          }
+        });
+
         $('req-list').innerHTML = list.map((r) => {
           const claim = claims[r.token];
           const claimedOpen = isClaimed(r);
           const notRecv = isNotRecv(r);
           const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
+          const rPhone = String(r.phone || '').replace(/\D/g, '');
+          const rTs = Date.parse(r.createdAt) || 0;
+          const todayCount = todayReqsByPhone[rPhone] || 1;
+          const hasRapidDup = (allReqsByPhone[rPhone] || []).some(
+            (x) => x.token !== r.token && rTs > 0 && x.ts > 0 && Math.abs(rTs - x.ts) < 300000
+          );
+          const limitBadge = (todayCount > 3
+            ? '<span class="st-pill st-cancelled">' + (lang === 'gu' ? '🚨 આજે ' + todayCount + ' રિક્વેસ્ટ (લિમિટથી વધુ!)' : '🚨 आज ' + todayCount + ' रिक्वेस्ट (सीमा से ज्यादा!)') + '</span>'
+            : todayCount >= 2
+              ? '<span class="st-pill st-claimed">' + (lang === 'gu' ? '⚠️ આજે ' + todayCount + '/3 રિક્વેસ્ટ' : '⚠️ आज ' + todayCount + '/3 रिक्वेस्ट') + '</span>'
+              : '')
+            + (hasRapidDup
+              ? ' <span class="st-pill st-cancelled">' + (lang === 'gu' ? '⏱️ 5 મિ.માં ડુપ્લિકેટ!' : '⏱️ 5 मि. में डुप्लीकेट!') + '</span>'
+              : '');
           const stHtml = r.status === 'done'
             ? '<span class="st-pill st-done">' + esc(t('statusDone')) + '</span>'
             : r.status === 'cancelled'
@@ -845,6 +874,7 @@
                 '<span class="tok">' + esc(r.token) + '</span>' +
                 '<span class="op-pill"><span class="dot" style="background:' + (OP_COLORS[r.operator] || '#64748b') + '"></span>' + esc(r.operator) + '</span>' +
                 stHtml +
+                limitBadge +
               '</div>' +
               '<span style="font-size:0.75rem;color:var(--muted);font-variant-numeric:tabular-nums;">' + esc(fmtTime(r.createdAt)) + '</span>' +
             '</div>' +
