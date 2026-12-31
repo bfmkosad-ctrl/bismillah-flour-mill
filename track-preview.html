@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>બિસ્મિલ્લાહ ફ્લોર મિલ — નવું લાઈવ ટ્રેકિંગ (ટ્રાયલ)</title>
+  <meta name="theme-color" content="#0f5132" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .tp-banner {
+      background: color-mix(in srgb, var(--warning) 16%, var(--card));
+      border: 1.5px solid color-mix(in srgb, var(--warning) 48%, transparent);
+      color: var(--foreground);
+      border-radius: 1rem;
+      padding: 0.65rem 0.9rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .tp-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.4rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0.35rem;
+      position: sticky;
+      top: 0.5rem;
+      z-index: 20;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .tp-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.15rem;
+      min-height: 52px;
+      padding: 0.35rem 0.25rem;
+      border-radius: 0.75rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--muted-foreground);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .tp-tab .tp-ico { font-size: 1.1rem; line-height: 1; }
+    .tp-tab.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 10px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+    .tp-status-hero {
+      border-radius: 1.1rem;
+      padding: 1.1rem;
+      text-align: center;
+      border: 1.5px solid var(--border);
+    }
+    .tp-status-hero.waiting {
+      background: color-mix(in srgb, var(--warning) 13%, var(--card));
+      border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+    }
+    .tp-status-hero.processing {
+      background: color-mix(in srgb, var(--primary) 11%, var(--card));
+      border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+    }
+    .tp-status-hero.completed {
+      background: color-mix(in srgb, var(--success) 16%, var(--card));
+      border-color: color-mix(in srgb, var(--success) 55%, transparent);
+    }
+    .tp-status-hero.delivered {
+      background: var(--content);
+      border-color: var(--border);
+    }
+    .tp-alert-overlay {
+      border-radius: 1rem;
+      padding: 0.9rem 1rem;
+      background: #146c43;
+      color: #ffffff;
+      font-weight: 800;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      box-shadow: 0 8px 24px rgba(20, 108, 67, 0.35);
+      animation: tp-pop 280ms ease-out;
+    }
+    @keyframes tp-pop {
+      from { transform: translateY(-6px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .tp-lang-pill {
+      display: inline-flex;
+      border: 1.5px solid var(--border);
+      border-radius: 9999px;
+      padding: 2px;
+      background: var(--content);
+      gap: 2px;
+    }
+    .tp-lang-btn {
+      min-height: 30px;
+      padding: 0.15rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      cursor: pointer;
+    }
+    .tp-lang-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .tp-contact-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+    .tp-contact-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      min-height: 46px;
+      border-radius: 0.85rem;
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-decoration: none;
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .tp-contact-btn.wa {
+      background: color-mix(in srgb, #16a34a 14%, var(--card));
+      border-color: color-mix(in srgb, #16a34a 45%, transparent);
+      color: #15803d;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+  <div class="max-w-xl mx-auto px-3 sm:px-5 py-3 sm:py-5 space-y-3.5">
+
+    <!-- Private Trial Banner (unlinked from live app) -->
+    <div class="tp-banner">
+      <span id="tp-banner-text">🧪 ટ્રાયલ પ્રિવ્યુ — ગ્રાહકોનું લાઈવ પેજ બદલાયું નથી</span>
+      <button id="btn-test-alert" type="button" class="app-btn-secondary text-xs" style="min-height:32px;padding:0.2rem 0.65rem;">🔔 એલર્ટ ટેસ્ટ</button>
+    </div>
+
+    <!-- Compact Shop Header + Language Switch -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
+      <div class="flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-11 h-11 rounded-xl border border-[var(--card-border)] overflow-hidden shrink-0">
+            <img src="./icon-192.png" alt="બિસ્મિલ્લાહ ફ્લોર મિલ" class="brand-icon" />
+          </div>
+          <div class="min-w-0">
+            <h1 id="tp-shop-name" class="text-lg sm:text-xl font-extrabold leading-tight truncate">બિસ્મિલ્લાહ ફ્લોર મિલ</h1>
+            <div id="tp-shop-status" class="text-xs font-bold text-[var(--muted-foreground)]">⏳ સમય તપાસાઈ રહ્યો છે...</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="tp-lang-pill" role="group" aria-label="Language">
+            <button type="button" class="tp-lang-btn active" data-tp-lang="gu">ગુજ</button>
+            <button type="button" class="tp-lang-btn" data-tp-lang="hi">हिंदी</button>
+          </div>
+          <button id="btn-theme-toggle" type="button" class="app-btn-secondary text-xs" style="min-height:34px;padding:0.25rem 0.55rem;" aria-label="Theme">🌙</button>
+        </div>
+      </div>
+
+      <!-- 1-Tap Call / WhatsApp Contact -->
+      <div id="tp-contact-bar" class="tp-contact-grid"></div>
+    </header>
+
+    <!-- Live Ready Alert Banner -->
+    <div id="tp-ready-alert" class="hidden tp-alert-overlay" role="alert">
+      <span id="tp-ready-alert-text">✅ તમારો લોટ તૈયાર છે!</span>
+      <button id="btn-dismiss-alert" type="button" class="app-btn-secondary text-xs" style="min-height:32px;padding:0.2rem 0.6rem;background:#ffffff;color:#0f5132;border:none;">ઠીક છે</button>
+    </div>
+
+    <!-- Clean 4-Tab Navigation (No Long Scrolling!) -->
+    <nav class="tp-tabs" aria-label="Preview Tabs">
+      <button type="button" class="tp-tab active" data-tp-tab="my">
+        <span class="tp-ico">🔍</span>
+        <span data-i18n="tab_my">મારો ઓર્ડર</span>
+      </button>
+      <button type="button" class="tp-tab" data-tp-tab="board">
+        <span class="tp-ico">📋</span>
+        <span data-i18n="tab_board">લાઈવ બોર્ડ</span>
+      </button>
+      <button type="button" class="tp-tab" data-tp-tab="booking">
+        <span class="tp-ico">📅</span>
+        <span data-i18n="tab_booking">બુકિંગ</span>
+      </button>
+      <button type="button" class="tp-tab" data-tp-tab="top">
+        <span class="tp-ico">🏆</span>
+        <span data-i18n="tab_top">ટોપ 10</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: MY ORDER (Auto-Remembered + Simple 1-Line Status) -->
+    <section id="tp-view-my" class="space-y-3.5">
+      <div id="tp-my-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5"></div>
+    </section>
+
+    <!-- TAB 2: LIVE TOKEN BOARD -->
+    <section id="tp-view-board" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold" data-i18n="board_title">દુકાનનું લાઈવ ટોકન બોર્ડ</h2>
+        <span id="tp-live-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold soft-success inline-flex items-center gap-1.5">
+          <span class="live-dot pulse-success"></span><span data-i18n="live_lbl">લાઈવ</span>
+        </span>
+      </div>
+      <div id="tp-board-body" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: BOOKING (Read-only preview so no test data hits live bookings) -->
+    <section id="tp-view-booking" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold" data-i18n="bk_title">📅 ટાઈમ સ્લોટ બુકિંગ (પ્રિવ્યુ)</h2>
+        <span class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning" data-i18n="readonly_badge">ફક્ત જોવા</span>
+      </div>
+      <p id="tp-bk-note" class="text-xs text-[var(--muted-foreground)]"></p>
+      <div id="tp-bk-slots" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      <a href="./track.html#booking-section" class="app-btn-secondary w-full text-sm" data-i18n="bk_open_live">અસલી બુકિંગ પેજ ખોલો →</a>
+    </section>
+
+    <!-- TAB 4: TOP 10 + COMPACT SHARE -->
+    <section id="tp-view-top" class="hidden space-y-3.5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold" data-i18n="top_title">🏆 ટોપ 10 ગ્રાહક રેન્કિંગ</h2>
+        <div id="tp-top-list" class="space-y-2"></div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+        <div class="text-xs font-bold text-[var(--muted-foreground)]" data-i18n="share_hint">મિત્રોને લાઈવ ટ્રેકિંગ લિંક મોકલો</div>
+        <div class="flex gap-2">
+          <button id="tp-copy-link" type="button" class="app-btn-secondary text-xs" style="min-height:36px;padding:0.3rem 0.7rem;" data-i18n="copy_btn">📋 કોપી</button>
+          <a id="tp-wa-share" href="#" target="_blank" rel="noopener" class="app-btn-primary text-xs" style="min-height:36px;padding:0.3rem 0.75rem;">💬 WhatsApp</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-[var(--muted-foreground)] py-2" data-i18n="footer_txt">
+      ટ્રાયલ પ્રિવ્યુ પેજ — લાઈવ કસ્ટમર ડેટા સુરક્ષિત છે (ફક્ત વાંચવા માટે)
+    </footer>
+  </div>
+
+  <div id="tp-toast" class="toast-msg" role="status" aria-live="polite"></div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./cloud.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const SAVED_Q_KEY = 'bfm_preview_saved_q_v1';
+      const LANG_KEY = 'bfm_preview_lang_v1';
+      const THEME_KEY = 'bfm_preview_theme_v1';
+      const LIVE_TRACK_URL = 'https://bfmkosad-ctrl.github.io/bismillah-flour-mill/track.html';
+
+      const I18N = {
+        gu: {
+          banner: '🧪 ટ્રાયલ પ્રિવ્યુ — ગ્રાહકોનું લાઈવ પેજ બદલાયું નથી',
+          test_alert: '🔔 એલર્ટ ટેસ્ટ',
+          tab_my: 'મારો ઓર્ડર',
+          tab_board: 'લાઈવ બોર્ડ',
+          tab_booking: 'બુકિંગ',
+          tab_top: 'ટોપ 10',
+          call_btn: '📞 કૉલ કરો',
+          wa_btn: '💬 WhatsApp',
+          no_phone: 'દુકાન સેટિંગ્સમાં મોબાઇલ નંબર ઉમેરો',
+          open_now: '🟢 દુકાન અત્યારે ખુલ્લી છે',
+          closed_now: '🔴 દુકાન અત્યારે બંધ છે',
+          search_title: 'તમારો ટોકન અથવા મોબાઇલ નંબર નાખો',
+          search_sub: 'એક વાર નાખ્યા પછી આ ફોનમાં આપોઆપ યાદ રહેશે',
+          search_ph: 'દા.ત. 1035 અથવા 10 અંકનો નંબર',
+          search_btn: 'લાઈવ જુઓ',
+          change_btn: 'બીજો નંબર જુઓ',
+          loading: 'ઓર્ડર શોધાઈ રહ્યો છે...',
+          not_found: 'આ નંબરનો કોઈ ચાલુ ઓર્ડર મળ્યો નથી. સાચો ટોકન નંબર ફરી તપાસો.',
+          remembered_tag: '📌 આ ફોનમાં યાદ રાખેલો નંબર',
+          wait_msg: (n, mins) => (n > 0 ? 'તમારાથી પહેલા <strong>' + n + '</strong> ઓર્ડર છે — અંદાજે <strong>~' + mins + ' મિનિટ</strong> લાગશે' : 'તમારો નંબર આગળ જ છે — થોડી જ વારમાં શરૂ થશે'),
+          proc_msg: (mins) => 'તમારું દળણું <strong>અત્યારે ચાલુ છે</strong> — અંદાજે <strong>~' + mins + ' મિનિટ</strong>',
+          done_msg: 'તમારો લોટ <strong>તૈયાર છે!</strong> દુકાન પરથી લઈ જાઓ ✅',
+          deliv_msg: 'ઓર્ડર મળી ગયો છે — આભાર! 🙏',
+          wait_lbl: 'વેઇટિંગમાં',
+          proc_lbl: 'પ્રોસેસિંગમાં',
+          done_lbl: 'તૈયાર છે',
+          deliv_lbl: 'મળી ગયો',
+          board_title: 'દુકાનનું લાઈવ ટોકન બોર્ડ',
+          live_lbl: 'લાઈવ',
+          empty_board: 'અત્યારે કોઈ ઓર્ડર નથી',
+          bk_title: '📅 ટાઈમ સ્લોટ બુકિંગ (પ્રિવ્યુ)',
+          readonly_badge: 'ફક્ત જોવા',
+          bk_note: 'ટ્રાયલમાં અહીં આજના સ્લોટ ફક્ત જોવા માટે બતાવ્યા છે (અસલી બુકિંગ લિસ્ટમાં કંઈ ઉમેરાશે નહીં).',
+          bk_closed: 'અત્યારે બુકિંગ બંધ છે.',
+          bk_open_live: 'અસલી બુકિંગ પેજ ખોલો →',
+          bk_left: (n) => n + ' બાકી',
+          bk_full: 'ભરાઈ ગયું',
+          top_title: '🏆 ટોપ 10 ગ્રાહક રેન્કિંગ',
+          top_empty: 'હજુ રેન્કિંગ ઉપલબ્ધ નથી.',
+          share_hint: 'મિત્રોને લાઈવ ટ્રેકિંગ લિંક મોકલો',
+          copy_btn: '📋 કોપી',
+          copied: 'લિંક કોપી થઈ ગઈ!',
+          dismiss: 'ઠીક છે',
+          ready_alert: (tok) => '✅ ટોકન #' + tok + ' — તમારો લોટ તૈયાર છે! દુકાન પરથી લઈ જાઓ',
+          test_alert_msg: '✅ ટેસ્ટ એલર્ટ — ઓર્ડર તૈયાર થાય ત્યારે આ રીતે ઘંટી અને વાઇબ્રેશન આવશે!',
+          footer_txt: 'ટ્રાયલ પ્રિવ્યુ પેજ — લાઈવ કસ્ટમર ડેટા સુરક્ષિત છે (ફક્ત વાંચવા માટે)',
+          quick_try: 'ઝડપી જોવા ચાલુ ટોકન:',
+          notify_hint: '🔔 આ પેજ ખુલ્લું રાખશો તો તૈયાર થતાં જ ઘંટી વાગશે'
+        },
+        hi: {
+          banner: '🧪 ट्रायल प्रिव्यू — ग्राहकों का लाइव पेज नहीं बदला है',
+          test_alert: '🔔 अलर्ट टेस्ट',
+          tab_my: 'मेरा ऑर्डर',
+          tab_board: 'लाइव बोर्ड',
+          tab_booking: 'बुकिंग',
+          tab_top: 'टॉप 10',
+          call_btn: '📞 कॉल करें',
+          wa_btn: '💬 WhatsApp',
+          no_phone: 'दुकान सेटिंग्स में मोबाइल नंबर जोड़ें',
+          open_now: '🟢 दुकान अभी खुली है',
+          closed_now: '🔴 दुकान अभी बंद है',
+          search_title: 'अपना टोकन या मोबाइल नंबर डालें',
+          search_sub: 'एक बार डालने के बाद यह फोन में अपने आप याद रहेगा',
+          search_ph: 'जैसे 1035 या 10 अंकों का नंबर',
+          search_btn: 'लाइव देखें',
+          change_btn: 'दूसरा नंबर देखें',
+          loading: 'ऑर्डर खोजा जा रहा है...',
+          not_found: 'इस नंबर का कोई चालू ऑर्डर नहीं मिला। सही टोकन नंबर चेक करें।',
+          remembered_tag: '📌 फोन में याद रखा गया नंबर',
+          wait_msg: (n, mins) => (n > 0 ? 'आपसे पहले <strong>' + n + '</strong> ऑर्डर हैं — लगभग <strong>~' + mins + ' मिनट</strong> लगेंगे' : 'अब आपका ही नंबर है — थोड़ी ही देर में शुरू होगा'),
+          proc_msg: (mins) => 'आपका आटा <strong>अभी पिस रहा है</strong> — लगभग <strong>~' + mins + ' मिनट</strong>',
+          done_msg: 'आपका आटा <strong>तैयार है!</strong> दुकान से ले जाइए ✅',
+          deliv_msg: 'ऑर्डर मिल गया है — धन्यवाद! 🙏',
+          wait_lbl: 'वेटिंग में',
+          proc_lbl: 'पिस रहा है',
+          done_lbl: 'तैयार है',
+          deliv_lbl: 'मिल गया',
+          board_title: 'दुकान का लाइव टोकन बोर्ड',
+          live_lbl: 'लाइव',
+          empty_board: 'अभी कोई ऑर्डर नहीं है',
+          bk_title: '📅 टाइम स्लॉट बुकिंग (प्रिव्यू)',
+          readonly_badge: 'सिर्फ देखें',
+          bk_note: 'ट्रायल में आज के स्लॉट सिर्फ देखने के लिए हैं (असली बुकिंग लिस्ट में कुछ भी सेव नहीं होगा)।',
+          bk_closed: 'अभी बुकिंग बंद है।',
+          bk_open_live: 'असली बुकिंग पेज खोलें →',
+          bk_left: (n) => n + ' खाली',
+          bk_full: 'भर गया',
+          top_title: '🏆 टॉप 10 ग्राहक रैंकिंग',
+          top_empty: 'अभी रैंकिंग उपलब्ध नहीं है।',
+          share_hint: 'दोस्तों को लाइव ट्रैकिंग लिंक भेजें',
+          copy_btn: '📋 कॉपी',
+          copied: 'लिंक कॉपी हो गई!',
+          dismiss: 'ठीक है',
+          ready_alert: (tok) => '✅ टोकन #' + tok + ' — आपका आटा तैयार है! दुकान से ले जाइए',
+          test_alert_msg: '✅ टेस्ट अलर्ट — ऑर्डर तैयार होते ही इसी तरह घंटी और वाइब्रेशन आएगा!',
+          footer_txt: 'ट्रायल प्रिव्यू पेज — लाइव कस्टमर डेटा सुरक्षित है (सिर्फ पढ़ने के लिए)',
+          quick_try: 'जल्दी देखने के लिए चालू टोकन:',
+          notify_hint: '🔔 यह पेज खुला रखेंगे तो तैयार होते ही घंटी बजेगी'
+        }
+      };
+
+      let lang = 'gu';
+      try { const l = localStorage.getItem(LANG_KEY); if (l === 'hi' || l === 'gu') lang = l; } catch (e) {}
+      let activeTab = 'my';
+      let shopInfo = { name: 'બિસ્મિલ્લાહ ફ્લોર મિલ', phone: '', topCustomers: [] };
+      let publicOrders = [];
+      let savedQuery = '';
+      try { savedQuery = localStorage.getItem(SAVED_Q_KEY) || ''; } catch (e) {}
+      let lookupLoading = false;
+      let lookupResults = null;
+      let lastWatchedStatus = {};
+      let toastTimer = null;
+
+      const t = () => I18N[lang] || I18N.gu;
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      function showToast(msg) {
+        const el = document.getElementById('tp-toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      function playChimeAndVibrate() {
+        try { if (navigator.vibrate) navigator.vibrate([180, 100, 220]); } catch (e) {}
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          const ctx = new Ctx();
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.34);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.14);
+            osc.stop(ctx.currentTime + i * 0.14 + 0.36);
+          });
+        } catch (e) {}
+      }
+
+      function showReadyAlert(text) {
+        const box = document.getElementById('tp-ready-alert');
+        const txt = document.getElementById('tp-ready-alert-text');
+        if (box && txt) {
+          txt.textContent = text;
+          box.classList.remove('hidden');
+        }
+        playChimeAndVibrate();
+      }
+
+      function applyStaticI18n() {
+        const d = t();
+        document.getElementById('tp-banner-text').textContent = d.banner;
+        document.getElementById('btn-test-alert').textContent = d.test_alert;
+        document.getElementById('btn-dismiss-alert').textContent = d.dismiss;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const k = el.getAttribute('data-i18n');
+          if (typeof d[k] === 'string') el.textContent = d[k];
+        });
+        document.querySelectorAll('[data-tp-lang]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-tp-lang') === lang);
+        });
+        const waShare = document.getElementById('tp-wa-share');
+        if (waShare) {
+          const shareMsg = (shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — લાઈવ ઓર્ડર ટ્રેકિંગ:\n' + LIVE_TRACK_URL;
+          waShare.href = 'https://wa.me/?text=' + encodeURIComponent(shareMsg);
+        }
+      }
+
+      function renderHeader() {
+        const d = t();
+        document.getElementById('tp-shop-name').textContent = shopInfo.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
+        const stEl = document.getElementById('tp-shop-status');
+        if (window.MillCloud && window.MillCloud.getShopDetailedStatus) {
+          const st = window.MillCloud.getShopDetailedStatus(shopInfo);
+          stEl.textContent = (st.isOpen ? d.open_now : d.closed_now) + (st.todayText ? ' • ' + st.todayText : '');
+          stEl.style.color = st.isOpen ? 'var(--success)' : 'var(--error)';
+        } else {
+          stEl.textContent = d.open_now;
+        }
+        const rawPhone = String(shopInfo.phone || '').replace(/\D/g, '');
+        const waPhone = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
+        const bar = document.getElementById('tp-contact-bar');
+        if (rawPhone.length >= 10) {
+          bar.innerHTML =
+            '<a class="tp-contact-btn" href="tel:' + esc(rawPhone) + '">' + d.call_btn + '</a>' +
+            '<a class="tp-contact-btn wa" target="_blank" rel="noopener" href="https://wa.me/' + esc(waPhone) + '?text=' + encodeURIComponent('નમસ્તે ' + (shopInfo.name || '') + ' — મારા ઓર્ડર વિશે પૂછવું હતું.') + '">' + d.wa_btn + '</a>';
+        } else {
+          bar.innerHTML =
+            '<button type="button" class="tp-contact-btn" data-no-phone="1">' + d.call_btn + '</button>' +
+            '<button type="button" class="tp-contact-btn wa" data-no-phone="1">' + d.wa_btn + '</button>';
+        }
+      }
+
+      function getStatusMeta(status) {
+        const d = t();
+        if (status === 'processing') return { lbl: d.proc_lbl, cls: 'soft-primary', ico: '🔄', hero: 'processing' };
+        if (status === 'completed') return { lbl: d.done_lbl, cls: 'soft-success', ico: '✅', hero: 'completed' };
+        if (status === 'delivered') return { lbl: d.deliv_lbl, cls: 'surface-muted', ico: '🙏', hero: 'delivered' };
+        return { lbl: d.wait_lbl, cls: 'soft-warning', ico: '⏳', hero: 'waiting' };
+      }
+
+      function findMatchesLocal(q) {
+        const clean = String(q || '').replace(/^#/, '').trim();
+        if (!clean) return [];
+        const digits = clean.replace(/\D/g, '');
+        return publicOrders.filter(o => String(o.billNumber) === clean || (digits && String(o.billNumber) === digits));
+      }
+
+      function renderMyOrder() {
+        const box = document.getElementById('tp-my-card');
+        const d = t();
+        if (!savedQuery) {
+          const sampleTokens = publicOrders
+            .filter(o => o.status === 'processing' || o.status === 'waiting' || o.status === 'completed')
+            .sort((a, b) => a.billNumber - b.billNumber)
+            .slice(0, 5);
+          box.innerHTML =
+            '<div class="text-center space-y-1">' +
+            '  <h2 class="text-lg font-extrabold">' + d.search_title + '</h2>' +
+            '  <p class="text-xs text-[var(--muted-foreground)]">' + d.search_sub + '</p>' +
+            '</div>' +
+            '<form id="tp-search-form" class="space-y-2.5">' +
+            '  <input id="tp-q-input" type="text" inputmode="numeric" class="app-input app-input-lg text-center tabular-nums" placeholder="' + esc(d.search_ph) + '" />' +
+            '  <button type="submit" class="app-btn-primary w-full" style="min-height:50px;font-size:1rem;">' + d.search_btn + '</button>' +
+            '</form>' +
+            (sampleTokens.length
+              ? '<div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">' +
+                  '<div class="text-[11px] font-bold text-[var(--muted-foreground)] text-center">' + d.quick_try + '</div>' +
+                  '<div class="flex flex-wrap justify-center gap-1.5">' +
+                  sampleTokens.map(o => '<button type="button" class="qty-chip tabular-nums" data-tp-pick="' + o.billNumber + '">#' + o.billNumber + '</button>').join('') +
+                  '</div>' +
+                '</div>'
+              : '');
+          return;
+        }
+
+        const localMatches = findMatchesLocal(savedQuery);
+        const matches = (lookupResults && lookupResults.length) ? lookupResults : localMatches;
+
+        if (lookupLoading && matches.length === 0) {
+          box.innerHTML = '<div class="text-center py-6 text-sm font-bold text-[var(--muted-foreground)]">' + d.loading + '</div>';
+          return;
+        }
+
+        if (matches.length === 0) {
+          box.innerHTML =
+            '<div class="text-center space-y-3 py-3">' +
+            '  <div class="text-3xl">🔍</div>' +
+            '  <div class="font-bold text-sm">' + d.not_found + ' (' + esc(savedQuery) + ')</div>' +
+            '  <button type="button" class="app-btn-secondary w-full" id="tp-btn-change">' + d.change_btn + '</button>' +
+            '</div>';
+          return;
+        }
+
+        // Check transition -> completed for live ready alert!
+        matches.forEach(o => {
+          const prev = lastWatchedStatus[o.billNumber];
+          if (prev && prev !== 'completed' && prev !== 'delivered' && o.status === 'completed') {
+            showReadyAlert(d.ready_alert(o.billNumber));
+          }
+          lastWatchedStatus[o.billNumber] = o.status;
+        });
+
+        box.innerHTML =
+          '<div class="flex items-center justify-between gap-2 text-xs">' +
+          '  <span class="font-bold text-[var(--muted-foreground)]">' + d.remembered_tag + '</span>' +
+          '  <button type="button" id="tp-btn-change" class="underline font-bold text-[var(--primary)] cursor-pointer">' + d.change_btn + '</button>' +
+          '</div>' +
+          matches.slice(0, 3).map(o => {
+            const st = o.status || 'waiting';
+            const m = getStatusMeta(st);
+            const ahead = st === 'waiting'
+              ? publicOrders.filter(x => x.status === 'processing').length + publicOrders.filter(x => x.status === 'waiting' && x.billNumber < o.billNumber).length
+              : 0;
+            const mins = Math.max(5, Number(o.etaMins) || 15);
+            const simpleLine = st === 'waiting'
+              ? d.wait_msg(ahead, mins)
+              : st === 'processing'
+                ? d.proc_msg(mins)
+                : st === 'completed'
+                  ? d.done_msg
+                  : d.deliv_msg;
+            return (
+              '<div class="tp-status-hero ' + m.hero + ' space-y-2.5">' +
+              '  <div class="text-4xl leading-none">' + m.ico + '</div>' +
+              '  <div class="text-2xl font-extrabold tabular-nums">#' + o.billNumber + (o.shortName ? ' • ' + esc(o.shortName) : '') + '</div>' +
+              '  <div class="text-sm sm:text-base font-bold leading-snug">' + simpleLine + '</div>' +
+              '  <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold ' + m.cls + '">' + m.lbl + '</span>' +
+              '</div>'
+            );
+          }).join('') +
+          '<div class="text-center text-[11px] font-semibold text-[var(--muted-foreground)]">' + d.notify_hint + '</div>';
+      }
+
+      function renderBoard() {
+        const body = document.getElementById('tp-board-body');
+        const d = t();
+        const groups = [
+          { key: 'processing', title: '🔄 ' + d.proc_lbl, list: publicOrders.filter(o => o.status === 'processing').sort((a, b) => a.billNumber - b.billNumber), cls: 'soft-primary' },
+          { key: 'waiting', title: '⏳ ' + d.wait_lbl, list: publicOrders.filter(o => o.status === 'waiting').sort((a, b) => a.billNumber - b.billNumber), cls: 'soft-warning' },
+          { key: 'completed', title: '✅ ' + d.done_lbl, list: publicOrders.filter(o => o.status === 'completed').sort((a, b) => b.billNumber - a.billNumber).slice(0, 12), cls: 'soft-success' }
+        ];
+        const total = groups.reduce((s, g) => s + g.list.length, 0);
+        if (!total) {
+          body.innerHTML = '<div class="text-center py-6 text-sm text-[var(--muted-foreground)]">' + d.empty_board + '</div>';
+          return;
+        }
+        body.innerHTML = groups.map(g => (
+          '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">' +
+          '  <div class="flex items-center justify-between text-xs font-extrabold">' +
+          '    <span>' + g.title + '</span><span class="px-2 py-0.5 rounded-full ' + g.cls + ' tabular-nums">' + g.list.length + '</span>' +
+          '  </div>' +
+          (g.list.length
+            ? '<div class="flex flex-wrap gap-1.5">' + g.list.map(o =>
+                '<button type="button" data-tp-pick="' + o.billNumber + '" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-extrabold tabular-nums">#' + o.billNumber + (o.shortName ? ' ' + esc(o.shortName) : '') + '</button>'
+              ).join('') + '</div>'
+            : '<div class="text-xs text-[var(--muted-foreground)]">—</div>') +
+          '</div>'
+        )).join('');
+      }
+
+      function renderBookingPreview() {
+        const d = t();
+        document.getElementById('tp-bk-note').textContent = d.bk_note;
+        const grid = document.getElementById('tp-bk-slots');
+        if (!window.MillCloud || !window.MillCloud.buildHourlyBookingSlots) { grid.innerHTML = ''; return; }
+        const enabled = shopInfo.bookingEnabled !== false;
+        if (!enabled) {
+          grid.innerHTML = '<div class="col-span-2 sm:col-span-3 text-center text-xs font-bold text-[var(--muted-foreground)] py-4">' + d.bk_closed + '</div>';
+          return;
+        }
+        const now = new Date();
+        const iso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        const slots = window.MillCloud.buildHourlyBookingSlots(shopInfo, iso, shopInfo.bookingSlotCounts || {}, now);
+        if (!slots.length) {
+          grid.innerHTML = '<div class="col-span-2 sm:col-span-3 text-center text-xs text-[var(--muted-foreground)] py-4">' + d.bk_closed + '</div>';
+          return;
+        }
+        grid.innerHTML = slots.slice(0, 6).map(s => (
+          '<div class="booking-slot-btn" style="cursor:default;opacity:' + (s.full ? '0.55' : '1') + ';">' +
+          '  <span class="booking-slot-time">' + esc(s.label) + '</span>' +
+          '  <span class="booking-slot-left">' + (s.full ? d.bk_full : d.bk_left(s.remaining)) + '</span>' +
+          '</div>'
+        )).join('');
+      }
+
+      function renderTop10() {
+        const el = document.getElementById('tp-top-list');
+        const d = t();
+        const list = Array.isArray(shopInfo.topCustomers) ? shopInfo.topCustomers : [];
+        if (!list.length) {
+          el.innerHTML = '<div class="text-center py-6 text-sm text-[var(--muted-foreground)]">' + d.top_empty + '</div>';
+          return;
+        }
+        const medals = ['🥇', '🥈', '🥉'];
+        el.innerHTML = list.slice(0, 10).map((c, idx) => (
+          '<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-muted border border-[var(--card-border)] text-sm">' +
+          '  <div class="flex items-center gap-2 min-w-0"><span class="font-extrabold w-6 text-center">' + (medals[idx] || (idx + 1)) + '</span><span class="font-bold truncate">' + esc(c.name || c.shortName || '—') + '</span></div>' +
+          '  <span class="font-extrabold tabular-nums text-[var(--primary)] shrink-0">' + (Number(c.totalKg || c.kg || 0)).toFixed(1).replace(/\.0$/, '') + ' kg</span>' +
+          '</div>'
+        )).join('');
+      }
+
+      function renderAll() {
+        applyStaticI18n();
+        renderHeader();
+        renderMyOrder();
+        renderBoard();
+        renderBookingPreview();
+        renderTop10();
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        ['my', 'board', 'booking', 'top'].forEach(k => {
+          document.getElementById('tp-view-' + k).classList.toggle('hidden', k !== tab);
+        });
+        document.querySelectorAll('[data-tp-tab]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-tp-tab') === tab);
+        });
+      }
+
+      async function doSearch(q) {
+        savedQuery = String(q || '').replace(/^#/, '').trim();
+        lookupResults = null;
+        if (savedQuery) {
+          try { localStorage.setItem(SAVED_Q_KEY, savedQuery); } catch (e) {}
+          lookupLoading = true;
+          renderMyOrder();
+          if (window.MillCloud && window.MillCloud.lookupPublicOrder) {
+            try {
+              const res = await window.MillCloud.lookupPublicOrder(savedQuery);
+              lookupResults = Array.isArray(res) ? res : (res ? [res] : []);
+            } catch (e) { lookupResults = null; }
+          }
+          lookupLoading = false;
+        } else {
+          try { localStorage.removeItem(SAVED_Q_KEY); } catch (e) {}
+        }
+        renderMyOrder();
+      }
+
+      // Theme init
+      const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      document.getElementById('btn-theme-toggle').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        const dark = !document.documentElement.classList.contains('dark');
+        document.documentElement.classList.toggle('dark', dark);
+        localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
+        document.getElementById('btn-theme-toggle').textContent = dark ? '☀️' : '🌙';
+      });
+
+      // Events
+      document.querySelectorAll('[data-tp-lang]').forEach(b => b.addEventListener('click', () => {
+        lang = b.getAttribute('data-tp-lang');
+        try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+        renderAll();
+      }));
+      document.querySelectorAll('[data-tp-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.getAttribute('data-tp-tab'))));
+      document.getElementById('btn-test-alert').addEventListener('click', () => showReadyAlert(t().test_alert_msg));
+      document.getElementById('btn-dismiss-alert').addEventListener('click', () => document.getElementById('tp-ready-alert').classList.add('hidden'));
+      document.getElementById('tp-contact-bar').addEventListener('click', (e) => {
+        if (e.target.closest('[data-no-phone]')) showToast(t().no_phone);
+      });
+      document.getElementById('tp-copy-link').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(LIVE_TRACK_URL).then(() => showToast(t().copied)).catch(() => showToast(LIVE_TRACK_URL));
+        } else showToast(LIVE_TRACK_URL);
+      });
+      document.addEventListener('click', (e) => {
+        const pick = e.target.closest('[data-tp-pick]');
+        if (pick) {
+          switchTab('my');
+          doSearch(pick.getAttribute('data-tp-pick'));
+          return;
+        }
+        if (e.target.closest('#tp-btn-change')) {
+          savedQuery = '';
+          lookupResults = null;
+          try { localStorage.removeItem(SAVED_Q_KEY); } catch (err) {}
+          renderMyOrder();
+        }
+      });
+      document.addEventListener('submit', (e) => {
+        if (e.target && e.target.id === 'tp-search-form') {
+          e.preventDefault();
+          const inp = document.getElementById('tp-q-input');
+          if (inp && inp.value.trim()) doSearch(inp.value.trim());
+        }
+      });
+
+      renderAll();
+
+      async function bootCloud() {
+        if (!window.MillCloud || !window.MillCloud.isConfigured()) return;
+        try {
+          await window.MillCloud.init();
+          window.MillCloud.startPublicListeners({
+            onPublicShop: (info) => {
+              shopInfo = Object.assign(shopInfo, info || {});
+              renderAll();
+            },
+            onPublicOrders: (orders) => {
+              publicOrders = orders || [];
+              renderMyOrder();
+              renderBoard();
+            },
+            onError: () => {}
+          });
+          if (savedQuery) doSearch(savedQuery);
+        } catch (e) {}
+      }
+      bootCloud();
+    })();
+  </script>
+</body>
+</html>
