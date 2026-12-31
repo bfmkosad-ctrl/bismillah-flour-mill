@@ -1309,6 +1309,54 @@ table { border-spacing: 0; }
   color: var(--warning);
 }
 
+/* 7-Segment scanner controls */
+.scale-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.scale-mode-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 32px;
+  padding: 0.22rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1.5px solid var(--border);
+  background-color: var(--content);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.scale-mode-chip.active {
+  background-color: color-mix(in srgb, var(--primary) 14%, var(--card));
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.scan-viewport video {
+  transform-origin: center center;
+  transition: transform 90ms linear;
+}
+.scale-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.2rem 0.35rem;
+}
+.scale-debug-canvas {
+  display: block;
+  width: 100%;
+  max-height: 112px;
+  object-fit: contain;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  background: #fafafa;
+}
+
 
 
 
