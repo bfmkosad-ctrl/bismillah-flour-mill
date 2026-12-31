@@ -151,6 +151,13 @@
       <!-- TAB 1: NEW BILL + LIVE TOKEN -->
       <section id="view-billing" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div id="auto-queue-bar" class="lg:col-span-12 aq-bar idle"></div>
+        <div id="edit-bill-banner" class="hidden lg:col-span-12 rounded-2xl soft-warning border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" style="border-color:color-mix(in srgb,var(--warning) 45%,transparent);">
+          <div class="min-w-0">
+            <div id="edit-bill-banner-title" class="text-sm font-extrabold">✏️ બિલ સુધારો મોડ ચાલુ છે</div>
+            <div class="text-xs opacity-90">જરૂરી ફેરફાર કરીને નીચે <strong>"સુધારો સેવ કરો"</strong> દબાવો (એ જ ટોકન નંબર રહેશે)</div>
+          </div>
+          <button id="btn-cancel-edit-bill" type="button" class="app-btn-secondary text-xs shrink-0" style="min-height:36px;padding:0.35rem 0.85rem;">✕ સુધારો રદ કરો</button>
+        </div>
         <div class="lg:col-span-8 space-y-4">
 
           <!-- Customer Selection -->
@@ -159,8 +166,8 @@
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-lg" aria-hidden="true">🎫</span>
                 <div class="min-w-0">
-                  <div class="text-[11px] font-bold uppercase tracking-wide opacity-85">આગામી બિલ / ટોકન નંબર</div>
-                  <div class="text-xs opacity-80 truncate">આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે</div>
+                  <div id="next-token-banner-title" class="text-[11px] font-bold uppercase tracking-wide opacity-85">આગામી બિલ / ટોકન નંબર</div>
+                  <div id="next-token-banner-sub" class="text-xs opacity-80 truncate">આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે</div>
                 </div>
               </div>
               <div class="font-extrabold tabular-nums shrink-0 px-3 py-1 rounded-xl bg-[var(--card)] text-[var(--primary)] border border-[var(--border)]" style="font-size:1.45rem;line-height:1.15;" data-next-token-label>#1005</div>
@@ -903,9 +910,10 @@
         <button id="btn-print-receipt" type="button" class="app-btn-primary">પ્રિન્ટ કરો</button>
         <button id="btn-copy-whatsapp" type="button" class="app-btn-secondary">વોટ્સએપ કોપી</button>
       </div>
-      <button id="btn-open-live-from-receipt" type="button" class="no-print app-btn-secondary w-full">
-        ગ્રાહક લાઈવ ટ્રેકિંગમાં જુઓ →
-      </button>
+      <div class="no-print grid grid-cols-2 gap-2">
+        <button id="btn-edit-from-receipt" type="button" class="app-btn-secondary">✏️ બિલ સુધારો</button>
+        <button id="btn-open-live-from-receipt" type="button" class="app-btn-secondary">લાઈવ ટ્રેકિંગ →</button>
+      </div>
     </div>
   </div>
 
@@ -1225,6 +1233,7 @@
       let statusManuallyEdited = false;
       let trackedQuery = '1002';
       let activeReceiptBillId = null;
+      let editingBillId = null;
       let confirmCallback = null;
       let toastTimer = null;
       let draftRows = [createDraftRow(state.rates[0])];
@@ -1479,10 +1488,16 @@
           bkBadge.textContent = String(pendingBks);
           bkBadge.classList.toggle('hidden', pendingBks === 0);
         }
-        document.getElementById('bill-number-badge').textContent = 'બિલ / ટોકન #' + state.nextBillNumber;
+        const editingObj = editingBillId ? state.bills.find(x => x.id === editingBillId) : null;
+        const shownTok = editingObj ? editingObj.billNumber : state.nextBillNumber;
+        document.getElementById('bill-number-badge').textContent = (editingObj ? 'સુધારો ટોકન #' : 'બિલ / ટોકન #') + shownTok;
         document.querySelectorAll('[data-next-token-label]').forEach(el => {
-          el.textContent = '#' + state.nextBillNumber;
+          el.textContent = '#' + shownTok;
         });
+        const tokTitleEl = document.getElementById('next-token-banner-title');
+        const tokSubEl = document.getElementById('next-token-banner-sub');
+        if (tokTitleEl) tokTitleEl.textContent = editingObj ? 'સુધારી રહેલું બિલ / ટોકન નંબર' : 'આગામી બિલ / ટોકન નંબર';
+        if (tokSubEl) tokSubEl.textContent = editingObj ? 'એ જ ટોકન નંબર રહેશે — ફેરફાર કરીને સુધારો સેવ કરો' : 'આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે';
         renderAutoQueueBar();
       }
 
@@ -1670,11 +1685,15 @@
           const tareInfo = round3(c.tareWeight) > 0 ? ('ડબ્બાનું વજન: ' + formatKg(c.tareWeight) + ' કિલો (આપોઆપ બાદ)') : '';
           document.getElementById('sel-cust-meta').textContent = [c.phone ? 'મો: ' + c.phone : '', tareInfo, c.address, c.note].filter(Boolean).join(' • ') || 'નિયમિત ગ્રાહક';
           const pill = document.getElementById('sel-cust-balance-pill');
-          if (s.balance > 0) {
+          const editingObj = editingBillId ? state.bills.find(x => x.id === editingBillId) : null;
+          const prevBal = (editingObj && editingObj.customerId === cid)
+            ? Math.max(0, round2(editingObj.prevBalanceAtBill || 0))
+            : s.balance;
+          if (prevBal > 0) {
             pill.className = 'px-3 py-1 rounded-full text-xs font-bold tabular-nums soft-error';
-            pill.textContent = 'અગાઉની બાકી: ' + formatINR(s.balance);
+            pill.textContent = 'અગાઉની બાકી: ' + formatINR(prevBal);
             prevBox.classList.remove('hidden');
-            document.getElementById('sum-prev-balance-label').textContent = formatINR(s.balance);
+            document.getElementById('sum-prev-balance-label').textContent = formatINR(prevBal);
           } else {
             pill.className = 'px-3 py-1 rounded-full text-xs font-bold tabular-nums soft-success';
             pill.textContent = 'કોઈ બાકી નથી';
@@ -1823,7 +1842,10 @@
         const currentTotal = ceilRupee(rawCurrentTotal);
         const roundOff = round2(currentTotal - rawCurrentTotal);
         const cid = document.getElementById('bill-customer-select').value;
-        const prevBalance = cid ? getCustomerStats(cid).balance : 0;
+        const editingObj = editingBillId ? state.bills.find(x => x.id === editingBillId) : null;
+        const prevBalance = (editingObj && cid && editingObj.customerId === cid)
+          ? Math.max(0, round2(editingObj.prevBalanceAtBill || 0))
+          : (cid ? getCustomerStats(cid).balance : 0);
         const includePrev = Boolean(cid && prevBalance > 0 && document.getElementById('toggle-include-prev').checked);
         const grandTotal = ceilRupee(includePrev ? round2(currentTotal + prevBalance) : currentTotal);
         return { subtotal, extra, discount, rawCurrentTotal, roundOff, currentTotal, prevBalance, includePrev, grandTotal, totalQty: round3(totalQty), totalGross: round3(totalGross), totalTare: round3(totalTare) };
@@ -1893,7 +1915,79 @@
         updateBillSummary();
       }
 
+      function syncEditModeUI() {
+        const banner = document.getElementById('edit-bill-banner');
+        const bannerTitle = document.getElementById('edit-bill-banner-title');
+        const savePrintBtn = document.getElementById('btn-save-and-print');
+        const saveOnlyBtn = document.getElementById('btn-save-only');
+        const editingObj = editingBillId ? state.bills.find(x => x.id === editingBillId) : null;
+        if (banner) banner.classList.toggle('hidden', !editingObj);
+        if (editingObj && bannerTitle) {
+          bannerTitle.textContent = '✏️ બિલ / ટોકન #' + editingObj.billNumber + ' (' + (editingObj.customerName || 'ગ્રાહક') + ') સુધારી રહ્યા છો';
+        }
+        if (savePrintBtn) {
+          savePrintBtn.innerHTML = editingObj
+            ? '✓ સુધારો સેવ કરો અને રસીદ જુઓ'
+            : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1 2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg> બિલ સેવ કરો, ટોકન આપો અને રસીદ જુઓ';
+        }
+        if (saveOnlyBtn) {
+          saveOnlyBtn.textContent = editingObj
+            ? '✓ ફક્ત સુધારો સેવ કરો'
+            : 'ફક્ત સેવ કરો (લાઈવ બોર્ડમાં મોકલો)';
+        }
+      }
+
+      function startEditBill(billId) {
+        const b = state.bills.find(x => x.id === billId);
+        if (!b) return;
+        editingBillId = b.id;
+        switchAdminTab('billing');
+        renderCustomerDropdown(b.customerId || '');
+        document.getElementById('bill-customer-select').value = b.customerId || '';
+        document.getElementById('walkin-name').value = b.customerId ? '' : (b.customerName === 'રોકડ ગ્રાહક' ? '' : (b.customerName || ''));
+        document.getElementById('walkin-phone').value = b.customerId ? '' : (b.customerPhone || '');
+        document.getElementById('walkin-save-customer').checked = false;
+        document.getElementById('bill-date').value = b.date || getTodayISO();
+        document.getElementById('bill-extra-charge').value = b.extraCharge > 0 ? String(b.extraCharge) : '';
+        document.getElementById('bill-discount').value = b.discount > 0 ? String(b.discount) : '';
+        document.getElementById('bill-note').value = b.note || '';
+        document.getElementById('bill-live-status').value = b.status || 'waiting';
+        document.getElementById('bill-eta-mins').value = String(b.etaMins || 20);
+        document.getElementById('toggle-include-prev').checked = Boolean(b.includedPrevBalance);
+        statusManuallyEdited = true;
+        etaManuallyEdited = true;
+
+        draftRows = (Array.isArray(b.items) && b.items.length > 0)
+          ? b.items.map(it => ({
+              rowId: uid('r'),
+              rateId: it.rateId || 'custom',
+              name: it.name || '',
+              unit: it.unit || 'કિલો',
+              qty: String(round3(it.grossQty !== undefined && it.grossQty > 0 ? it.grossQty : it.qty)),
+              tareQty: round3(it.tareQty) > 0 ? String(round3(it.tareQty)) : '',
+              rate: String(it.rate !== undefined ? it.rate : '')
+            }))
+          : [createDraftRow(state.rates[0])];
+
+        const totalPaid = round2((Number(b.paidOnBill) || 0) + (Number(b.settledOldOnBill) || 0));
+        document.getElementById('bill-paid-amount').value = totalPaid > 0 ? String(totalPaid) : (b.paymentMode === 'udhaar' ? '0' : '');
+        currentPaymentMode = b.paymentMode || 'none';
+        paidManuallyEdited = true;
+        document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-pay-mode') === currentPaymentMode);
+        });
+
+        updateSelectedCustomerUI();
+        renderBillItems();
+        updateBillSummary();
+        syncEditModeUI();
+        renderHeader();
+        showToast('✏️ બિલ #' + b.billNumber + ' સુધારવા માટે ખુલ્યું');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
       function resetBillForm() {
+        editingBillId = null;
         draftRows = [createDraftRow(state.rates[0])];
         document.getElementById('bill-customer-select').value = '';
         document.getElementById('walkin-name').value = '';
@@ -1910,11 +2004,13 @@
         paidManuallyEdited = false;
         etaManuallyEdited = false;
         statusManuallyEdited = false;
+        syncEditModeUI();
         syncBillStatusDefault();
         document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.classList.remove('active'));
         updateSelectedCustomerUI();
         renderBillItems();
         updateBillSummary();
+        renderHeader();
       }
 
       function saveCurrentBill(openReceipt) {
@@ -1969,9 +2065,13 @@
         else if (billDue > 0.01 && paidOnBill > 0) storedMode = 'partial';
         else if (billDue > 0.01 && paidOnBill === 0) storedMode = 'udhaar';
 
-        const billNumber = state.nextBillNumber++;
+        const existingIdx = editingBillId ? state.bills.findIndex(x => x.id === editingBillId) : -1;
+        const existingBill = existingIdx >= 0 ? state.bills[existingIdx] : null;
+        const isEdit = Boolean(existingBill);
+
+        const billNumber = isEdit ? existingBill.billNumber : state.nextBillNumber++;
         const billDate = document.getElementById('bill-date').value || getTodayISO();
-        const usedAutoQueue = isAutoQueueOn() && !statusManuallyEdited;
+        const usedAutoQueue = !isEdit && isAutoQueueOn() && !statusManuallyEdited;
         const status = usedAutoQueue
           ? (getCurrentProcessingBill() ? 'waiting' : 'processing')
           : (document.getElementById('bill-live-status').value || 'waiting');
@@ -1979,10 +2079,10 @@
         const ts = nowISO();
 
         const bill = {
-          id: uid('bill'),
+          id: isEdit ? existingBill.id : uid('bill'),
           billNumber,
           date: billDate,
-          createdAt: ts,
+          createdAt: isEdit ? (existingBill.createdAt || ts) : ts,
           customerId: customer ? customer.id : null,
           customerName: custName,
           customerPhone: custPhone,
@@ -2000,18 +2100,47 @@
           paymentMode: storedMode,
           status,
           etaMins,
-          waitingAt: ts,
-          processingAt: (status === 'processing' || status === 'completed' || status === 'delivered') ? ts : null,
-          completedAt: (status === 'completed' || status === 'delivered') ? ts : null,
-          deliveredAt: status === 'delivered' ? ts : null,
+          waitingAt: isEdit ? (existingBill.waitingAt || ts) : ts,
+          processingAt: isEdit
+            ? ((status === 'processing' || status === 'completed' || status === 'delivered') ? (existingBill.processingAt || ts) : null)
+            : ((status === 'processing' || status === 'completed' || status === 'delivered') ? ts : null),
+          completedAt: isEdit
+            ? ((status === 'completed' || status === 'delivered') ? (existingBill.completedAt || ts) : null)
+            : ((status === 'completed' || status === 'delivered') ? ts : null),
+          deliveredAt: isEdit
+            ? (status === 'delivered' ? (existingBill.deliveredAt || ts) : null)
+            : (status === 'delivered' ? ts : null),
           updatedAt: ts,
           note: document.getElementById('bill-note').value.trim()
         };
 
-        state.bills.unshift(bill);
+        if (isEdit) {
+          state.bills[existingIdx] = bill;
+        } else {
+          state.bills.unshift(bill);
+        }
 
         let settledPaymentObj = null;
-        if (customer && settledOldOnBill > 0) {
+        if (isEdit) {
+          const oldPayIdx = state.payments.findIndex(p => p.billId === bill.id && String(p.note || '').includes('અગાઉની બાકી જમા'));
+          if (customer && settledOldOnBill > 0) {
+            settledPaymentObj = {
+              id: oldPayIdx >= 0 ? state.payments[oldPayIdx].id : uid('pay'),
+              customerId: customer.id,
+              billId: bill.id,
+              date: billDate,
+              createdAt: oldPayIdx >= 0 ? (state.payments[oldPayIdx].createdAt || ts) : ts,
+              amount: settledOldOnBill,
+              mode: currentPaymentMode === 'online' ? 'ઓનલાઇન / UPI' : 'રોકડ',
+              note: 'અગાઉની બાકી જમા (બિલ #' + billNumber + ' સાથે)'
+            };
+            if (oldPayIdx >= 0) state.payments[oldPayIdx] = settledPaymentObj;
+            else state.payments.unshift(settledPaymentObj);
+          } else if (oldPayIdx >= 0) {
+            settledPaymentObj = Object.assign({}, state.payments[oldPayIdx], { amount: 0 });
+            state.payments.splice(oldPayIdx, 1);
+          }
+        } else if (customer && settledOldOnBill > 0) {
           settledPaymentObj = {
             id: uid('pay'),
             customerId: customer.id,
@@ -2028,10 +2157,12 @@
         trackedQuery = String(billNumber);
         saveState(true);
         if (isCloudAdmin()) {
-          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'બિલ Cloud સેવ ભૂલ');
+          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, isEdit ? null : state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), isEdit ? 'બિલ સુધારો Cloud ભૂલ' : 'બિલ Cloud સેવ ભૂલ');
         }
-        renderHeader();
-        if (usedAutoQueue && status === 'processing') {
+        resetBillForm();
+        if (isEdit) {
+          showToast('✓ બિલ / ટોકન #' + billNumber + ' સુધારાઈ ગયું!');
+        } else if (usedAutoQueue && status === 'processing') {
           showToast('બિલ #' + billNumber + ' સેવ → 🔄 આપોઆપ પ્રોસેસિંગમાં શરૂ!');
         } else if (usedAutoQueue && status === 'waiting') {
           const wPos = getWaitingQueue().findIndex(x => x.id === bill.id) + 1;
@@ -2039,7 +2170,9 @@
         } else {
           showToast('બિલ / ટોકન #' + billNumber + ' સેવ થઈ ગયું!');
         }
-        resetBillForm();
+        if (adminTab === 'history') renderHistory();
+        if (adminTab === 'tracker') renderAdminOrders();
+        if (adminTab === 'customers') renderCustomers();
         if (openReceipt) openReceiptModal(bill.id);
       }
 
@@ -2158,6 +2291,7 @@
                        ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" data-set-status="delivered" data-bill-id="' + b.id + '">📦 ડિલિવર થયું</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="processing" data-bill-id="' + b.id + '">↩ પ્રોસેસિંગ</button>'
                        : '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="completed" data-bill-id="' + b.id + '">↩ તૈયારમાં લાવો</button>') +
             '    <div class="flex items-center gap-1 ml-auto">' +
+            '      <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2" data-bill-edit="' + b.id + '">✏️ સુધારો</button>' +
             '      <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2" data-bill-view="' + b.id + '">રસીદ</button>' +
             '      <button type="button" class="app-btn-ghost text-xs min-h-[34px] py-1 px-2" data-live-track-token="' + b.billNumber + '">લાઈવ</button>' +
             '    </div>' +
@@ -2561,7 +2695,8 @@
             '<td class="py-2.5 px-2 text-right font-bold tabular-nums">' + formatINR(b.currentTotal) + '</td>' +
             '<td class="py-2.5 px-2 text-right tabular-nums text-[var(--success)] font-semibold">' + formatINR(b.paidOnBill) + '</td>' +
             '<td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + ps.cls + '">' + ps.label + '</span></td>' +
-            '<td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button> ' +
+            '<td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-edit="' + b.id + '">✏️ સુધારો</button> ' +
+            '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button> ' +
             (ps.due > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-pay="' + b.id + '">જમા</button> ' : '') +
             '<button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[30px] py-0.5 px-2" data-bill-del="' + b.id + '">દૂર</button></td></tr>';
         });
@@ -2569,7 +2704,7 @@
 
         html += '<div class="md:hidden space-y-2.5">' + bills.map(b => {
           const ps = getBillPayStatus(b), lm = STATUS_META[b.status || 'waiting'];
-          return '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3.5 space-y-2"><div class="flex items-start justify-between gap-2"><div><div class="font-bold">#' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">' + formatDateGU(b.date) + '</div></div><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span></div><div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(getItemsSummary(b)) + '</div><div class="flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-sm"><div>કુલ: <strong class="tabular-nums">' + formatINR(b.currentTotal) + '</strong> <span class="text-xs font-bold ml-1 px-1.5 py-0.5 rounded-full ' + ps.cls + '">' + ps.label + '</span></div><div class="flex gap-1"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button>' + (ps.due > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-pay="' + b.id + '">જમા</button>' : '') + '<button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[30px] py-0.5 px-2" data-bill-del="' + b.id + '">✕</button></div></div></div>';
+          return '<div class="rounded-xl surface-muted border border-[var(--card-border)] p-3.5 space-y-2"><div class="flex items-start justify-between gap-2"><div><div class="font-bold">#' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">' + formatDateGU(b.date) + '</div></div><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span></div><div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(getItemsSummary(b)) + '</div><div class="flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-sm"><div>કુલ: <strong class="tabular-nums">' + formatINR(b.currentTotal) + '</strong> <span class="text-xs font-bold ml-1 px-1.5 py-0.5 rounded-full ' + ps.cls + '">' + ps.label + '</span></div><div class="flex gap-1"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-edit="' + b.id + '">✏️</button><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button>' + (ps.due > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-pay="' + b.id + '">જમા</button>' : '') + '<button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[30px] py-0.5 px-2" data-bill-del="' + b.id + '">✕</button></div></div></div>';
         }).join('') + '</div>';
 
         container.innerHTML = html;
@@ -3266,6 +3401,8 @@
         document.getElementById('bill-paid-amount').addEventListener('input', () => { paidManuallyEdited = true; updateBillSummary(); });
         document.querySelectorAll('.pay-chip[data-pay-mode]').forEach(b => b.addEventListener('click', () => setPaymentMode(b.getAttribute('data-pay-mode'))));
         document.getElementById('btn-reset-bill').addEventListener('click', () => { resetBillForm(); showToast('બિલ ફોર્મ રીસેટ થઈ ગયું'); });
+        const cancelEditBtn = document.getElementById('btn-cancel-edit-bill');
+        if (cancelEditBtn) cancelEditBtn.addEventListener('click', () => { resetBillForm(); showToast('બિલ સુધારો રદ કર્યો'); });
         document.getElementById('btn-save-and-print').addEventListener('click', () => saveCurrentBill(true));
         document.getElementById('btn-save-only').addEventListener('click', () => saveCurrentBill(false));
 
@@ -3284,6 +3421,8 @@
         document.getElementById('admin-orders-container').addEventListener('click', (e) => {
           const stBtn = e.target.closest('[data-set-status]');
           if (stBtn) { updateOrderStatus(stBtn.getAttribute('data-bill-id'), stBtn.getAttribute('data-set-status')); return; }
+          const editBtn = e.target.closest('[data-bill-edit]');
+          if (editBtn) { startEditBill(editBtn.getAttribute('data-bill-edit')); return; }
           const viewBtn = e.target.closest('[data-bill-view]');
           if (viewBtn) { openReceiptModal(viewBtn.getAttribute('data-bill-view')); return; }
           const payBtn = e.target.closest('[data-bill-pay]');
@@ -3453,6 +3592,8 @@
         document.getElementById('history-date-filter').addEventListener('change', renderHistory);
         document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
         document.getElementById('bills-history-container').addEventListener('click', (e) => {
+          const eb = e.target.closest('[data-bill-edit]');
+          if (eb) { startEditBill(eb.getAttribute('data-bill-edit')); return; }
           const vb = e.target.closest('[data-bill-view]');
           if (vb) { openReceiptModal(vb.getAttribute('data-bill-view')); return; }
           const pb = e.target.closest('[data-bill-pay]');
@@ -3466,6 +3607,7 @@
               const linkedPids = state.payments.filter(p => p.billId === bid).map(p => p.id);
               state.bills = state.bills.filter(x => x.id !== bid);
               state.payments = state.payments.filter(p => p.billId !== bid);
+              if (editingBillId === bid) resetBillForm();
               saveState(true);
               if (isCloudAdmin()) cloudSafeRun(window.MillCloud.deleteBill(b, linkedPids, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'બિલ Cloud દૂર ભૂલ');
               renderHeader(); renderHistory(); renderAdminOrders();
@@ -3484,6 +3626,14 @@
             navigator.clipboard.writeText(txt).then(() => showToast('વોટ્સએપ બિલ અને ટોકન કોપી થઈ ગયું!')).catch(() => fallbackCopy(txt));
           } else fallbackCopy(txt);
         });
+        const editReceiptBtn = document.getElementById('btn-edit-from-receipt');
+        if (editReceiptBtn) {
+          editReceiptBtn.addEventListener('click', () => {
+            const bid = activeReceiptBillId;
+            closeModal('receipt-modal');
+            if (bid) startEditBill(bid);
+          });
+        }
         document.getElementById('btn-open-live-from-receipt').addEventListener('click', () => {
           const b = state.bills.find(x => x.id === activeReceiptBillId);
           if (b) trackedQuery = String(b.billNumber);
