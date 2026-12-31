@@ -285,6 +285,7 @@
           <span id="sum-lbl" style="font-size:0.78rem;color:var(--muted);font-weight:700;"></span>
           <strong id="sum-val" style="font-size:1rem;font-variant-numeric:tabular-nums;"></strong>
         </div>
+        <div id="sum-disc" class="hidden" style="font-size:0.8rem;font-weight:800;color:var(--ok);background:var(--ok-soft);border:1px solid #bbf7d0;border-radius:9px;padding:6px 10px;text-align:center;"></div>
         <button id="btn-submit" type="button" class="btn-primary"></button>
       </div>
     </main>
@@ -542,14 +543,24 @@
         if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
         if (selectedPay !== 'upi' && selectedPay !== 'cash') selectedPay = hasUpi ? 'upi' : 'cash';
 
+        const dCfg = config.upiDiscount || {};
+        const upiDiscBadge = (dCfg.enabled && Number(dCfg.value) > 0)
+          ? (dCfg.type === 'percent'
+              ? (lang === 'gu' ? '🎁 ' + dCfg.value + '% છૂટ!' : '🎁 ' + dCfg.value + '% छूट!')
+              : (lang === 'gu' ? '🎁 ₹' + dCfg.value + ' છૂટ!' : '🎁 ₹' + dCfg.value + ' छूट!'))
+          : '';
+        const upiSubText = upiDiscBadge
+          ? (upiDiscBadge + (dCfg.minAmount > 0 ? (lang === 'gu' ? ' (₹' + dCfg.minAmount + '+ પર)' : ' (₹' + dCfg.minAmount + '+ पर)') : ''))
+          : t('payUpiSub');
+
         const methods = [];
-        if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: t('payUpiSub') });
-        methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub') });
+        if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: upiSubText, highlight: Boolean(upiDiscBadge) });
+        methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub'), highlight: false });
 
         $('pay-grid').innerHTML = methods.map((m) =>
           '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
           '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
-          '<div class="pay-sub">' + esc(m.sub) + '</div></button>'
+          '<div class="pay-sub" style="' + (m.highlight ? 'color:var(--ok);font-weight:800;' : '') + '">' + esc(m.sub) + '</div></button>'
         ).join('');
         $('cash-pin-box').classList.toggle('hidden', selectedPay !== 'cash');
 
@@ -562,7 +573,25 @@
         $('phone-count').textContent = phone.length + '/10';
         $('btn-clear-phone').classList.toggle('hidden', phone.length === 0);
         const plan = getSelectedPlan();
-        $('sum-val').textContent = plan ? (selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '')) : t('sumEmpty');
+        const discBox = $('sum-disc');
+        if (!plan) {
+          $('sum-val').textContent = t('sumEmpty');
+          if (discBox) discBox.classList.add('hidden');
+          return;
+        }
+        const di = window.RechargeCore.calcUpiDiscount(config, plan.amount, selectedPay);
+        if (di.discount > 0) {
+          $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + ' → ₹' + di.payableAmount;
+          if (discBox) {
+            discBox.textContent = lang === 'gu'
+              ? ('🎁 UPI ડિસ્કાઉન્ટ: -₹' + di.discount + ' (ફક્ત ₹' + di.payableAmount + ' પે કરવાના)')
+              : ('🎁 UPI डिस्काउंट: -₹' + di.discount + ' (सिर्फ ₹' + di.payableAmount + ' पे करने हैं)');
+            discBox.classList.remove('hidden');
+          }
+        } else {
+          $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
+          if (discBox) discBox.classList.add('hidden');
+        }
       }
 
       function renderActiveCard() {
@@ -583,10 +612,20 @@
         const stIcon = isDone ? '✅' : isCancel ? '❌' : isProc ? '⚡' : '🕒';
         const stText = isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending');
 
+        const discAmt = Math.max(0, Number(activeOrder.discount) || 0);
+        const payAmt = Math.max(1, Number(activeOrder.payableAmount) || Number(activeOrder.amount) || 0);
         const showUpi = activeOrder.payMethod === 'upi' && config.upiId && config.upiId.includes('@') && !isDone && !isCancel;
-        const upiUri = showUpi ? window.RechargeCore.buildUpiUri(config.upiId, config.shopName, activeOrder.amount, activeOrder.token) : '';
+        const upiUri = showUpi ? window.RechargeCore.buildUpiUri(config.upiId, config.shopName, payAmt, activeOrder.token) : '';
         const qrSvg = showUpi && upiUri ? window.RechargeCore.QR.toSvg(upiUri, 180) : '';
         const claimed = claimedMap[activeOrder.token];
+
+        const discBreakdown = discAmt > 0
+          ? '<div class="ok-box" style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:0.8rem;">' +
+              '<span>' + (lang === 'gu' ? 'પ્લાન: ₹' : 'प्लान: ₹') + esc(activeOrder.amount) + '</span>' +
+              '<span>' + (lang === 'gu' ? '🎁 UPI છૂટ: -₹' : '🎁 UPI छूट: -₹') + esc(discAmt) + '</span>' +
+              '<strong>' + (lang === 'gu' ? 'પે કરવાના: ₹' : 'पे करना: ₹') + esc(payAmt) + '</strong>' +
+            '</div>'
+          : '';
 
         card.innerHTML =
           '<div class="token-hdr">' +
@@ -598,6 +637,7 @@
             '</div>' +
             '<button type="button" id="btn-new-req" class="btn-outline">' + esc(t('newBtn')) + '</button>' +
           '</div>' +
+          discBreakdown +
           '<div class="status-line ' + stClass + '"><span>' + stIcon + '</span><span>' + esc(stText) + '</span></div>' +
           (!isCancel ?
             '<div class="steps-row">' +
@@ -609,7 +649,7 @@
             '<div class="qr-wrap">' +
               (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
               '<div style="font-size:0.78rem;color:var(--muted);">' + esc(t('upiScan')) + '<br><strong style="color:var(--text);font-family:monospace;">' + esc(config.upiId) + '</strong></div>' +
-              '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(activeOrder.amount) + ')</a>' +
+              '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(payAmt) + ')</a>' +
               (claimed ?
                 '<div class="warn-box" style="width:100%;text-align:left;">' + esc(t('paidSent')) + (claimed.utr ? ' (UTR: ' + esc(claimed.utr) + ')' : '') + '</div>' :
                 '<div style="width:100%;text-align:left;border-top:1px solid var(--border);padding-top:10px;">' +
@@ -765,7 +805,8 @@
             operator: selectedOp,
             amount: plan.amount,
             planDesc: plan.desc,
-            payMethod: selectedPay
+            payMethod: selectedPay,
+            discountConfig: config.upiDiscount
           });
           if (selectedPay === 'cash') {
             try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}

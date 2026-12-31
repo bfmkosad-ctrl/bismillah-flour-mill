@@ -27,6 +27,13 @@
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     upiId: '',
     soundOn: true,
+    upiDiscount: {
+      enabled: false,
+      type: 'flat',
+      value: 5,
+      minAmount: 100,
+      maxDiscount: 20
+    },
     plans: {
       Jio: [
         { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
@@ -383,12 +390,69 @@
         cat: p.cat === 'data' ? 'data' : 'popular'
       })).filter((p) => p.amount >= 1);
     });
+    const rawDisc = d.upiDiscount && typeof d.upiDiscount === 'object' ? d.upiDiscount : {};
+    const discType = rawDisc.type === 'percent' ? 'percent' : 'flat';
+    const discVal = Math.max(0, Number(rawDisc.value) || 0);
+    const upiDiscount = {
+      enabled: rawDisc.enabled === true,
+      type: discType,
+      value: discType === 'percent' ? Math.min(50, Math.round(discVal * 100) / 100) : Math.min(500, Math.round(discVal)),
+      minAmount: Math.max(0, Math.round(Number(rawDisc.minAmount) || 0)),
+      maxDiscount: Math.max(0, Math.round(Number(rawDisc.maxDiscount) || 0))
+    };
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       upiId: String(d.upiId || '').trim(),
       soundOn: d.soundOn !== false,
+      upiDiscount,
       plans
     };
+  }
+
+  function calcUpiDiscount(cfg, amount, payMethod) {
+    const orig = Math.max(0, Math.round(Number(amount) || 0));
+    const d = cfg && cfg.upiDiscount;
+    if (payMethod !== 'upi' || !d || !d.enabled || orig <= 0) {
+      return { originalAmount: orig, discount: 0, payableAmount: orig };
+    }
+    const minAmt = Math.max(0, Math.round(Number(d.minAmount) || 0));
+    if (orig < minAmt) {
+      return { originalAmount: orig, discount: 0, payableAmount: orig };
+    }
+    let disc = 0;
+    const val = Math.max(0, Number(d.value) || 0);
+    if (d.type === 'percent') {
+      disc = Math.floor((orig * val) / 100);
+      const cap = Math.max(0, Math.round(Number(d.maxDiscount) || 0));
+      if (cap > 0 && disc > cap) disc = cap;
+    } else {
+      disc = Math.round(val);
+    }
+    // Ensure customer always pays at least ₹1
+    disc = Math.max(0, Math.min(disc, Math.max(0, orig - 1)));
+    return { originalAmount: orig, discount: disc, payableAmount: orig - disc };
+  }
+
+  function formatDiscountTag(planDesc, discount, payableAmount) {
+    const clean = String(planDesc || '').replace(/\s*\[UPI -₹\d+ \| PAY ₹\d+\]\s*/g, '').trim();
+    const disc = Math.round(Number(discount) || 0);
+    const pay = Math.round(Number(payableAmount) || 0);
+    if (disc <= 0) return clean.slice(0, 120);
+    const tag = '[UPI -₹' + disc + ' | PAY ₹' + pay + ']';
+    const maxBase = Math.max(0, 120 - tag.length - (clean ? 1 : 0));
+    const base = clean.slice(0, maxBase).trim();
+    return base ? (base + ' ' + tag) : tag;
+  }
+
+  function parseDiscountTag(planDesc, fallbackAmount) {
+    const raw = String(planDesc || '');
+    const m = raw.match(/\[UPI -₹(\d+) \| PAY ₹(\d+)\]/);
+    const orig = Math.max(0, Math.round(Number(fallbackAmount) || 0));
+    const cleanDesc = raw.replace(/\s*\[UPI -₹\d+ \| PAY ₹\d+\]\s*/g, '').trim();
+    if (!m) return { cleanDesc, discount: 0, payableAmount: orig };
+    const disc = Math.max(0, Number(m[1]) || 0);
+    const pay = Math.max(1, Number(m[2]) || Math.max(1, orig - disc));
+    return { cleanDesc, discount: disc, payableAmount: pay };
   }
 
   function buildUpiUri(upiId, shopName, amount, token) {
@@ -526,6 +590,7 @@
       shopName: clean.shopName,
       upiId: clean.upiId,
       soundOn: clean.soundOn,
+      upiDiscount: clean.upiDiscount,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
     });
@@ -541,7 +606,24 @@
     if (amount < 10 || amount > 5000) throw new Error('Invalid amount');
     const payMethod = VALID_PAY_METHODS.includes(payload.payMethod) ? payload.payMethod : 'upi';
     const customerName = '';
-    const planDesc = String(payload.planDesc || '').trim().slice(0, 120);
+    const rawDesc = String(payload.planDesc || '').trim();
+
+    // Re-read live shop config so a customer never gets a stale discount after admin disables/edits it
+    let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };
+    if (payMethod === 'upi') {
+      try {
+        const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
+          db.collection('publicShop').doc('recharge').get()
+        );
+        const liveCfg = normalizeConfig(snap && snap.exists ? snap.data() : null);
+        discInfo = calcUpiDiscount(liveCfg, amount, 'upi');
+      } catch (e) {
+        if (payload.discountConfig) {
+          discInfo = calcUpiDiscount(normalizeConfig({ upiDiscount: payload.discountConfig }), amount, 'upi');
+        }
+      }
+    }
+    const planDesc = formatDiscountTag(rawDesc, discInfo.discount, discInfo.payableAmount);
 
     const token = generateToken();
     const nowIso = new Date().toISOString();
@@ -572,7 +654,17 @@
     });
 
     await batch.commit();
-    return { token, operator, amount, payMethod, planDesc, status: 'pending', createdAt: nowIso };
+    return {
+      token,
+      operator,
+      amount,
+      discount: discInfo.discount,
+      payableAmount: discInfo.payableAmount,
+      payMethod,
+      planDesc: rawDesc.slice(0, 120),
+      status: 'pending',
+      createdAt: nowIso
+    };
   }
 
   async function submitPaymentClaim(token, utr) {
@@ -681,6 +773,9 @@
     init,
     isConfigured,
     normalizeConfig,
+    calcUpiDiscount,
+    formatDiscountTag,
+    parseDiscountTag,
     buildUpiUri,
     currentMinuteBucket,
     deriveCashPin,

@@ -245,6 +245,38 @@
           <div><button id="btn-save-cfg" type="button" class="btn btn-primary"></button></div>
         </div>
 
+        <!-- UPI Discount Settings Card -->
+        <div id="disc-settings-card" class="card" style="display:flex;flex-direction:column;gap:12px;border-color:#16a34a;">
+          <h2 id="disc-hdr" style="margin:0;font-size:1rem;color:#15803d;">🎁 UPI ડિસ્કાઉન્ટ સેટિંગ</h2>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.9rem;font-weight:700;cursor:pointer;">
+            <input id="set-disc-on" type="checkbox" style="width:18px;height:18px;accent-color:#16a34a;" />
+            <span id="set-l-disc-on">UPI રિચાર્જ પર ડિસ્કાઉન્ટ ચાલુ રાખો</span>
+          </label>
+          <div id="disc-fields" class="grid-2">
+            <div class="field">
+              <label for="set-disc-type" id="set-l-disc-type"></label>
+              <select id="set-disc-type">
+                <option value="flat">રૂપિયામાં (₹)</option>
+                <option value="percent">ટકામાં (%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-disc-val" id="set-l-disc-val"></label>
+              <input id="set-disc-val" class="input" type="number" min="0" step="any" placeholder="5" />
+            </div>
+            <div class="field">
+              <label for="set-disc-min" id="set-l-disc-min"></label>
+              <input id="set-disc-min" class="input" type="number" min="0" placeholder="100" />
+            </div>
+            <div class="field" id="disc-max-wrap">
+              <label for="set-disc-max" id="set-l-disc-max"></label>
+              <input id="set-disc-max" class="input" type="number" min="0" placeholder="20" />
+            </div>
+          </div>
+          <div id="disc-preview" style="font-size:0.8rem;font-weight:700;background:var(--ok-soft);color:var(--ok);border:1px solid #bbf7d0;border-radius:10px;padding:8px 11px;"></div>
+          <div><button id="btn-save-disc" type="button" class="btn btn-ok"></button></div>
+        </div>
+
         <div class="card" style="display:flex;flex-direction:column;gap:12px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
             <h2 id="set-h2" style="margin:0;font-size:1rem;"></h2>
@@ -524,6 +556,15 @@
         $('btn-rotate-pin').textContent = t('btnRotatePin');
         $('set-l-sound').textContent = t('setLSound');
         $('btn-save-cfg').textContent = t('btnSave');
+        $('disc-hdr').textContent = lang === 'gu' ? '🎁 UPI ડિસ્કાઉન્ટ સેટિંગ' : '🎁 UPI डिस्काउंट सेटिंग';
+        $('set-l-disc-on').textContent = lang === 'gu' ? 'UPI રિચાર્જ પર ડિસ્કાઉન્ટ ચાલુ રાખો' : 'UPI रिचार्ज पर डिस्काउंट चालू रखें';
+        $('set-l-disc-type').textContent = lang === 'gu' ? 'ડિસ્કાઉન્ટ પ્રકાર' : 'डिस्काउंट प्रकार';
+        $('set-disc-type').options[0].textContent = lang === 'gu' ? 'રૂપિયામાં (₹)' : 'रुपये में (₹)';
+        $('set-disc-type').options[1].textContent = lang === 'gu' ? 'ટકામાં (%)' : 'प्रतिशत में (%)';
+        $('set-l-disc-val').textContent = lang === 'gu' ? 'છૂટ રકમ (₹ અથવા %)' : 'छूट मान (₹ या %)';
+        $('set-l-disc-min').textContent = lang === 'gu' ? 'ઓછામાં ઓછો પ્લાન (₹)' : 'न्यूनतम प्लान (₹)';
+        $('set-l-disc-max').textContent = lang === 'gu' ? 'મહત્તમ છૂટ (₹, 0 = લિમિટ નહીં)' : 'अधिकतम छूट (₹, 0 = कोई सीमा नहीं)';
+        $('btn-save-disc').textContent = lang === 'gu' ? 'ડિસ્કાઉન્ટ સેવ કરો' : 'डिस्काउंट सेव करें';
         $('set-h2').textContent = t('setH2');
         $('lbl-np-amt').textContent = t('npAmt');
         $('lbl-np-val').textContent = t('npVal');
@@ -558,7 +599,10 @@
         const pCnt = requests.filter((r) => r.status === 'pending' && !claims[r.token]).length;
         const vCnt = requests.filter((r) => isClaimed(r)).length;
         const todayDone = requests.filter((r) => r.status === 'done' && isToday(r.updatedAt || r.createdAt));
-        const todaySum = todayDone.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const todaySum = todayDone.reduce((s, r) => {
+          const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
+          return s + (Number(di.payableAmount) || 0);
+        }, 0);
 
         $('st-p').textContent = String(pCnt);
         $('st-v').textContent = String(vCnt);
@@ -585,6 +629,7 @@
         $('req-list').innerHTML = list.map((r) => {
           const claim = claims[r.token];
           const claimedOpen = isClaimed(r);
+          const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
           const stHtml = r.status === 'done'
             ? '<span class="st-pill st-done">' + esc(t('statusDone')) + '</span>'
             : r.status === 'cancelled'
@@ -596,8 +641,14 @@
                   : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
 
           const payText = r.payMethod === 'upi'
-            ? ('📲 UPI' + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? (lang === 'gu' ? ' (પેમેન્ટ કર્યું ✓)' : ' (Paid ✓)') : ''))
+            ? ('📲 UPI' + (di.discount > 0 ? (lang === 'gu' ? ' (લેવાના ₹' + di.payableAmount + ')' : ' (लेना ₹' + di.payableAmount + ')') : '') + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? (lang === 'gu' ? ' (પેમેન્ટ કર્યું ✓)' : ' (Paid ✓)') : ''))
             : (lang === 'gu' ? '💵 રોકડા (કાઉન્ટર પર લઈને જ કરો)' : '💵 Cash (काउंटर पर लेकर ही करें)');
+
+          const discPill = di.discount > 0
+            ? '<div style="font-size:0.74rem;font-weight:800;color:var(--ok);background:var(--ok-soft);border:1px solid #bbf7d0;border-radius:7px;padding:2px 7px;margin-top:3px;text-align:right;">' +
+              (lang === 'gu' ? '🎁 છૂટ -₹' + di.discount + ' • લેવાના ₹' + di.payableAmount : '🎁 छूट -₹' + di.discount + ' • लेना ₹' + di.payableAmount) +
+              '</div>'
+            : '';
 
           const canAct = r.status === 'pending' || r.status === 'processing';
           return '<div class="req-card ' + (claimedOpen ? 'claimed' : '') + '">' +
@@ -616,7 +667,8 @@
               '</div>' +
               '<div>' +
                 '<div class="amt-big">₹' + esc(r.amount) + '</div>' +
-                (r.planDesc ? '<div style="font-size:0.75rem;color:var(--muted);text-align:right;">' + esc(r.planDesc) + '</div>' : '') +
+                (di.cleanDesc ? '<div style="font-size:0.75rem;color:var(--muted);text-align:right;">' + esc(di.cleanDesc) + '</div>' : '') +
+                discPill +
               '</div>' +
             '</div>' +
             '<div class="req-foot">' +
@@ -632,10 +684,43 @@
         }).join('');
       }
 
+      function readDiscDraft() {
+        return {
+          enabled: $('set-disc-on').checked,
+          type: $('set-disc-type').value === 'percent' ? 'percent' : 'flat',
+          value: Math.max(0, Number($('set-disc-val').value) || 0),
+          minAmount: Math.max(0, Math.round(Number($('set-disc-min').value) || 0)),
+          maxDiscount: Math.max(0, Math.round(Number($('set-disc-max').value) || 0))
+        };
+      }
+
+      function syncDiscPreview() {
+        const draft = readDiscDraft();
+        $('disc-fields').classList.toggle('hidden', !draft.enabled);
+        $('disc-max-wrap').classList.toggle('hidden', draft.type !== 'percent');
+        if (!draft.enabled) {
+          $('disc-preview').textContent = lang === 'gu'
+            ? 'હાલ UPI ડિસ્કાઉન્ટ બંધ છે — ગ્રાહક પ્લાનની પૂરી રકમ આપશે.'
+            : 'अभी UPI डिस्काउंट बंद है — कस्टमर प्लान की पूरी रकम देगा।';
+          return;
+        }
+        const ex = window.RechargeCore.calcUpiDiscount({ upiDiscount: draft }, 299, 'upi');
+        $('disc-preview').textContent = lang === 'gu'
+          ? ('ઉદાહરણ: ₹299 નો પ્લાન → છૂટ ₹' + ex.discount + ' → ગ્રાહક UPI માં ₹' + ex.payableAmount + ' આપશે')
+          : ('उदाहरण: ₹299 का प्लान → छूट ₹' + ex.discount + ' → कस्टमर UPI में ₹' + ex.payableAmount + ' देगा');
+      }
+
       function renderSettingsForm() {
         $('set-name').value = config.shopName;
         $('set-upi').value = config.upiId || '';
         $('set-sound').checked = config.soundOn !== false;
+        const d = config.upiDiscount || { enabled: false, type: 'flat', value: 5, minAmount: 100, maxDiscount: 20 };
+        $('set-disc-on').checked = d.enabled === true;
+        $('set-disc-type').value = d.type === 'percent' ? 'percent' : 'flat';
+        $('set-disc-val').value = String(d.value || 0);
+        $('set-disc-min').value = String(d.minAmount || 0);
+        $('set-disc-max').value = String(d.maxDiscount || 0);
+        syncDiscPreview();
         renderPlansEditor();
       }
 
@@ -802,17 +887,29 @@
         toast(t('copied') + ' ' + ADMIN_URL);
       });
 
-      $('btn-save-cfg').addEventListener('click', async () => {
+      async function persistAllSettings() {
         config.shopName = ($('set-name').value || '').trim() || config.shopName;
         config.upiId = ($('set-upi').value || '').trim();
         config.soundOn = $('set-sound').checked;
+        config.upiDiscount = readDiscDraft();
         try {
-          await window.RechargeCore.saveConfig(config);
+          config = await window.RechargeCore.saveConfig(config);
           renderStatic();
+          syncDiscPreview();
           toast(t('saved'));
         } catch (err) {
           toast(t('rulesWarn'));
         }
+      }
+
+      $('btn-save-cfg').addEventListener('click', persistAllSettings);
+      $('btn-save-disc').addEventListener('click', persistAllSettings);
+      ['set-disc-on', 'set-disc-type', 'set-disc-val', 'set-disc-min', 'set-disc-max'].forEach((id) => {
+        $(id).addEventListener('input', syncDiscPreview);
+        $(id).addEventListener('change', syncDiscPreview);
+      });
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-lang]')) setTimeout(syncDiscPreview, 0);
       });
 
       $('btn-add-plan').addEventListener('click', async () => {
