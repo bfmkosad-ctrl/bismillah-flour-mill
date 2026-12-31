@@ -395,6 +395,7 @@
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button type="button" class="filter-chip active" data-order-filter="active">ચાલુ ઓર્ડર</button>
               <button type="button" class="filter-chip" data-order-filter="waiting">વેઇટિંગમાં</button>
+              <button type="button" class="filter-chip" data-order-filter="held">⏸ હોલ્ડ <span id="chip-count-held" class="tabular-nums"></span></button>
               <button type="button" class="filter-chip" data-order-filter="processing">પ્રોસેસિંગમાં</button>
               <button type="button" class="filter-chip" data-order-filter="completed">તૈયાર / કમ્પ્લીટ</button>
               <button type="button" class="filter-chip" data-order-filter="delivered">ડિલિવર</button>
@@ -1580,9 +1581,6 @@
         const waiting = getWaitingQueue();
         const held = getHeldQueue();
         const nextW = waiting[0] || null;
-        const heldText = held.length > 0
-          ? ' • ⏸ હોલ્ડ: ' + held.slice(0, 4).map(x => '#' + x.billNumber).join(', ') + (held.length > 4 ? '…' : '')
-          : '';
 
         bar.className = 'lg:col-span-12 aq-bar' + (!on ? ' off' : (!proc && !nextW ? ' idle' : ''));
 
@@ -1597,37 +1595,53 @@
             '<span class="truncate">ચાલુ: #' + proc.billNumber + ' • ' + escapeHtml(proc.customerName || 'ગ્રાહક') + (procWt !== '0' ? ' (' + procWt + ' કિલો)' : '') + '</span>';
           if (nextW) {
             const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
-            subText = 'આગળ લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt + heldText;
+            subText = 'આગળ લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt;
             actionBtnHtml =
               '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">' +
               (on ? ('✅ #' + proc.billNumber + ' તૈયાર &amp; #' + nextW.billNumber + ' શરૂ') : ('✅ #' + proc.billNumber + ' તૈયાર કરો')) +
               '</button>' +
               '<button type="button" class="app-btn-secondary text-xs" style="min-height:38px;padding:0.4rem 0.7rem;" data-aq-hold="' + nextW.id + '" title="આ ટોકન પછી લેશે — આગલું ટોકન લાઈનમાં લો">⏭ પછી લો (#' + nextW.billNumber + ')</button>';
           } else {
-            subText = (on ? 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી — નવું બિલ લાઈનમાં આવશે' : 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી') + heldText;
+            subText = on ? 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી — નવું બિલ લાઈનમાં આવશે' : 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી';
             actionBtnHtml = '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">✅ #' + proc.billNumber + ' તૈયાર કરો</button>';
           }
         } else if (nextW) {
           const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
           titleHtml = '<span>⏳ મિલ ખાલી છે — લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt + '</span>';
-          subText = 'એક ટૅપમાં આગલું દળણું શરૂ કરો' + heldText;
+          subText = 'એક ટૅપમાં આગલું દળણું શરૂ કરો';
           actionBtnHtml =
             '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;" data-aq-start-next="' + nextW.id + '">▶ #' + nextW.billNumber + ' શરૂ કરો</button>' +
             '<button type="button" class="app-btn-secondary text-xs" style="min-height:38px;padding:0.4rem 0.7rem;" data-aq-hold="' + nextW.id + '">⏭ પછી લો (#' + nextW.billNumber + ')</button>';
+        } else if (held.length > 0) {
+          titleHtml = '<span>⏸ લાઈનના બધા ટોકન હોલ્ડ પર છે (' + held.length + ')</span>';
+          subText = 'જે ગ્રાહક આવે તેના નીચેના બટન પર ટૅપ કરીને તરત પાછું લાઈનમાં લાવો';
         } else {
           titleHtml = '<span>✨ અત્યારે કોઈ ઓર્ડર લાઈનમાં નથી</span>';
-          subText = (on ? 'નવું બિલ સેવ કરતા જ ઓટો-ક્યૂથી આપોઆપ પ્રોસેસિંગ શરૂ થશે' : 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો') + heldText;
+          subText = on ? 'નવું બિલ સેવ કરતા જ ઓટો-ક્યૂથી આપોઆપ પ્રોસેસિંગ શરૂ થશે' : 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો';
         }
 
         const toggleBtnHtml = '<button type="button" class="aq-toggle ' + (on ? 'on' : 'off') + '" data-aq-toggle="1">' +
           (on ? '⚡ ઓટો-ક્યૂ: ચાલુ' : 'ઓટો-ક્યૂ: બંધ') + '</button>';
+
+        const heldRowHtml = held.length > 0
+          ? '<div class="w-full pt-2 mt-1 border-t border-[var(--card-border)] flex flex-wrap items-center gap-1.5">' +
+              '<span class="text-xs font-bold text-[var(--warning)] mr-0.5">⏸ હોલ્ડ (પાછું લાવો):</span>' +
+              held.slice(0, 6).map(x =>
+                '<button type="button" class="aq-toggle off tabular-nums" style="min-height:32px;padding:0.2rem 0.65rem;" data-aq-hold="' + x.id + '" title="' + escapeHtml(x.customerName || 'ગ્રાહક') + ' — પાછું લાઈનમાં લાવો">▶ #' + x.billNumber + '</button>'
+              ).join('') +
+              (held.length > 6
+                ? '<button type="button" class="app-btn-ghost text-xs" style="min-height:30px;padding:0.2rem 0.5rem;" data-aq-open-held="1">બધા ' + held.length + ' જુઓ →</button>'
+                : '') +
+            '</div>'
+          : '';
 
         bar.innerHTML =
           '<div class="aq-main">' +
           '  <div class="aq-title">' + titleHtml + '</div>' +
           '  <div class="aq-sub">' + subText + '</div>' +
           '</div>' +
-          '<div class="aq-actions">' + actionBtnHtml + toggleBtnHtml + '</div>';
+          '<div class="aq-actions">' + actionBtnHtml + toggleBtnHtml + '</div>' +
+          heldRowHtml;
 
         syncBillStatusDefault();
       }
@@ -2266,12 +2280,18 @@
         document.getElementById('count-processing').textContent = String(counts.processing);
         document.getElementById('count-completed').textContent = String(counts.completed);
         document.getElementById('count-delivered').textContent = String(counts.delivered);
+        const heldChipCnt = document.getElementById('chip-count-held');
+        if (heldChipCnt) {
+          const hc = state.bills.filter(b => b.status === 'waiting' && Boolean(b.onHold)).length;
+          heldChipCnt.textContent = hc > 0 ? '(' + hc + ')' : '';
+        }
 
         const q = document.getElementById('tracker-search').value.trim().toLowerCase();
         const filtered = state.bills.filter(b => {
           const st = b.status || 'waiting';
           if (orderFilter === 'active' && st === 'delivered') return false;
-          if (orderFilter !== 'all' && orderFilter !== 'active' && st !== orderFilter) return false;
+          if (orderFilter === 'held' && !(st === 'waiting' && Boolean(b.onHold))) return false;
+          if (orderFilter !== 'all' && orderFilter !== 'active' && orderFilter !== 'held' && st !== orderFilter) return false;
           if (!q) return true;
           return String(b.billNumber).includes(q) || (b.customerName || '').toLowerCase().includes(q) || (b.customerPhone || '').toLowerCase().includes(q);
         });
@@ -3299,6 +3319,13 @@
             if (startBtn) { updateOrderStatus(startBtn.getAttribute('data-aq-start-next'), 'processing'); return; }
             const holdBtn = e.target.closest('[data-aq-hold]');
             if (holdBtn) { toggleOrderHold(holdBtn.getAttribute('data-aq-hold')); return; }
+            const openHeldBtn = e.target.closest('[data-aq-open-held]');
+            if (openHeldBtn) {
+              orderFilter = 'held';
+              document.querySelectorAll('[data-order-filter]').forEach(c => c.classList.toggle('active', c.getAttribute('data-order-filter') === 'held'));
+              switchAdminTab('tracker');
+              return;
+            }
           });
         }
         const aqSetBtn = document.getElementById('btn-settings-toggle-auto-queue');
