@@ -103,7 +103,7 @@ service cloud.firestore {
         && request.resource.data.amount is number
         && request.resource.data.amount >= 10
         && request.resource.data.amount <= 5000
-        && request.resource.data.payMethod in ['upi', 'cash', 'udhaar']
+        && request.resource.data.payMethod in ['upi', 'cash']
         && request.resource.data.customerName is string
         && request.resource.data.customerName.size() <= 80
         && request.resource.data.planDesc is string

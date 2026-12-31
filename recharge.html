@@ -267,9 +267,10 @@
       <div>
         <div id="lbl-step4" class="step-title"></div>
         <div id="pay-grid" class="pay-grid"></div>
-        <div id="name-box" class="hidden" style="margin-top:8px;">
-          <label for="inp-name" id="lbl-name" style="font-size:0.78rem;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;"></label>
-          <input id="inp-name" class="text-input" type="text" maxlength="80" />
+        <div id="cash-pin-box" class="hidden" style="margin-top:8px;background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
+          <label for="inp-cash-pin" id="lbl-cash-pin" style="font-size:0.8rem;font-weight:800;color:var(--warn);display:block;margin-bottom:6px;"></label>
+          <input id="inp-cash-pin" class="text-input" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000" style="font-size:1.45rem;font-weight:900;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums;" />
+          <p id="cash-pin-hint" class="hint" style="color:var(--warn);margin-top:6px;"></p>
         </div>
       </div>
 
@@ -316,18 +317,21 @@
           payUpiSub: '₹0 शुल्क • सीधा QR व ऐप लिंक',
           payUpiNoId: 'दुकानदार ने अभी UPI ID सेट नहीं की है',
           payCash: 'कैश (काउंटर पर)',
-          payCashSub: 'रिचार्ज के वक्त नकद दें',
-          payUdhaar: 'उधार (नियमित ग्राहक)',
-          payUdhaarSub: 'नाम लिखकर भेजें',
-          nameLbl: 'आपका नाम (उधार के लिए ज़रूरी)',
-          namePh: 'जैसे: रमेश भाई',
+          payCashSub: '1-मिनट का काउंटर कोड ज़रूरी',
+          pinLbl: '🔐 दुकानदार से 4-अंक का काउंटर कोड पूछकर डालें',
+          pinHint: 'यह कोड हर 1 मिनट में बदल जाता है (सिर्फ दुकान पर खड़े ग्राहक के लिए)।',
+          checkingPin: 'कोड चेक हो रहा है...',
+          errPinFormat: 'कृपया सही 4-अंक का काउंटर कोड डालें।',
+          errPinWrong: 'गलत कोड — कृपया दुकानदार के स्क्रीन पर दिख रहा ताज़ा कोड डालें।',
+          errPinExpired: 'यह कोड बदल चुका है (1 मिनट पूरा) — नया कोड पूछकर फिर डालें।',
+          errPinMissing: 'अभी कैश कोड चालू नहीं है — दुकानदार से एडमिन ऐप खोलने कहें या UPI चुनें।',
+          errCashCd: 'कृपया अगली कैश रिक्वेस्ट से पहले 2 मिनट इंतज़ार करें (या UPI चुनें)।',
           sumLbl: 'आपकी रिक्वेस्ट',
           sumEmpty: 'नंबर और प्लान चुनें',
           submitBtn: 'रिक्वेस्ट भेजें →',
           sending: 'भेजा जा रहा है...',
           errPhone: 'कृपया सही 10 अंकों का मोबाइल नंबर डालें।',
           errAmt: 'कृपया कोई प्लान चुनें या ₹10 से ₹5000 के बीच अमाउंट लिखें।',
-          errName: 'उधार के लिए कृपया अपना नाम लिखें।',
           errPerm: 'Firebase नियम अभी अपडेट नहीं हुए हैं — कृपया दुकानदार को बताएं।',
           errNet: 'रिक्वेस्ट नहीं जा सकी। इंटरनेट चेक करके फिर कोशिश करें।',
           tokenLbl: 'आपका टोकन',
@@ -365,18 +369,21 @@
           payUpiSub: '₹0 ચાર્જ • સીધું QR અને એપ લિંક',
           payUpiNoId: 'દુકાનદારે હજુ UPI ID સેટ કરી નથી',
           payCash: 'રોકડા (કાઉન્ટર પર)',
-          payCashSub: 'રિચાર્જ વખતે રોકડા આપો',
-          payUdhaar: 'ઉધાર (નિયમિત ગ્રાહક)',
-          payUdhaarSub: 'નામ લખીને મોકલો',
-          nameLbl: 'તમારું નામ (ઉધાર માટે જરૂરી)',
-          namePh: 'જેમ કે: રમેશભાઈ',
+          payCashSub: '1-મિનિટનો કાઉન્ટર કોડ જરૂરી',
+          pinLbl: '🔐 દુકાનદાર પાસેથી 4-અંકનો કાઉન્ટર કોડ પૂછીને લખો',
+          pinHint: 'આ કોડ દર 1 મિનિટે બદલાય છે (ફક્ત દુકાન પર ઊભેલા ગ્રાહક માટે).',
+          checkingPin: 'કોડ ચેક થાય છે...',
+          errPinFormat: 'કૃપા કરીને સાચો 4-અંકનો કાઉન્ટર કોડ લખો.',
+          errPinWrong: 'ખોટો કોડ — દુકાનદારની સ્ક્રીન પર દેખાતો તાજો કોડ લખો.',
+          errPinExpired: 'આ કોડ બદલાઈ ગયો છે (1 મિનિટ પૂરી) — નવો કોડ પૂછીને લખો.',
+          errPinMissing: 'હાલ રોકડા કોડ ચાલુ નથી — દુકાનદારને એડમિન એપ ખોલવા કહો અથવા UPI પસંદ કરો.',
+          errCashCd: 'કૃપા કરીને બીજી રોકડા રિક્વેસ્ટ માટે 2 મિનિટ રાહ જુઓ (અથવા UPI પસંદ કરો).',
           sumLbl: 'તમારી રિક્વેસ્ટ',
           sumEmpty: 'નંબર અને પ્લાન પસંદ કરો',
           submitBtn: 'રિક્વેસ્ટ મોકલો →',
           sending: 'મોકલાય છે...',
           errPhone: 'કૃપા કરીને સાચો 10 અંકનો મોબાઇલ નંબર લખો.',
           errAmt: 'કૃપા કરીને પ્લાન પસંદ કરો અથવા ₹10 થી ₹5000 લખો.',
-          errName: 'ઉધાર માટે કૃપા કરીને તમારું નામ લખો.',
           errPerm: 'Firebase નિયમો હજુ અપડેટ નથી થયા — દુકાનદારને જણાવો.',
           errNet: 'રિક્વેસ્ટ મોકલાઈ શકી નથી. ઇન્ટરનેટ ચેક કરી ફરી પ્રયાસ કરો.',
           tokenLbl: 'તમારો ટોકન',
@@ -475,8 +482,8 @@
         $('lbl-step3').textContent = t('step3');
         $('lbl-step4').textContent = t('step4');
         $('lbl-custom').textContent = t('customLbl');
-        $('lbl-name').textContent = t('nameLbl');
-        $('inp-name').placeholder = t('namePh');
+        $('lbl-cash-pin').textContent = t('pinLbl');
+        $('cash-pin-hint').textContent = t('pinHint');
         $('sum-lbl').textContent = t('sumLbl');
         $('btn-submit').textContent = t('submitBtn');
 
@@ -507,19 +514,18 @@
 
         const hasUpi = Boolean(config.upiId && config.upiId.includes('@'));
         if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
-        if (!config.allowUdhaar && selectedPay === 'udhaar') selectedPay = hasUpi ? 'upi' : 'cash';
+        if (selectedPay !== 'upi' && selectedPay !== 'cash') selectedPay = hasUpi ? 'upi' : 'cash';
 
         const methods = [];
         if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: t('payUpiSub') });
         methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub') });
-        if (config.allowUdhaar) methods.push({ id: 'udhaar', icon: '📒', title: t('payUdhaar'), sub: t('payUdhaarSub') });
 
         $('pay-grid').innerHTML = methods.map((m) =>
           '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
           '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
           '<div class="pay-sub">' + esc(m.sub) + '</div></button>'
         ).join('');
-        $('name-box').classList.toggle('hidden', selectedPay !== 'udhaar');
+        $('cash-pin-box').classList.toggle('hidden', selectedPay !== 'cash');
 
         updateSummary();
         renderActiveCard();
@@ -631,7 +637,7 @@
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
           saveActive(null);
           $('inp-phone').value = '';
-          $('inp-name').value = '';
+          $('inp-cash-pin').value = '';
           render();
           return;
         }
@@ -663,6 +669,13 @@
       $('btn-clear-phone').addEventListener('click', () => { $('inp-phone').value = ''; updateSummary(); $('inp-phone').focus(); });
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
 
+      $('inp-cash-pin').addEventListener('input', () => {
+        const clean = $('inp-cash-pin').value.replace(/\D/g, '').slice(0, 4);
+        if ($('inp-cash-pin').value !== clean) $('inp-cash-pin').value = clean;
+        $('form-err').classList.add('hidden');
+      });
+
+      const CASH_CD_KEY = 'bfm_recharge_cash_cd_v1';
       $('btn-submit').addEventListener('click', async () => {
         const errEl = $('form-err');
         errEl.classList.add('hidden');
@@ -670,11 +683,55 @@
         if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
         const plan = getSelectedPlan();
         if (!plan) { errEl.textContent = t('errAmt'); errEl.classList.remove('hidden'); return; }
-        const customerName = ($('inp-name').value || '').trim();
-        if (selectedPay === 'udhaar' && !customerName) { errEl.textContent = t('errName'); errEl.classList.remove('hidden'); $('inp-name').focus(); return; }
 
         const btn = $('btn-submit');
         btn.disabled = true;
+
+        if (selectedPay === 'cash') {
+          try {
+            const lastCash = Number(localStorage.getItem(CASH_CD_KEY) || 0);
+            if (lastCash && (Date.now() - lastCash) < 120000) {
+              errEl.textContent = t('errCashCd');
+              errEl.classList.remove('hidden');
+              btn.disabled = false;
+              return;
+            }
+          } catch (e) {}
+
+          const pinVal = ($('inp-cash-pin').value || '').replace(/\D/g, '');
+          if (!/^\d{4}$/.test(pinVal)) {
+            errEl.textContent = t('errPinFormat');
+            errEl.classList.remove('hidden');
+            $('inp-cash-pin').focus();
+            btn.disabled = false;
+            return;
+          }
+
+          btn.textContent = t('checkingPin');
+          try {
+            const check = await window.RechargeCore.verifyCashPin(pinVal);
+            if (!check.ok) {
+              errEl.textContent = check.reason === 'missing'
+                ? t('errPinMissing')
+                : check.reason === 'expired'
+                  ? t('errPinExpired')
+                  : t('errPinWrong');
+              errEl.classList.remove('hidden');
+              $('inp-cash-pin').value = '';
+              $('inp-cash-pin').focus();
+              btn.disabled = false;
+              btn.textContent = t('submitBtn');
+              return;
+            }
+          } catch (e) {
+            errEl.textContent = t('errNet');
+            errEl.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = t('submitBtn');
+            return;
+          }
+        }
+
         btn.textContent = t('sending');
         try {
           const created = await window.RechargeCore.submitRequest({
@@ -682,9 +739,12 @@
             operator: selectedOp,
             amount: plan.amount,
             planDesc: plan.desc,
-            payMethod: selectedPay,
-            customerName
+            payMethod: selectedPay
           });
+          if (selectedPay === 'cash') {
+            try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}
+          }
+          $('inp-cash-pin').value = '';
           saveActive(created);
           attachStatusListener(created.token);
           toast(t('toastSent'));

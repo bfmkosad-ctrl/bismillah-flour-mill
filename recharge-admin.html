@@ -186,6 +186,24 @@
 
       <!-- TAB 1: LIVE QUEUE -->
       <section id="pane-queue" style="display:flex;flex-direction:column;gap:12px;">
+        <!-- Live 1-Minute Auto-Rotating Cash Counter PIN -->
+        <div id="cash-pin-card" class="card" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);border:2px solid #f59e0b;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;">
+          <div style="min-width:0;flex:1;">
+            <div id="pin-card-title" style="font-size:0.78rem;font-weight:800;color:#92400e;">🔐 રોકડા કાઉન્ટર કોડ (1 મિનિટમાં બદલાય છે)</div>
+            <div id="pin-card-sub" style="font-size:0.72rem;color:#b45309;margin-top:2px;">ફક્ત દુકાન પર ઊભેલા રોકડા ગ્રાહકને જ આ કોડ આપો.</div>
+            <div style="margin-top:7px;height:6px;background:rgba(180,83,9,0.18);border-radius:99px;overflow:hidden;max-width:240px;">
+              <div id="pin-progress" style="height:100%;width:100%;background:#d97706;transition:width 0.9s linear;"></div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+            <div style="text-align:center;">
+              <div id="live-cash-pin" style="font-size:1.75rem;font-weight:900;letter-spacing:5px;color:#78350f;font-variant-numeric:tabular-nums;line-height:1;">----</div>
+              <div id="live-pin-sec" style="font-size:0.72rem;font-weight:800;color:#b45309;font-variant-numeric:tabular-nums;margin-top:2px;">--s</div>
+            </div>
+            <button id="btn-rotate-pin" type="button" class="btn btn-outline" style="border-color:#d97706;color:#92400e;background:#fff;padding:7px 10px;">🔄 નવો</button>
+          </div>
+        </div>
+
         <div class="stats-grid">
           <div class="stat-card"><div class="stat-lbl" id="st-lbl-p"></div><div class="stat-val" id="st-p">0</div></div>
           <div class="stat-card"><div class="stat-lbl" id="st-lbl-v"></div><div class="stat-val" id="st-v" style="color:var(--warn);">0</div></div>
@@ -221,7 +239,6 @@
           </div>
           <p id="set-upi-tip" style="margin:0;font-size:0.78rem;color:var(--muted);"></p>
           <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.86rem;font-weight:600;">
-            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-udhaar" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-udhaar"></span></label>
             <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-sound" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-sound"></span></label>
           </div>
           <div><button id="btn-save-cfg" type="button" class="btn btn-primary"></button></div>
@@ -310,7 +327,10 @@
           setLName: 'दुकान का नाम',
           setLUpi: 'आपकी UPI ID (सिर्फ़ पैसा लेने वाली)',
           setUpiTip: 'सलाह: रोज़ के काम के लिए PhonePe Business / GPay for Business / Paytm Business की फ्री मर्चेंट UPI ID डालें।',
-          setLUdhaar: 'उधार (Udhaar) ऑप्शन चालू रखें',
+          pinCardTitle: '🔐 कैश काउंटर कोड (हर 1 मिनट में बदलता है)',
+          pinCardSub: 'सिर्फ़ दुकान पर खड़े कैश ग्राहक को ही यह कोड बताएं।',
+          btnRotatePin: '🔄 नया',
+          pinRotated: 'नया कैश कोड तैयार हो गया!',
           setLSound: 'नई रिक्वेस्ट आने पर घंटी (Sound) बजाएं',
           btnSave: 'सेटिंग सेव करें',
           saved: 'सेटिंग लाइव सेव हो गई!',
@@ -364,7 +384,10 @@
           setLName: 'દુકાનનું નામ',
           setLUpi: 'તમારી UPI ID (ફક્ત પેમેન્ટ લેવાની)',
           setUpiTip: 'સલાહ: રોજના કામ માટે PhonePe Business / GPay for Business / Paytm Business ની ફ્રી મર્ચન્ટ UPI ID મૂકો.',
-          setLUdhaar: 'ઉધાર ઓપ્શન ચાલુ રાખો',
+          pinCardTitle: '🔐 રોકડા કાઉન્ટર કોડ (દર 1 મિનિટે બદલાય છે)',
+          pinCardSub: 'ફક્ત દુકાન પર ઊભેલા રોકડા ગ્રાહકને જ આ કોડ આપો.',
+          btnRotatePin: '🔄 નવો',
+          pinRotated: 'નવો રોકડા કોડ તૈયાર થઈ ગયો!',
           setLSound: 'નવી રિક્વેસ્ટ પર ઘંટડી વગાડો',
           btnSave: 'સેટિંગ સેવ કરો',
           saved: 'સેટિંગ લાઇવ સેવ થઈ ગયું!',
@@ -482,7 +505,9 @@
         $('set-l-name').textContent = t('setLName');
         $('set-l-upi').textContent = t('setLUpi');
         $('set-upi-tip').textContent = t('setUpiTip');
-        $('set-l-udhaar').textContent = t('setLUdhaar');
+        $('pin-card-title').textContent = t('pinCardTitle');
+        $('pin-card-sub').textContent = t('pinCardSub');
+        $('btn-rotate-pin').textContent = t('btnRotatePin');
         $('set-l-sound').textContent = t('setLSound');
         $('btn-save-cfg').textContent = t('btnSave');
         $('set-h2').textContent = t('setH2');
@@ -546,9 +571,7 @@
 
           const payText = r.payMethod === 'upi'
             ? ('📲 UPI' + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? (lang === 'gu' ? ' (પેમેન્ટ કર્યું ✓)' : ' (Paid ✓)') : ''))
-            : r.payMethod === 'udhaar'
-              ? ((lang === 'gu' ? '📒 ઉધાર' : '📒 Udhaar') + (r.customerName ? ': ' + esc(r.customerName) : ''))
-              : (lang === 'gu' ? '💵 રોકડા' : '💵 Cash');
+            : (lang === 'gu' ? '💵 રોકડા (કાઉન્ટર પર લઈને જ કરો)' : '💵 Cash (काउंटर पर लेकर ही करें)');
 
           const canAct = r.status === 'pending' || r.status === 'processing';
           return '<div class="req-card ' + (claimedOpen ? 'claimed' : '') + '">' +
@@ -586,7 +609,6 @@
       function renderSettingsForm() {
         $('set-name').value = config.shopName;
         $('set-upi').value = config.upiId || '';
-        $('set-udhaar').checked = config.allowUdhaar !== false;
         $('set-sound').checked = config.soundOn !== false;
         renderPlansEditor();
       }
@@ -716,7 +738,6 @@
       $('btn-save-cfg').addEventListener('click', async () => {
         config.shopName = ($('set-name').value || '').trim() || config.shopName;
         config.upiId = ($('set-upi').value || '').trim();
-        config.allowUdhaar = $('set-udhaar').checked;
         config.soundOn = $('set-sound').checked;
         try {
           await window.RechargeCore.saveConfig(config);
@@ -743,6 +764,67 @@
         try { await window.RechargeCore.saveConfig(config); toast(t('saved')); } catch (err) { toast(t('rulesWarn')); }
       });
 
+      /* ---------------- Live 1-Minute Cash Counter PIN ---------------- */
+      let pinSecret = '';
+      let lastPublishedBucket = 0;
+      let pinTimer = null;
+      let pinSyncing = false;
+
+      function stopPinTicker() {
+        if (pinTimer) { clearInterval(pinTimer); pinTimer = null; }
+        lastPublishedBucket = 0;
+        pinSecret = '';
+        $('live-cash-pin').textContent = '----';
+        $('live-pin-sec').textContent = '--s';
+      }
+
+      async function syncCashPinTick(forcePublish) {
+        if (!pinSecret || pinSyncing) return;
+        const now = Date.now();
+        const bucket = window.RechargeCore.currentMinuteBucket(now);
+        const secLeft = 60 - Math.floor((now % 60000) / 1000);
+        $('live-pin-sec').textContent = secLeft + 's';
+        $('pin-progress').style.width = Math.max(2, Math.round((secLeft / 60) * 100)) + '%';
+
+        if (!forcePublish && bucket === lastPublishedBucket) return;
+        if (!forcePublish && document.hidden) return;
+
+        pinSyncing = true;
+        try {
+          const pin = await window.RechargeCore.deriveCashPin(pinSecret, bucket);
+          $('live-cash-pin').textContent = pin;
+          await window.RechargeCore.publishCurrentCashPin(pinSecret, bucket);
+          lastPublishedBucket = bucket;
+        } catch (err) {
+          // Keep UI alive; retry on next tick
+        } finally {
+          pinSyncing = false;
+        }
+      }
+
+      async function startPinTicker(forceNewSecret) {
+        try {
+          pinSecret = await window.RechargeCore.getOrCreatePinSecret(Boolean(forceNewSecret));
+          lastPublishedBucket = 0;
+          await syncCashPinTick(true);
+          if (pinTimer) clearInterval(pinTimer);
+          pinTimer = setInterval(() => { syncCashPinTick(false); }, 1000);
+        } catch (err) {
+          $('live-cash-pin').textContent = '----';
+        }
+      }
+
+      $('btn-rotate-pin').addEventListener('click', async () => {
+        $('btn-rotate-pin').disabled = true;
+        await startPinTicker(true);
+        $('btn-rotate-pin').disabled = false;
+        toast(t('pinRotated'));
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && pinSecret) syncCashPinTick(true);
+      });
+
       $('btn-login').addEventListener('click', async () => {
         const err = $('login-err');
         err.classList.add('hidden');
@@ -755,6 +837,7 @@
       });
 
       $('btn-logout').addEventListener('click', async () => {
+        stopPinTicker();
         if (adminUnsub) { adminUnsub(); adminUnsub = null; }
         if (cfgUnsub) { cfgUnsub(); cfgUnsub = null; }
         await window.RechargeCore.signOut();
@@ -855,6 +938,9 @@
           if (loggedIn) {
             renderStatic();
             startAdminStreams();
+            startPinTicker(false);
+          } else {
+            stopPinTicker();
           }
         });
       })();

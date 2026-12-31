@@ -15,7 +15,7 @@
   const FIREBASE_SDK_VERSION = '13.5.1';
   const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
   const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi', 'BSNL'];
-  const VALID_PAY_METHODS = ['upi', 'cash', 'udhaar'];
+  const VALID_PAY_METHODS = ['upi', 'cash'];
 
   let initialized = false;
   let initPromise = null;
@@ -26,7 +26,6 @@
   const DEFAULT_CONFIG = {
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     upiId: '',
-    allowUdhaar: true,
     soundOn: true,
     plans: {
       Jio: [
@@ -387,7 +386,6 @@
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       upiId: String(d.upiId || '').trim(),
-      allowUdhaar: d.allowUdhaar !== false,
       soundOn: d.soundOn !== false,
       plans
     };
@@ -411,6 +409,106 @@
     return 'R-' + nowPart + randPart;
   }
 
+  /* ---------------- 1-Minute Auto-Rotating Cash Counter PIN (Secret in privateSettings) ---------------- */
+  async function sha256Hex(str) {
+    const enc = new TextEncoder().encode(String(str));
+    const buf = await window.crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function randomHex(byteLen) {
+    const arr = new Uint8Array(byteLen || 24);
+    window.crypto.getRandomValues(arr);
+    return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function currentMinuteBucket(nowMs) {
+    return Math.floor((Number(nowMs) || Date.now()) / 60000);
+  }
+
+  async function deriveCashPin(secret, bucket) {
+    const h = await sha256Hex('bfm-cash-totp-v1:' + String(secret) + ':' + String(bucket));
+    const num = parseInt(h.slice(0, 8), 16) % 10000;
+    return String(num).padStart(4, '0');
+  }
+
+  async function hashCashPin(bucket, pin) {
+    return sha256Hex('bfm-cash-pub-v1:' + String(bucket) + ':' + String(pin));
+  }
+
+  async function getOrCreatePinSecret(forceNew) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const ref = db.collection('privateSettings').doc('rechargeSecret');
+    if (!forceNew) {
+      const snap = await ref.get();
+      if (snap.exists && snap.data() && snap.data().pinSecret) {
+        return String(snap.data().pinSecret);
+      }
+    }
+    const pinSecret = randomHex(24);
+    await ref.set({ pinSecret, updatedAt: new Date().toISOString() });
+    return pinSecret;
+  }
+
+  async function publishCurrentCashPin(secret, bucket) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const b = Number(bucket);
+    const pin = await deriveCashPin(secret, b);
+    const prevPin = await deriveCashPin(secret, b - 1);
+    const hash = await hashCashPin(b, pin);
+    const prevHash = await hashCashPin(b - 1, prevPin);
+    await db.collection('publicShop').doc('rechargePin').set({
+      bucket: b,
+      hash,
+      prevHash,
+      updatedAt: new Date().toISOString()
+    });
+    return { bucket: b, pin };
+  }
+
+  async function verifyCashPin(rawPin) {
+    const pin = String(rawPin || '').replace(/\D/g, '');
+    if (!/^\d{4}$/.test(pin)) return { ok: false, reason: 'format' };
+    if (!db) return { ok: false, reason: 'missing' };
+
+    const snap = await db.collection('publicShop').doc('rechargePin').get({ source: 'server' }).catch(() =>
+      db.collection('publicShop').doc('rechargePin').get()
+    );
+    if (!snap.exists) return { ok: false, reason: 'missing' };
+    const data = snap.data() || {};
+    const docBucket = Number(data.bucket);
+    if (!docBucket || !data.hash) return { ok: false, reason: 'missing' };
+
+    const now = Date.now();
+    const nowBucket = currentMinuteBucket(now);
+    const msIntoMinute = now % 60000;
+
+    // Exact current minute bucket
+    if (nowBucket === docBucket) {
+      const h = await hashCashPin(docBucket, pin);
+      if (h === data.hash) return { ok: true };
+      // 15-second grace for previous minute code
+      if (msIntoMinute <= 15000 && data.prevHash) {
+        const ph = await hashCashPin(docBucket - 1, pin);
+        if (ph === data.prevHash) return { ok: true };
+      }
+      return { ok: false, reason: 'wrong' };
+    }
+
+    // 15-second grace right after minute rolls over before admin writes new bucket
+    if (nowBucket === docBucket + 1 && msIntoMinute <= 15000) {
+      const h = await hashCashPin(docBucket, pin);
+      if (h === data.hash) return { ok: true };
+      return { ok: false, reason: 'expired' };
+    }
+
+    return { ok: false, reason: 'expired' };
+  }
+
   function watchConfig(onData, onError) {
     if (!db) { onData(normalizeConfig(null)); return () => {}; }
     return db.collection('publicShop').doc('recharge').onSnapshot(
@@ -427,7 +525,6 @@
     await db.collection('publicShop').doc('recharge').set({
       shopName: clean.shopName,
       upiId: clean.upiId,
-      allowUdhaar: clean.allowUdhaar,
       soundOn: clean.soundOn,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
@@ -443,7 +540,7 @@
     const amount = Math.round(Number(payload.amount) || 0);
     if (amount < 10 || amount > 5000) throw new Error('Invalid amount');
     const payMethod = VALID_PAY_METHODS.includes(payload.payMethod) ? payload.payMethod : 'upi';
-    const customerName = String(payload.customerName || '').trim().slice(0, 80);
+    const customerName = '';
     const planDesc = String(payload.planDesc || '').trim().slice(0, 120);
 
     const token = generateToken();
@@ -585,6 +682,11 @@
     isConfigured,
     normalizeConfig,
     buildUpiUri,
+    currentMinuteBucket,
+    deriveCashPin,
+    getOrCreatePinSecret,
+    publishCurrentCashPin,
+    verifyCashPin,
     watchConfig,
     saveConfig,
     submitRequest,
