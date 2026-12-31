@@ -234,11 +234,12 @@
               <div id="pin-progress" style="height:100%;width:100%;background:#d97706;transition:width 0.9s linear;"></div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap;">
             <div style="text-align:center;">
-              <div id="live-cash-pin" style="font-size:1.75rem;font-weight:900;letter-spacing:5px;color:#78350f;font-variant-numeric:tabular-nums;line-height:1;">----</div>
+              <div id="live-cash-pin" style="font-size:1.75rem;font-weight:900;letter-spacing:5px;color:#78350f;font-variant-numeric:tabular-nums;line-height:1;">••••</div>
               <div id="live-pin-sec" style="font-size:0.72rem;font-weight:800;color:#b45309;font-variant-numeric:tabular-nums;margin-top:2px;">--s</div>
             </div>
+            <button id="btn-toggle-pin" type="button" class="btn btn-outline" style="border-color:#d97706;color:#fff;background:#d97706;padding:7px 11px;">👁️ જુઓ</button>
             <button id="btn-rotate-pin" type="button" class="btn btn-outline" style="border-color:#d97706;color:#92400e;background:#fff;padding:7px 10px;">🔄 નવો</button>
           </div>
         </div>
@@ -779,8 +780,9 @@
 
       function renderQueue() {
         const isClaimed = (r) => Boolean(claims[r.token]) && (r.status === 'pending' || r.status === 'processing');
+        const isNotRecv = (r) => r.status === 'payment_not_received';
         const pCnt = requests.filter((r) => r.status === 'pending' && !claims[r.token]).length;
-        const vCnt = requests.filter((r) => isClaimed(r)).length;
+        const vCnt = requests.filter((r) => isClaimed(r) || isNotRecv(r)).length;
         const todayDone = requests.filter((r) => r.status === 'done' && isToday(r.updatedAt || r.createdAt));
         const todaySum = todayDone.reduce((s, r) => {
           const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
@@ -799,7 +801,7 @@
 
         const list = requests.filter((r) => {
           if (flt === 'pending') return r.status === 'pending' && !claims[r.token];
-          if (flt === 'claimed') return isClaimed(r);
+          if (flt === 'claimed') return isClaimed(r) || isNotRecv(r);
           if (flt === 'done') return r.status === 'done';
           return true;
         });
@@ -812,16 +814,19 @@
         $('req-list').innerHTML = list.map((r) => {
           const claim = claims[r.token];
           const claimedOpen = isClaimed(r);
+          const notRecv = isNotRecv(r);
           const di = window.RechargeCore.parseDiscountTag(r.planDesc, r.amount);
           const stHtml = r.status === 'done'
             ? '<span class="st-pill st-done">' + esc(t('statusDone')) + '</span>'
             : r.status === 'cancelled'
               ? '<span class="st-pill st-cancelled">' + esc(t('statusCancel')) + '</span>'
-              : r.status === 'processing'
-                ? '<span class="st-pill st-processing">' + esc(t('statusProc')) + '</span>'
-                : claimedOpen
-                  ? '<span class="st-pill st-claimed">' + esc(t('statusClaimed')) + '</span>'
-                  : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
+              : notRecv
+                ? '<span class="st-pill st-cancelled">' + (lang === 'gu' ? '⚠️ પેમેન્ટ નથી મળ્યું' : '⚠️ पेमेंट नहीं मिला') + '</span>'
+                : r.status === 'processing'
+                  ? '<span class="st-pill st-processing">' + esc(t('statusProc')) + '</span>'
+                  : claimedOpen
+                    ? '<span class="st-pill st-claimed">' + esc(t('statusClaimed')) + '</span>'
+                    : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
 
           const payText = r.payMethod === 'upi'
             ? ('📲 UPI' + (di.discount > 0 ? (lang === 'gu' ? ' (લેવાના ₹' + di.payableAmount + ')' : ' (लेना ₹' + di.payableAmount + ')') : '') + (claim && claim.utr ? ' (UTR: ' + esc(claim.utr) + ')' : claim ? (lang === 'gu' ? ' (પેમેન્ટ કર્યું ✓)' : ' (Paid ✓)') : ''))
@@ -833,8 +838,8 @@
               '</div>'
             : '';
 
-          const canAct = r.status === 'pending' || r.status === 'processing';
-          return '<div class="req-card ' + (claimedOpen ? 'claimed' : '') + '">' +
+          const canAct = r.status === 'pending' || r.status === 'processing' || notRecv;
+          return '<div class="req-card ' + ((claimedOpen || notRecv) ? 'claimed' : '') + '">' +
             '<div class="req-top">' +
               '<div class="req-badges">' +
                 '<span class="tok">' + esc(r.token) + '</span>' +
@@ -858,6 +863,7 @@
               '<span style="font-size:0.8rem;font-weight:700;color:var(--muted);">' + payText + '</span>' +
               '<div class="btn-row">' +
                 (canAct && r.status === 'pending' ? '<button type="button" class="btn btn-blue" data-st="processing" data-tok="' + esc(r.token) + '">' + esc(t('btnProc')) + '</button>' : '') +
+                (canAct && r.payMethod === 'upi' && !notRecv ? '<button type="button" class="btn btn-outline" style="border-color:#d97706;color:#92400e;background:#fffbeb;" data-st="payment_not_received" data-tok="' + esc(r.token) + '">' + (lang === 'gu' ? '⚠️ પેમેન્ટ નથી મળ્યું' : '⚠️ पेमेंट नहीं मिला') + '</button>' : '') +
                 (canAct ? '<button type="button" class="btn btn-ok" data-st="done" data-tok="' + esc(r.token) + '">' + esc(claimedOpen ? t('btnVerifyDone') : t('btnDone')) + '</button>' : '') +
                 (canAct ? '<button type="button" class="btn btn-danger" data-st="cancelled" data-tok="' + esc(r.token) + '">' + esc(t('btnCancel')) + '</button>' : '') +
                 '<button type="button" class="btn btn-outline" data-del-req="' + esc(r.token) + '">' + esc(t('btnDel')) + '</button>' +
@@ -1174,17 +1180,34 @@
         try { await window.RechargeCore.saveConfig(config); toast(t('saved')); } catch (err) { toast(t('rulesWarn')); }
       });
 
-      /* ---------------- Live 1-Minute Cash Counter PIN ---------------- */
+      /* ---------------- Live 1-Minute Cash Counter PIN (Hidden Until Clicked) ---------------- */
       let pinSecret = '';
+      let currentPinValue = '';
+      let pinRevealed = false;
       let lastPublishedBucket = 0;
       let pinTimer = null;
       let pinSyncing = false;
+
+      function renderPinDisplay() {
+        const el = $('live-cash-pin');
+        const btn = $('btn-toggle-pin');
+        if (el) {
+          el.textContent = (pinRevealed && currentPinValue) ? currentPinValue : '••••';
+        }
+        if (btn) {
+          btn.textContent = pinRevealed
+            ? (lang === 'gu' ? '🙈 છુપાવો' : '🙈 छुपाएं')
+            : (lang === 'gu' ? '👁️ કોડ જુઓ' : '👁️ कोड देखें');
+        }
+      }
 
       function stopPinTicker() {
         if (pinTimer) { clearInterval(pinTimer); pinTimer = null; }
         lastPublishedBucket = 0;
         pinSecret = '';
-        $('live-cash-pin').textContent = '----';
+        currentPinValue = '';
+        pinRevealed = false;
+        renderPinDisplay();
         $('live-pin-sec').textContent = '--s';
       }
 
@@ -1202,7 +1225,12 @@
         pinSyncing = true;
         try {
           const pin = await window.RechargeCore.deriveCashPin(pinSecret, bucket);
-          $('live-cash-pin').textContent = pin;
+          if (bucket !== lastPublishedBucket && lastPublishedBucket !== 0) {
+            // Auto-hide when new minute rotates so nobody sees the fresh code by accident
+            pinRevealed = false;
+          }
+          currentPinValue = pin;
+          renderPinDisplay();
           await window.RechargeCore.publishCurrentCashPin(pinSecret, bucket);
           lastPublishedBucket = bucket;
         } catch (err) {
@@ -1214,21 +1242,38 @@
 
       async function startPinTicker(forceNewSecret) {
         try {
+          pinRevealed = false;
+          renderPinDisplay();
           pinSecret = await window.RechargeCore.getOrCreatePinSecret(Boolean(forceNewSecret));
           lastPublishedBucket = 0;
           await syncCashPinTick(true);
           if (pinTimer) clearInterval(pinTimer);
           pinTimer = setInterval(() => { syncCashPinTick(false); }, 1000);
         } catch (err) {
-          $('live-cash-pin').textContent = '----';
+          currentPinValue = '';
+          pinRevealed = false;
+          renderPinDisplay();
         }
       }
 
+      $('btn-toggle-pin').addEventListener('click', async () => {
+        if (!currentPinValue && pinSecret) {
+          await syncCashPinTick(true);
+        }
+        pinRevealed = !pinRevealed;
+        renderPinDisplay();
+      });
+
       $('btn-rotate-pin').addEventListener('click', async () => {
         $('btn-rotate-pin').disabled = true;
+        pinRevealed = false;
         await startPinTicker(true);
         $('btn-rotate-pin').disabled = false;
         toast(t('pinRotated'));
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-lang]')) setTimeout(renderPinDisplay, 0);
       });
 
       document.addEventListener('visibilitychange', () => {

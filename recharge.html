@@ -644,9 +644,20 @@
         const isDone = st === 'done';
         const isCancel = st === 'cancelled';
         const isProc = st === 'processing';
-        const stClass = isDone ? 'st-done' : isCancel ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
-        const stIcon = isDone ? '✅' : isCancel ? '❌' : isProc ? '⚡' : '🕒';
-        const stText = isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending');
+        const isNotRecv = st === 'payment_not_received';
+        const stClass = isDone ? 'st-done' : (isCancel || isNotRecv) ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
+        const stIcon = isDone ? '✅' : isCancel ? '❌' : isNotRecv ? '⚠️' : isProc ? '⚡' : '🕒';
+        const stText = isDone
+          ? t('stDone')
+          : isCancel
+            ? t('stCancelled')
+            : isNotRecv
+              ? (lang === 'gu'
+                  ? 'દુકાનદારને હજુ સુધી તમારું પેમેન્ટ મળ્યું નથી. કૃપા કરીને UPI એપ ચેક કરો અથવા કાઉન્ટર પર રસીદ બતાવો.'
+                  : 'दुकानदार को अभी तक आपका पेमेंट नहीं मिला है। कृपया UPI ऐप चेक करें या काउंटर पर रसीद दिखाएं।')
+              : isProc
+                ? t('stProcessing')
+                : t('stPending');
 
         const discAmt = Math.max(0, Number(activeOrder.discount) || 0);
         const payAmt = Math.max(1, Number(activeOrder.payableAmount) || Number(activeOrder.amount) || 0);
@@ -727,14 +738,19 @@
         const isDone = st === 'done';
         const isCancel = st === 'cancelled';
         const isProc = st === 'processing';
+        const isNotRecv = st === 'payment_not_received';
         const statusMsg = isDone
           ? (lang === 'gu' ? '✅ રિચાર્જ પૂર્ણ થઈ ગયું!' : '✅ रिचार्ज पूरा हो गया!')
           : isCancel
             ? (lang === 'gu' ? '❌ રિક્વેસ્ટ રદ થઈ' : '❌ रिक्वेस्ट रद्द हुई')
-            : isProc
-              ? (lang === 'gu' ? '⚡ રિચાર્જ ચાલુ છે...' : '⚡ रिचार्ज चालू है...')
-              : (lang === 'gu' ? '⏳ પેમેન્ટની જાણ થઈ — દુકાનદાર ચેક કરી રહ્યા છે' : '⏳ पेमेंट की सूचना मिल गई — दुकानदार चेक कर रहे हैं');
-        box.className = isDone ? 'ok-box' : isCancel ? 'err-box' : 'warn-box';
+            : isNotRecv
+              ? (lang === 'gu'
+                  ? '⚠️ દુકાનદારને હજુ સુધી પેમેન્ટ મળ્યું નથી! કૃપા કરીને UPI એપ ચેક કરો અથવા કાઉન્ટર પર રસીદ બતાવો.'
+                  : '⚠️ दुकानदार को अभी तक पेमेंट नहीं मिला है! कृपया UPI ऐप चेक करें या काउंटर पर रसीद दिखाएं।')
+              : isProc
+                ? (lang === 'gu' ? '⚡ રિચાર્જ ચાલુ છે...' : '⚡ रिचार्ज चालू है...')
+                : (lang === 'gu' ? '⏳ પેમેન્ટની જાણ થઈ — દુકાનદાર ચેક કરી રહ્યા છે' : '⏳ पेमेंट की सूचना मिल गई — दुकानदार चेक कर रहे हैं');
+        box.className = isDone ? 'ok-box' : (isCancel || isNotRecv) ? 'err-box' : 'warn-box';
         box.style.display = 'flex';
         box.style.alignItems = 'center';
         box.style.justifyContent = 'space-between';
