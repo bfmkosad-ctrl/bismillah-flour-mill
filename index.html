@@ -1516,10 +1516,51 @@
         return state.autoQueueEnabled !== false;
       }
 
-      function getCurrentProcessingBill() {
+      let lastAutoDemoteKey = '';
+
+      function getAllProcessingBills() {
         return state.bills
           .filter(b => b.status === 'processing')
-          .sort((a, b) => a.billNumber - b.billNumber)[0] || null;
+          .sort((a, b) => a.billNumber - b.billNumber);
+      }
+
+      function getCurrentProcessingBill() {
+        return getAllProcessingBills()[0] || null;
+      }
+
+      function enforceSingleProcessingInAutoQueue(keepBillId, silentIfNone) {
+        if (!isAutoQueueOn()) return [];
+        const procs = getAllProcessingBills();
+        if (procs.length <= 1) {
+          lastAutoDemoteKey = '';
+          return [];
+        }
+        const keeper = (keepBillId && procs.find(x => x.id === keepBillId)) || procs[0];
+        const extras = procs.filter(x => x.id !== keeper.id);
+        const key = keeper.id + ':' + extras.map(x => x.id).sort().join(',');
+        if (!keepBillId && key === lastAutoDemoteKey) return [];
+        lastAutoDemoteKey = key;
+
+        const ts = nowISO();
+        extras.forEach(x => {
+          x.status = 'waiting';
+          x.onHold = false;
+          x.completedAt = null;
+          x.deliveredAt = null;
+          if (!x.waitingAt) x.waitingAt = ts;
+          x.updatedAt = ts;
+        });
+        saveState(true);
+        if (isCloudAdmin()) {
+          extras.forEach(x => {
+            cloudSafeRun(window.MillCloud.updateBillStatus(x), 'ઓટો-ક્યૂ સુધારો Cloud ભૂલ');
+          });
+        }
+        if (!silentIfNone && extras.length > 0) {
+          const extraNums = extras.map(x => '#' + x.billNumber).join(', ');
+          showToast('⚡ ઓટો-ક્યૂ સુધારો: #' + keeper.billNumber + ' ચાલુ, ' + extraNums + ' વેઇટિંગમાં મૂક્યું');
+        }
+        return extras;
       }
 
       function getWaitingQueue() {
@@ -1586,7 +1627,11 @@
         }
         if (!bar) { syncBillStatusDefault(); return; }
 
-        const proc = getCurrentProcessingBill();
+        if (on && getAllProcessingBills().length > 1) {
+          enforceSingleProcessingInAutoQueue(null, false);
+        }
+        const allProcs = getAllProcessingBills();
+        const proc = allProcs[0] || null;
         const waiting = getWaitingQueue();
         const held = getHeldQueue();
         const nextW = waiting[0] || null;
@@ -1599,9 +1644,12 @@
 
         if (proc) {
           const procWt = formatKg((proc.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0));
+          const multiTxt = (!on && allProcs.length > 1)
+            ? 'ચાલુ: ' + allProcs.map(x => '#' + x.billNumber).join(', ')
+            : 'ચાલુ: #' + proc.billNumber + ' • ' + escapeHtml(proc.customerName || 'ગ્રાહક') + (procWt !== '0' ? ' (' + procWt + ' કિલો)' : '');
           titleHtml =
             '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;flex-shrink:0;"></span>' +
-            '<span class="truncate">ચાલુ: #' + proc.billNumber + ' • ' + escapeHtml(proc.customerName || 'ગ્રાહક') + (procWt !== '0' ? ' (' + procWt + ' કિલો)' : '') + '</span>';
+            '<span class="truncate">' + multiTxt + '</span>';
           if (nextW) {
             const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
             subText = 'આગળ લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt;
@@ -1658,9 +1706,19 @@
       function toggleAutoQueue() {
         state.autoQueueEnabled = !isAutoQueueOn();
         statusManuallyEdited = false;
+        let demoted = [];
+        if (state.autoQueueEnabled) {
+          demoted = enforceSingleProcessingInAutoQueue(null, true);
+        }
         saveState(true);
         renderAutoQueueBar();
-        showToast(state.autoQueueEnabled ? '⚡ ઓટો-ક્યૂ ચાલુ થઈ ગયું!' : 'ઓટો-ક્યૂ બંધ કર્યું (મેન્યુઅલ મોડ)');
+        if (adminTab === 'tracker') renderAdminOrders();
+        if (state.autoQueueEnabled && demoted.length > 0) {
+          const keep = getCurrentProcessingBill();
+          showToast('⚡ ઓટો-ક્યૂ ચાલુ: #' + (keep ? keep.billNumber : '') + ' ચાલુ, ' + demoted.map(x => '#' + x.billNumber).join(', ') + ' વેઇટિંગમાં');
+        } else {
+          showToast(state.autoQueueEnabled ? '⚡ ઓટો-ક્યૂ ચાલુ થઈ ગયું!' : 'ઓટો-ક્યૂ બંધ કર્યું (મેન્યુઅલ મોડ)');
+        }
       }
 
       function setMode(mode) {
@@ -2354,13 +2412,20 @@
           state.payments.unshift(settledPaymentObj);
         }
 
+        let demotedOnSave = [];
+        if (isAutoQueueOn() && status === 'processing') {
+          demotedOnSave = enforceSingleProcessingInAutoQueue(bill.id, true);
+        }
+
         trackedQuery = String(billNumber);
         saveState(true);
         if (isCloudAdmin()) {
           cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, isEdit ? null : state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), isEdit ? 'બિલ સુધારો Cloud ભૂલ' : 'બિલ Cloud સેવ ભૂલ');
         }
         resetBillForm();
-        if (isEdit) {
+        if (demotedOnSave.length > 0) {
+          showToast('🔄 #' + billNumber + ' શરૂ → ' + demotedOnSave.map(x => '#' + x.billNumber).join(', ') + ' આપોઆપ વેઇટિંગમાં');
+        } else if (isEdit) {
           showToast('✓ બિલ / ટોકન #' + billNumber + ' સુધારાઈ ગયું!');
         } else if (usedAutoQueue && status === 'processing') {
           showToast('બિલ #' + billNumber + ' સેવ → 🔄 આપોઆપ પ્રોસેસિંગમાં શરૂ!');
@@ -2389,6 +2454,11 @@
         if (newStatus === 'processing') { b.processingAt = ts; b.completedAt = null; b.deliveredAt = null; }
         if (newStatus === 'completed') { if (!b.processingAt) b.processingAt = ts; b.completedAt = ts; b.deliveredAt = null; playReadyChime(); }
         if (newStatus === 'delivered') { if (!b.completedAt) b.completedAt = ts; b.deliveredAt = ts; }
+
+        let demotedBills = [];
+        if (isAutoQueueOn() && newStatus === 'processing') {
+          demotedBills = enforceSingleProcessingInAutoQueue(b.id, true);
+        }
 
         let promotedBill = null;
         if (
@@ -2422,6 +2492,8 @@
         if (appMode === 'customer') renderCustomerLiveView();
         if (promotedBill) {
           showToast('✅ #' + b.billNumber + ' તૈયાર → 🔄 આગલું #' + promotedBill.billNumber + ' આપોઆપ પ્રોસેસિંગમાં શરૂ!');
+        } else if (demotedBills.length > 0) {
+          showToast('🔄 #' + b.billNumber + ' શરૂ → ' + demotedBills.map(x => '#' + x.billNumber).join(', ') + ' આપોઆપ વેઇટિંગમાં');
         } else {
           showToast('ટોકન #' + b.billNumber + ' → ' + STATUS_META[newStatus].label);
         }
