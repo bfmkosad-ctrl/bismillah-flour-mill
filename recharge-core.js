@@ -454,15 +454,17 @@
   }
 
   function buildUpiUri(upiId, shopName, amount, token) {
-    const cleanUpi = String(upiId || '').trim();
+    const cleanUpi = String(upiId || '').replace(/\s+/g, '');
     if (!cleanUpi || !cleanUpi.includes('@')) return '';
-    const pa = encodeURIComponent(cleanUpi);
+    const pa = cleanUpi.replace(/[^A-Za-z0-9@._-]/g, '');
     const rawPn = String(shopName || '').trim();
-    // Keep pn only when short printable ASCII so QR stays compact & UPI apps show verified bank name otherwise
-    const pnPart = /^[\x20-\x7E]{1,36}$/.test(rawPn) ? ('&pn=' + encodeURIComponent(rawPn)) : '';
+    // Keep pn short ASCII so both Google Pay intent checks AND compact QR versions succeed
+    const safePn = /^[\x20-\x7E]{1,36}$/.test(rawPn) ? rawPn : 'Bismillah Recharge';
+    const pn = encodeURIComponent(safePn);
     const am = Number(amount || 0).toFixed(2);
-    const tn = encodeURIComponent(('Recharge ' + String(token || '')).trim());
-    return 'upi://pay?pa=' + pa + pnPart + '&am=' + am + '&cu=INR&tn=' + tn;
+    const cleanTok = String(token || '').replace(/[^A-Za-z0-9 ]/g, '').trim();
+    const tn = encodeURIComponent(('Recharge ' + cleanTok).trim());
+    return 'upi://pay?pa=' + pa + '&pn=' + pn + '&am=' + am + '&cu=INR&tn=' + tn;
   }
 
   function generateToken() {

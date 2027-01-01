@@ -313,6 +313,11 @@
               <strong id="upi-inline-id" style="color:var(--text);font-family:monospace;"></strong>
             </div>
             <a id="upi-inline-open" class="btn-primary" href="#" style="width:100%;"></a>
+            <div style="display:flex;gap:8px;width:100%;">
+              <button id="btn-copy-upi-id" type="button" class="btn-outline" style="flex:1;padding:9px 8px;font-size:0.78rem;background:#fff;">📋 UPI ID કોપી</button>
+              <button id="btn-save-upi-qr" type="button" class="btn-outline" style="flex:1;padding:9px 8px;font-size:0.78rem;background:#fff;">📥 QR સેવ કરો</button>
+            </div>
+            <div id="upi-gpay-tip" style="font-size:0.72rem;color:#475569;font-weight:700;background:#ffffff;border:1px solid #bbf7d0;border-radius:9px;padding:6px 9px;width:100%;line-height:1.35;"></div>
             <div style="font-size:0.74rem;color:var(--primary);font-weight:700;" id="upi-inline-step-hint"></div>
             <div style="width:100%;border-top:1.5px dashed #86efac;padding-top:10px;text-align:left;">
               <label for="inp-inline-utr" id="lbl-inline-utr" style="font-size:0.82rem;font-weight:800;color:var(--primary);display:block;margin-bottom:6px;"></label>
@@ -771,6 +776,17 @@
         $('upi-inline-scan-lbl').textContent = t('upiScan');
         $('upi-inline-id').textContent = config.upiId;
         $('upi-inline-open').textContent = '📲 ' + t('upiOpen') + ' (₹' + payAmt + ')';
+        if ($('btn-copy-upi-id')) {
+          $('btn-copy-upi-id').textContent = lang === 'gu' ? '📋 UPI ID કોપી' : '📋 UPI ID कॉपी';
+        }
+        if ($('btn-save-upi-qr')) {
+          $('btn-save-upi-qr').textContent = lang === 'gu' ? '📥 QR સેવ કરો' : '📥 QR सेव करें';
+        }
+        if ($('upi-gpay-tip')) {
+          $('upi-gpay-tip').textContent = lang === 'gu'
+            ? '💡 Google Pay બટનથી પેમેન્ટ અટકે તો "UPI ID કોપી" કરો અથવા "QR સેવ" કરી GPay માં ગેલેરીથી સ્કેન કરો.'
+            : '💡 Google Pay बटन से पेमेंट न हो तो "UPI ID कॉपी" करें या "QR सेव" कर GPay में गैलरी से स्कैन करें।';
+        }
         $('upi-inline-step-hint').textContent = lang === 'gu'
           ? 'પેમેન્ટ પૂર્ણ કર્યા પછી પાછા આ પેજ પર આવીને નીચે UTR ના છેલ્લા 4 અંક લખો.'
           : 'पेमेंट पूरा करके वापस इस पेज पर आएं और नीचे UTR के आखिरी 4 अंक लिखें।';
@@ -910,6 +926,8 @@
               (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
               '<div style="font-size:0.78rem;color:var(--muted);">' + esc(t('upiScan')) + '<br><strong style="color:var(--text);font-family:monospace;">' + esc(config.upiId) + '</strong></div>' +
               '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(payAmt) + ')</a>' +
+              '<button type="button" class="btn-outline" data-copy-upi="' + esc(config.upiId) + '" style="padding:8px 12px;font-size:0.78rem;">' + (lang === 'gu' ? '📋 UPI ID કોપી કરો' : '📋 UPI ID कॉपी करें') + '</button>' +
+              '<div style="font-size:0.73rem;color:var(--muted);font-weight:700;">' + (lang === 'gu' ? '💡 Google Pay બટનથી અટકે તો UPI ID કોપી કરીને GPay માં પેસ્ટ કરો.' : '💡 Google Pay बटन से न हो तो UPI ID कॉपी करके GPay में पेस्ट करें।') + '</div>' +
               '<div style="font-size:0.74rem;color:var(--muted);font-weight:700;">' + (lang === 'gu' ? 'પેમેન્ટ પછી પાછા આ પેજ પર આવીને “મેં પેમેન્ટ કરી દીધું” દબાવો.' : 'पेमेंट के बाद वापस इस पेज पर आकर “मैंने पेमेंट कर दिया” दबाएं।') + '</div>' +
               (claimed ?
                 '<div class="warn-box" style="width:100%;text-align:left;">' + esc(t('paidSent')) + (claimed.utr ? ' (UTR: ' + esc(claimed.utr) + ')' : '') + '</div>' :
@@ -1020,6 +1038,72 @@
         if (qb) { customAmt = qb.dataset.quick; $('inp-custom-amt').value = customAmt; updateSummary(); return; }
         const payb = e.target.closest('[data-pay]');
         if (payb) { selectedPay = payb.dataset.pay; render(); return; }
+
+        const copyUpiEl = e.target.closest('[data-copy-upi]');
+        if (copyUpiEl || e.target.id === 'btn-copy-upi-id') {
+          const val = (copyUpiEl ? copyUpiEl.dataset.copyUpi : config.upiId) || '';
+          if (val) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(val).catch(() => {});
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = val;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (err) {}
+              document.body.removeChild(ta);
+            }
+            toast(lang === 'gu'
+              ? 'UPI ID કોપી થઈ ગઈ! Google Pay માં પેસ્ટ કરીને પેમેન્ટ કરો ✓'
+              : 'UPI ID कॉपी हो गई! Google Pay में पेस्ट करके पेमेंट करें ✓');
+          }
+          return;
+        }
+
+        if (e.target.id === 'btn-save-upi-qr') {
+          const svgEl = document.querySelector('#upi-inline-qr svg');
+          if (!svgEl) {
+            toast(lang === 'gu' ? 'પહેલા નંબર અને પ્લાન પસંદ કરો.' : 'पहले नंबर और प्लान चुनें।');
+            return;
+          }
+          try {
+            const svgStr = new XMLSerializer().serializeToString(svgEl);
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+              const sz = 512;
+              const pad = 40;
+              const c = document.createElement('canvas');
+              c.width = sz;
+              c.height = sz;
+              const ctx = c.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, sz, sz);
+              ctx.drawImage(img, pad, pad, sz - pad * 2, sz - pad * 2);
+              URL.revokeObjectURL(url);
+              const a = document.createElement('a');
+              a.download = 'bismillah-upi-qr.png';
+              a.href = c.toDataURL('image/png');
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              toast(lang === 'gu'
+                ? 'QR સેવ થઈ ગયો! Google Pay → Scan → Gallery થી સ્કેન કરો ✓'
+                : 'QR सेव हो गया! Google Pay → Scan → Gallery से स्कैन करें ✓');
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              toast(lang === 'gu' ? 'QR સેવ ન થઈ શક્યો — UPI ID કોપી કરો.' : 'QR सेव नहीं हुआ — UPI ID कॉपी करें।');
+            };
+            img.src = url;
+          } catch (err) {
+            toast(lang === 'gu' ? 'QR સેવ ન થઈ શક્યો — UPI ID કોપી કરો.' : 'QR सेव नहीं हुआ — UPI ID कॉपी करें।');
+          }
+          return;
+        }
 
         if (e.target.id === 'btn-close-paid-banner') {
           if (lastPaidUnsub) { lastPaidUnsub(); lastPaidUnsub = null; }
