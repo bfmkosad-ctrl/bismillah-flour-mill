@@ -621,6 +621,106 @@
     return flag;
   }
 
+  /* ---------------- Privacy-Safe Members-Only Allowlist ---------------- */
+  async function hashMemberPhone(rawPhone) {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (!/^\d{10}$/.test(digits)) return '';
+    return sha256Hex('bfm-rech-member-v1:' + digits);
+  }
+
+  function watchAccess(cb) {
+    if (!db) {
+      cb({ membersOnly: false, phoneHashes: [] });
+      return () => {};
+    }
+    return db.collection('publicShop').doc('rechargeAccess').onSnapshot(
+      (snap) => {
+        const d = snap && snap.exists ? snap.data() : null;
+        cb({
+          membersOnly: Boolean(d && d.membersOnly === true),
+          phoneHashes: (d && Array.isArray(d.phoneHashes)) ? d.phoneHashes.filter((h) => typeof h === 'string') : []
+        });
+      },
+      () => cb({ membersOnly: false, phoneHashes: [] })
+    );
+  }
+
+  function watchMembers(cb) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      cb([]);
+      return () => {};
+    }
+    return db.collection('privateSettings').doc('rechargeMembers').onSnapshot(
+      (snap) => {
+        const d = snap && snap.exists ? snap.data() : null;
+        const rows = (d && Array.isArray(d.members)) ? d.members : [];
+        const clean = [];
+        const seen = new Set();
+        rows.forEach((m) => {
+          const phone = String((m && m.phone) || '').replace(/\D/g, '');
+          if (!/^\d{10}$/.test(phone) || seen.has(phone)) return;
+          seen.add(phone);
+          clean.push({
+            phone,
+            name: String((m && m.name) || '').trim().slice(0, 60),
+            addedAt: String((m && m.addedAt) || '')
+          });
+        });
+        cb(clean);
+      },
+      () => cb([])
+    );
+  }
+
+  async function saveMembersConfig(payload) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const membersOnly = Boolean(payload && payload.membersOnly);
+    const rawList = Array.isArray(payload && payload.members) ? payload.members : [];
+    const members = [];
+    const seen = new Set();
+    for (const m of rawList) {
+      const phone = String((m && m.phone) || '').replace(/\D/g, '');
+      if (!/^\d{10}$/.test(phone) || seen.has(phone)) continue;
+      seen.add(phone);
+      members.push({
+        phone,
+        name: String((m && m.name) || '').trim().slice(0, 60),
+        addedAt: String((m && m.addedAt) || new Date().toISOString())
+      });
+    }
+    const hashes = [];
+    for (const m of members) {
+      hashes.push(await hashMemberPhone(m.phone));
+    }
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.set(db.collection('privateSettings').doc('rechargeMembers'), {
+      members,
+      updatedAt: nowIso
+    });
+    batch.set(db.collection('publicShop').doc('rechargeAccess'), {
+      membersOnly,
+      phoneHashes: hashes,
+      updatedAt: nowIso
+    });
+    await batch.commit();
+    return { membersOnly, members, phoneHashes: hashes };
+  }
+
+  async function setMembersOnly(isOnly) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const flag = Boolean(isOnly);
+    await db.collection('publicShop').doc('rechargeAccess').set(
+      { membersOnly: flag, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    return flag;
+  }
+
   async function submitRequest(payload) {
     if (!db) throw new Error('Firebase not ready');
     const phone = String(payload.phone || '').replace(/\D/g, '');
@@ -632,7 +732,24 @@
     const customerName = '';
     const rawDesc = String(payload.planDesc || '').trim();
 
-    // Always re-read live shop config from server to block requests when closed/UPI disabled and prevent stale discounts
+    // Always re-read live access list + shop config from server
+    try {
+      const accSnap = await db.collection('publicShop').doc('rechargeAccess').get({ source: 'server' }).catch(() =>
+        db.collection('publicShop').doc('rechargeAccess').get()
+      );
+      if (accSnap && accSnap.exists && accSnap.data() && accSnap.data().membersOnly === true) {
+        const allowHashes = Array.isArray(accSnap.data().phoneHashes) ? accSnap.data().phoneHashes : [];
+        const pHash = await hashMemberPhone(phone);
+        if (!allowHashes.includes(pHash)) {
+          const memErr = new Error('NOT_MEMBER');
+          memErr.code = 'NOT_MEMBER';
+          throw memErr;
+        }
+      }
+    } catch (e) {
+      if (e && e.code === 'NOT_MEMBER') throw e;
+    }
+
     let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };
     try {
       const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
@@ -821,6 +938,11 @@
     saveConfig,
     setShopOpen,
     setUpiEnabled,
+    hashMemberPhone,
+    watchAccess,
+    watchMembers,
+    saveMembersConfig,
+    setMembersOnly,
     submitRequest,
     submitPaymentClaim,
     watchOrderStatus,

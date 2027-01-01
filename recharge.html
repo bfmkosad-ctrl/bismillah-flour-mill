@@ -251,8 +251,10 @@
           <button id="btn-clear-phone" type="button" class="clear-btn hidden">✕</button>
         </div>
         <p id="phone-hint" class="hint"></p>
+        <div id="member-gate-msg" class="hidden" style="margin-top:8px;"></div>
       </div>
 
+      <div id="member-unlocked-steps" style="display:flex;flex-direction:column;gap:18px;">
       <div>
         <div id="lbl-step2" class="step-title"></div>
         <div id="ops-grid" class="ops-grid"></div>
@@ -324,6 +326,7 @@
         </div>
         <div id="sum-disc" class="hidden" style="font-size:0.8rem;font-weight:800;color:var(--ok);background:var(--ok-soft);border:1px solid #bbf7d0;border-radius:9px;padding:6px 10px;text-align:center;"></div>
         <button id="btn-submit" type="button" class="btn-primary"></button>
+      </div>
       </div>
     </main>
 
@@ -489,6 +492,9 @@
       let activeOrder = null;
       let statusUnsub = null;
       let claimedMap = {};
+      let accessState = { membersOnly: false, phoneHashes: [] };
+      let memberAllowed = true;
+      let lastMemberCheckKey = '';
 
       try {
         const saved = localStorage.getItem(ACTIVE_KEY);
@@ -609,6 +615,60 @@
 
         updateSummary();
         renderActiveCard();
+        syncMemberGate();
+      }
+
+      async function syncMemberGate() {
+        const steps = $('member-unlocked-steps');
+        const msgEl = $('member-gate-msg');
+        if (!steps || !msgEl) return;
+
+        if (!accessState || !accessState.membersOnly) {
+          memberAllowed = true;
+          steps.classList.remove('hidden');
+          msgEl.className = 'hidden';
+          msgEl.textContent = '';
+          return;
+        }
+
+        const phone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
+        if (phone.length < 10) {
+          memberAllowed = false;
+          steps.classList.add('hidden');
+          msgEl.className = 'warn-box';
+          msgEl.style.fontWeight = '700';
+          msgEl.textContent = lang === 'gu'
+            ? '🔒 આ સુવિધા હાલ ફક્ત અમારા રજિસ્ટર્ડ ગ્રાહકો માટે છે — તમારો 10 અંકનો નંબર લખીને તપાસો.'
+            : '🔒 यह सुविधा अभी सिर्फ़ हमारे रजिस्टर्ड ग्राहकों के लिए है — अपना 10 अंकों का नंबर डालकर जाँचें।';
+          return;
+        }
+
+        const hashes = Array.isArray(accessState.phoneHashes) ? accessState.phoneHashes : [];
+        const checkKey = phone + '|' + hashes.length + '|' + (hashes[0] || '') + '|' + lang;
+        if (checkKey !== lastMemberCheckKey) {
+          lastMemberCheckKey = checkKey;
+          const ph = await window.RechargeCore.hashMemberPhone(phone);
+          // Guard against stale async result if user kept typing
+          const curPhone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
+          if (curPhone !== phone) return;
+          memberAllowed = hashes.includes(ph);
+        }
+
+        if (memberAllowed) {
+          steps.classList.remove('hidden');
+          msgEl.className = 'ok-box';
+          msgEl.style.fontWeight = '800';
+          msgEl.textContent = lang === 'gu'
+            ? '✅ મંજૂર ગ્રાહક! હવે નીચેથી પ્લાન અને પેમેન્ટ પસંદ કરો.'
+            : '✅ मंजूर ग्राहक! अब नीचे से प्लान और पेमेंट चुनें।';
+        } else {
+          steps.classList.add('hidden');
+          msgEl.className = 'err-box';
+          msgEl.style.fontWeight = '700';
+          msgEl.textContent = lang === 'gu'
+            ? '🚫 આ નંબર હજુ રજિસ્ટર્ડ નથી. હાલ આ સુવિધા ફક્ત અમારા પસંદ કરેલા ગ્રાહકો માટે છે — તમારો નંબર જોડવા દુકાન પર સંપર્ક કરો.'
+            : '🚫 यह नंबर अभी रजिस्टर्ड नहीं है। अभी यह सुविधा सिर्फ़ हमारे चुनिंदा ग्राहकों के लिए है — नंबर जुड़वाने के लिए दुकान पर संपर्क करें।';
+        }
       }
 
       let lastInlineQrKey = '';
@@ -973,12 +1033,14 @@
         if ($('inp-phone').value !== clean) $('inp-phone').value = clean;
         $('form-err').classList.add('hidden');
         updateSummary();
+        syncMemberGate();
       });
       $('btn-clear-phone').addEventListener('click', () => {
         $('inp-phone').value = '';
         $('inp-inline-utr').value = '';
         lastInlineQrKey = '';
         updateSummary();
+        syncMemberGate();
         $('inp-phone').focus();
       });
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
@@ -1088,6 +1150,18 @@
         errEl.classList.add('hidden');
         const phone = $('inp-phone').value.replace(/\D/g, '');
         if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
+        if (accessState && accessState.membersOnly) {
+          const ph = await window.RechargeCore.hashMemberPhone(phone);
+          if (!accessState.phoneHashes || !accessState.phoneHashes.includes(ph)) {
+            memberAllowed = false;
+            syncMemberGate();
+            errEl.textContent = lang === 'gu'
+              ? '🔒 આ નંબર હજુ મંજૂર ગ્રાહક લિસ્ટમાં નથી. દુકાન પર સંપર્ક કરો.'
+              : '🔒 यह नंबर अभी मंजूर ग्राहक लिस्ट में नहीं है। दुकान पर संपर्क करें।';
+            errEl.classList.remove('hidden');
+            return;
+          }
+        }
         const plan = getSelectedPlan();
         if (!plan) { errEl.textContent = t('errAmt'); errEl.classList.remove('hidden'); return; }
 
@@ -1228,6 +1302,17 @@
             selectedPay = 'cash';
             render();
             toast(lang === 'gu' ? '🚫 હાલ UPI પેમેન્ટ બંધ છે — રોકડા પસંદ કરો!' : '🚫 अभी UPI पेमेंट बंद है — कैश चुनें!');
+            return;
+          }
+          if (err && err.code === 'NOT_MEMBER') {
+            accessState.membersOnly = true;
+            memberAllowed = false;
+            lastMemberCheckKey = '';
+            syncMemberGate();
+            errEl.textContent = lang === 'gu'
+              ? '🔒 આ નંબર હજુ મંજૂર ગ્રાહક લિસ્ટમાં નથી. દુકાન પર સંપર્ક કરો.'
+              : '🔒 यह नंबर अभी मंजूर ग्राहक लिस्ट में नहीं है। दुकान पर संपर्क करें।';
+            errEl.classList.remove('hidden');
             return;
           }
           errEl.textContent = (err && err.code === 'permission-denied') ? t('errPerm') : t('errNet');
@@ -1374,6 +1459,11 @@
             config = cfg;
             render();
             syncShareUI();
+          });
+          window.RechargeCore.watchAccess((acc) => {
+            accessState = acc || { membersOnly: false, phoneHashes: [] };
+            lastMemberCheckKey = '';
+            syncMemberGate();
           });
           if (activeOrder && activeOrder.token) {
             attachStatusListener(activeOrder.token);
