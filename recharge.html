@@ -288,13 +288,19 @@
       <div>
         <div id="lbl-step4" class="step-title"></div>
         <div id="upi-member-box" class="hidden" style="margin-bottom:9px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:13px;padding:10px 12px;">
-          <label for="inp-member-phone" id="lbl-member-phone" style="font-size:0.78rem;font-weight:800;color:#5b21b6;display:block;margin-bottom:6px;"></label>
-          <div class="phone-box" style="border-color:#c4b5fd;padding:6px 10px;">
-            <span class="phone-prefix" style="font-size:0.9rem;">+91</span>
-            <input id="inp-member-phone" class="phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" autocomplete="tel" style="font-size:1.08rem;" />
-            <button id="btn-clear-member-phone" type="button" class="clear-btn hidden">✕</button>
+          <div id="mem-input-wrap">
+            <label for="inp-member-phone" id="lbl-member-phone" style="font-size:0.78rem;font-weight:800;color:#5b21b6;display:block;margin-bottom:6px;"></label>
+            <div class="phone-box" style="border-color:#c4b5fd;padding:6px 10px;">
+              <span class="phone-prefix" style="font-size:0.9rem;">🔑</span>
+              <input id="inp-member-phone" class="phone-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••••••••" autocomplete="off" style="font-size:1.12rem;letter-spacing:3px;" />
+              <button id="btn-clear-member-phone" type="button" class="clear-btn hidden">✕</button>
+            </div>
+            <p id="member-phone-hint" class="hint" style="color:#6d28d9;margin-top:5px;"></p>
           </div>
-          <p id="member-phone-hint" class="hint" style="color:#6d28d9;margin-top:5px;"></p>
+          <div id="mem-verified-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;">
+            <span id="mem-verified-lbl" style="font-size:0.8rem;font-weight:800;color:#047857;">✅ UPI મેમ્બર સક્રિય</span>
+            <button id="btn-change-member" type="button" class="btn-outline" style="padding:4px 10px;font-size:0.74rem;background:#fff;border-color:#6ee7b7;color:#065f46;flex-shrink:0;">બદલો</button>
+          </div>
         </div>
         <div id="pay-grid" class="pay-grid"></div>
         <div id="cash-pin-box" class="hidden" style="margin-top:8px;background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
@@ -649,6 +655,8 @@
         const steps = $('member-unlocked-steps');
         const msgEl = $('member-gate-msg');
         const memBox = $('upi-member-box');
+        const inputWrap = $('mem-input-wrap');
+        const verifiedRow = $('mem-verified-row');
         if (!steps || !msgEl) return;
 
         // Always keep plans & Cash (1-min counter PIN) visible for everyone
@@ -664,8 +672,16 @@
           }
           if ($('member-phone-hint')) {
             $('member-phone-hint').textContent = lang === 'gu'
-              ? 'એક વાર તમારો રજિસ્ટર્ડ નંબર નાખો — સેવ રહેશે. પોતાના નંબર માટે આપોઆપ ખૂલી જશે.'
-              : 'एक बार अपना रजिस्टर्ड नंबर डालें — सेव रहेगा। अपने नंबर के लिए अपने आप खुल जाएगा।';
+              ? 'નંબર ગુપ્ત રહેશે અને સેવ થયા પછી છુપાઈ જશે.'
+              : 'नंबर गुप्त रहेगा और सेव होने के बाद छुप जाएगा।';
+          }
+          if ($('mem-verified-lbl')) {
+            $('mem-verified-lbl').textContent = lang === 'gu'
+              ? '✅ UPI મેમ્બર સક્રિય — તમારો કે બીજાનો રિચાર્જ કરો'
+              : '✅ UPI मेंबर सक्रिय — अपना या दूसरे का रिचार्ज करें';
+          }
+          if ($('btn-change-member')) {
+            $('btn-change-member').textContent = lang === 'gu' ? 'બદલો' : 'बदलें';
           }
         }
 
@@ -683,6 +699,8 @@
 
         if (phone.length < 10 && memPhone.length < 10) {
           memberAllowed = false;
+          if (inputWrap) inputWrap.classList.remove('hidden');
+          if (verifiedRow) verifiedRow.classList.add('hidden');
           msgEl.className = 'hidden';
           msgEl.textContent = '';
           renderPaySection();
@@ -702,16 +720,11 @@
           memberAllowed = Boolean((tHash && hashes.includes(tHash)) || (mHash && hashes.includes(mHash)));
         }
 
-        if (memberAllowed) {
-          msgEl.className = 'ok-box';
-          msgEl.style.fontWeight = '800';
-          msgEl.textContent = lang === 'gu'
-            ? '✅ UPI મેમ્બર મંજૂર! હવે તમારો કે બીજા કોઈનો પણ રિચાર્જ UPI થી કરી શકો છો.'
-            : '✅ UPI मेंबर मंजूर! अब अपना या किसी और का भी रिचार्ज UPI से कर सकते हैं।';
-        } else {
-          msgEl.className = 'hidden';
-          msgEl.textContent = '';
-        }
+        if (inputWrap) inputWrap.classList.toggle('hidden', memberAllowed);
+        if (verifiedRow) verifiedRow.classList.toggle('hidden', !memberAllowed);
+        // Never show the member's raw number when verified
+        msgEl.className = 'hidden';
+        msgEl.textContent = '';
         renderPaySection();
       }
 
@@ -1194,6 +1207,16 @@
           lastMemberCheckKey = '';
           syncMemberGate();
           if ($('inp-member-phone')) $('inp-member-phone').focus();
+        });
+      }
+      if ($('btn-change-member')) {
+        $('btn-change-member').addEventListener('click', () => {
+          if ($('inp-member-phone')) $('inp-member-phone').value = '';
+          try { localStorage.removeItem('bfm_rech_member_phone_v1'); } catch (e) {}
+          memberAllowed = false;
+          lastMemberCheckKey = '';
+          syncMemberGate();
+          setTimeout(() => { if ($('inp-member-phone')) $('inp-member-phone').focus(); }, 20);
         });
       }
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
