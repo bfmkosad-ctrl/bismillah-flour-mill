@@ -1080,13 +1080,13 @@
         const hdrBtn = $('btn-members-toggle');
         if (hdrBtn) {
           hdrBtn.textContent = membersOnly
-            ? (lang === 'gu' ? '🔒 ફક્ત મેમ્બર્સ' : '🔒 सिर्फ़ मेंबर्स')
-            : (lang === 'gu' ? '🌍 બધા માટે' : '🌍 सभी के लिए');
+            ? (lang === 'gu' ? '🔒 UPI મેમ્બર્સ' : '🔒 UPI मेंबर्स')
+            : (lang === 'gu' ? '🌍 UPI બધા માટે' : '🌍 UPI सभी के लिए');
           hdrBtn.style.background = membersOnly ? '#7c3aed' : '#0f766e';
           hdrBtn.style.borderColor = membersOnly ? '#ddd6fe' : '#99f6e4';
         }
         const tabLbl = $('tab-m-lbl');
-        if (tabLbl) tabLbl.textContent = lang === 'gu' ? 'મેમ્બર્સ' : 'मेंबर्स';
+        if (tabLbl) tabLbl.textContent = lang === 'gu' ? 'UPI મેમ્બર્સ' : 'UPI मेंबर्स';
         const mb = $('m-badge');
         if (mb) {
           mb.textContent = String(membersList.length);
@@ -1094,10 +1094,10 @@
         }
         const sw = $('set-members-only');
         if (sw) sw.checked = Boolean(membersOnly);
-        if ($('mem-title')) $('mem-title').textContent = lang === 'gu' ? '🔒 મંજૂર ગ્રાહક લિસ્ટ (Members Only)' : '🔒 मंजूर ग्राहक लिस्ट (Members Only)';
+        if ($('mem-title')) $('mem-title').textContent = lang === 'gu' ? '🔒 UPI મેમ્બર લિસ્ટ (ફક્ત UPI માટે)' : '🔒 UPI मेंबर लिस्ट (सिर्फ़ UPI के लिए)';
         if ($('mem-sw-lbl')) $('mem-sw-lbl').textContent = lang === 'gu'
-          ? 'ફક્ત નીચે લિસ્ટમાં ઉમેરેલા ગ્રાહકોને જ રિચાર્જ રિક્વેસ્ટની મંજૂરી આપો'
-          : 'सिर्फ़ नीचे लिस्ट में जोड़े गए ग्राहकों को ही रिचार्ज रिक्वेस्ट की अनुमति दें';
+          ? 'ફક્ત નીચે ઉમેરેલા મેમ્બર્સને જ UPI પેમેન્ટની મંજૂરી આપો (રોકડા બધા માટે ચાલુ રહેશે)'
+          : 'सिर्फ़ नीचे जोड़े गए मेंबर्स को ही UPI पेमेंट की अनुमति दें (कैश सभी के लिए चालू रहेगा)';
         if ($('mem-sub')) $('mem-sub').textContent = lang === 'gu'
           ? 'દરેક નંબર SHA-256 થી ગુપ્ત રીતે ચેક થાય છે — કોઈનો નંબર પબ્લિક નથી દેખાતો.'
           : 'हर नंबर SHA-256 से गुप्त रूप से चेक होता है — किसी का नंबर पब्लिक नहीं दिखता।';
@@ -1105,14 +1105,14 @@
         if ($('mem-l-name')) $('mem-l-name').textContent = lang === 'gu' ? 'ગ્રાહકનું નામ (વૈકલ્પિક)' : 'ग्राहक का नाम (वैकल्पिक)';
         if ($('btn-add-member')) $('btn-add-member').textContent = lang === 'gu' ? '+ મેમ્બર ઉમેરો' : '+ मेंबर जोड़ें';
         if ($('mem-search')) $('mem-search').placeholder = lang === 'gu' ? 'નામ કે નંબરથી શોધો...' : 'नाम या नंबर से खोजें...';
-        if ($('mem-count')) $('mem-count').textContent = (lang === 'gu' ? 'કુલ મંજૂર ગ્રાહકો: ' : 'कुल मंजूर ग्राहक: ') + membersList.length;
+        if ($('mem-count')) $('mem-count').textContent = (lang === 'gu' ? 'કુલ UPI મેમ્બર્સ: ' : 'कुल UPI मेंबर्स: ') + membersList.length;
         const warn = $('mem-empty-warn');
         if (warn) {
           const showWarn = membersOnly && membersList.length === 0;
           warn.classList.toggle('hidden', !showWarn);
           warn.textContent = lang === 'gu'
-            ? '⚠️ "ફક્ત મેમ્બર્સ" ચાલુ છે પણ લિસ્ટમાં 0 નંબર છે — હાલ કોઈ ગ્રાહક રિક્વેસ્ટ નહીં મોકલી શકે!'
-            : '⚠️ "सिर्फ़ मेंबर्स" चालू है लेकिन लिस्ट में 0 नंबर हैं — अभी कोई भी ग्राहक रिक्वेस्ट नहीं भेज पाएगा!';
+            ? '⚠️ "UPI ફક્ત મેમ્બર્સ" ચાલુ છે પણ લિસ્ટમાં 0 નંબર છે — હાલ કોઈને UPI નહીં દેખાય (ફક્ત રોકડા ચાલશે)!'
+            : '⚠️ "UPI सिर्फ़ मेंबर्स" चालू है लेकिन लिस्ट में 0 नंबर हैं — अभी किसी को UPI नहीं दिखेगा (सिर्फ़ कैश चलेगा)!';
         }
       }
 
@@ -1291,8 +1291,8 @@
           membersOnly = savedFlag;
           syncMembersUI();
           toast(savedFlag
-            ? (lang === 'gu' ? '🔒 હવે ફક્ત મંજૂર ગ્રાહકો જ રિક્વેસ્ટ મોકલી શકશે!' : '🔒 अब सिर्फ़ मंजूर ग्राहक ही रिक्वेस्ट भेज सकेंगे!')
-            : (lang === 'gu' ? '🌍 હવે બધા ગ્રાહકો રિક્વેસ્ટ મોકલી શકશે!' : '🌍 अब सभी ग्राहक रिक्वेस्ट भेज सकेंगे!'));
+            ? (lang === 'gu' ? '🔒 હવે ફક્ત મંજૂર મેમ્બર્સ જ UPI વાપરી શકશે (રોકડા બધા માટે ચાલુ)!' : '🔒 अब सिर्फ़ मंजूर मेंबर्स ही UPI इस्तेमाल कर सकेंगे (कैश सभी के लिए चालू)!')
+            : (lang === 'gu' ? '🌍 હવે બધા ગ્રાહકો UPI વાપરી શકશે!' : '🌍 अब सभी ग्राहक UPI इस्तेमाल कर सकेंगे!'));
         } catch (err) {
           toast(t('rulesWarn'));
         } finally {

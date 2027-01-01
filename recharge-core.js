@@ -733,21 +733,24 @@
     const rawDesc = String(payload.planDesc || '').trim();
 
     // Always re-read live access list + shop config from server
-    try {
-      const accSnap = await db.collection('publicShop').doc('rechargeAccess').get({ source: 'server' }).catch(() =>
-        db.collection('publicShop').doc('rechargeAccess').get()
-      );
-      if (accSnap && accSnap.exists && accSnap.data() && accSnap.data().membersOnly === true) {
-        const allowHashes = Array.isArray(accSnap.data().phoneHashes) ? accSnap.data().phoneHashes : [];
-        const pHash = await hashMemberPhone(phone);
-        if (!allowHashes.includes(pHash)) {
-          const memErr = new Error('NOT_MEMBER');
-          memErr.code = 'NOT_MEMBER';
-          throw memErr;
+    // Members-only restriction applies ONLY to UPI payments; Cash uses the 1-min counter PIN at the shop
+    if (payMethod === 'upi') {
+      try {
+        const accSnap = await db.collection('publicShop').doc('rechargeAccess').get({ source: 'server' }).catch(() =>
+          db.collection('publicShop').doc('rechargeAccess').get()
+        );
+        if (accSnap && accSnap.exists && accSnap.data() && accSnap.data().membersOnly === true) {
+          const allowHashes = Array.isArray(accSnap.data().phoneHashes) ? accSnap.data().phoneHashes : [];
+          const pHash = await hashMemberPhone(phone);
+          if (!allowHashes.includes(pHash)) {
+            const memErr = new Error('NOT_MEMBER');
+            memErr.code = 'NOT_MEMBER';
+            throw memErr;
+          }
         }
+      } catch (e) {
+        if (e && e.code === 'NOT_MEMBER') throw e;
       }
-    } catch (e) {
-      if (e && e.code === 'NOT_MEMBER') throw e;
     }
 
     let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };

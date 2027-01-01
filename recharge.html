@@ -581,8 +581,16 @@
           ).join('');
         }
 
+        renderPaySection();
+        renderActiveCard();
+        syncMemberGate();
+      }
+
+      function renderPaySection() {
         const upiConfigured = Boolean(config.upiId && config.upiId.includes('@'));
-        const hasUpi = upiConfigured && config.upiEnabled !== false;
+        const upiOn = upiConfigured && config.upiEnabled !== false;
+        const memberBlockedForUpi = Boolean(upiOn && accessState && accessState.membersOnly && !memberAllowed);
+        const hasUpi = upiOn && !memberBlockedForUpi;
         if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
         if (selectedPay !== 'upi' && selectedPay !== 'cash') selectedPay = hasUpi ? 'upi' : 'cash';
 
@@ -600,22 +608,27 @@
         if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: upiSubText, highlight: Boolean(upiDiscBadge) });
         methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub'), highlight: false });
 
-        const upiOffNotice = (!hasUpi && upiConfigured)
-          ? ('<div style="background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
-              (lang === 'gu' ? 'ℹ️ હાલ UPI પેમેન્ટ બંધ છે — ફક્ત રોકડા (કાઉન્ટર કોડ) ઉપલબ્ધ છે.' : 'ℹ️ अभी UPI पेमेंट बंद है — सिर्फ़ कैश (काउंटर कोड) उपलब्ध है।') +
-            '</div>')
-          : '';
+        const phoneLen = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '').length;
+        let payNotice = '';
+        if (!upiOn && upiConfigured) {
+          payNotice = '<div style="background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
+            (lang === 'gu' ? 'ℹ️ હાલ UPI પેમેન્ટ બંધ છે — ફક્ત રોકડા (કાઉન્ટર કોડ) ઉપલબ્ધ છે.' : 'ℹ️ अभी UPI पेमेंट बंद है — सिर्फ़ कैश (काउंटर कोड) उपलब्ध है।') +
+          '</div>';
+        } else if (memberBlockedForUpi) {
+          payNotice = '<div style="background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
+            (phoneLen < 10
+              ? (lang === 'gu' ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — ઉપર 10 અંકનો નંબર નાખો અથવા રોકડા પસંદ કરો.' : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — ऊपर 10 अंकों का नंबर डालें या कैश चुनें।')
+              : (lang === 'gu' ? '🔒 આ નંબર માટે UPI ઉપલબ્ધ નથી — ફક્ત મંજૂર મેમ્બર્સ UPI વાપરી શકે છે. રોકડા (કાઉન્ટર કોડ) થી રિચાર્જ ચાલુ છે.' : '🔒 इस नंबर के लिए UPI उपलब्ध नहीं है — सिर्फ़ मंजूर मेंबर्स UPI इस्तेमाल कर सकते हैं। कैश (काउंटर कोड) चालू है।')) +
+          '</div>';
+        }
 
-        $('pay-grid').innerHTML = upiOffNotice + methods.map((m) =>
+        $('pay-grid').innerHTML = payNotice + methods.map((m) =>
           '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
           '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
           '<div class="pay-sub" style="' + (m.highlight ? 'color:var(--ok);font-weight:800;' : '') + '">' + esc(m.sub) + '</div></button>'
         ).join('');
         $('cash-pin-box').classList.toggle('hidden', selectedPay !== 'cash');
-
         updateSummary();
-        renderActiveCard();
-        syncMemberGate();
       }
 
       async function syncMemberGate() {
@@ -623,23 +636,23 @@
         const msgEl = $('member-gate-msg');
         if (!steps || !msgEl) return;
 
-        if (!accessState || !accessState.membersOnly) {
+        // Always keep plans & Cash (1-min counter PIN) visible for everyone
+        steps.classList.remove('hidden');
+
+        if (!accessState || !accessState.membersOnly || config.upiEnabled === false) {
           memberAllowed = true;
-          steps.classList.remove('hidden');
           msgEl.className = 'hidden';
           msgEl.textContent = '';
+          renderPaySection();
           return;
         }
 
         const phone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
         if (phone.length < 10) {
           memberAllowed = false;
-          steps.classList.add('hidden');
-          msgEl.className = 'warn-box';
-          msgEl.style.fontWeight = '700';
-          msgEl.textContent = lang === 'gu'
-            ? '🔒 આ સુવિધા હાલ ફક્ત અમારા રજિસ્ટર્ડ ગ્રાહકો માટે છે — તમારો 10 અંકનો નંબર લખીને તપાસો.'
-            : '🔒 यह सुविधा अभी सिर्फ़ हमारे रजिस्टर्ड ग्राहकों के लिए है — अपना 10 अंकों का नंबर डालकर जाँचें।';
+          msgEl.className = 'hidden';
+          msgEl.textContent = '';
+          renderPaySection();
           return;
         }
 
@@ -655,20 +668,16 @@
         }
 
         if (memberAllowed) {
-          steps.classList.remove('hidden');
           msgEl.className = 'ok-box';
           msgEl.style.fontWeight = '800';
           msgEl.textContent = lang === 'gu'
-            ? '✅ મંજૂર ગ્રાહક! હવે નીચેથી પ્લાન અને પેમેન્ટ પસંદ કરો.'
-            : '✅ मंजूर ग्राहक! अब नीचे से प्लान और पेमेंट चुनें।';
+            ? '✅ UPI મેમ્બર મંજૂર! હવે તમે UPI અથવા રોકડા બંનેથી રિચાર્જ કરી શકો છો.'
+            : '✅ UPI मेंबर मंजूर! अब आप UPI या कैश दोनों से रिचार्ज कर सकते हैं।';
         } else {
-          steps.classList.add('hidden');
-          msgEl.className = 'err-box';
-          msgEl.style.fontWeight = '700';
-          msgEl.textContent = lang === 'gu'
-            ? '🚫 આ નંબર હજુ રજિસ્ટર્ડ નથી. હાલ આ સુવિધા ફક્ત અમારા પસંદ કરેલા ગ્રાહકો માટે છે — તમારો નંબર જોડવા દુકાન પર સંપર્ક કરો.'
-            : '🚫 यह नंबर अभी रजिस्टर्ड नहीं है। अभी यह सुविधा सिर्फ़ हमारे चुनिंदा ग्राहकों के लिए है — नंबर जुड़वाने के लिए दुकान पर संपर्क करें।';
+          msgEl.className = 'hidden';
+          msgEl.textContent = '';
         }
+        renderPaySection();
       }
 
       let lastInlineQrKey = '';
@@ -677,7 +686,12 @@
         const submitBtn = $('btn-submit');
         if (!box || !submitBtn) return;
 
-        const hasUpi = Boolean(config.upiEnabled !== false && config.upiId && config.upiId.includes('@'));
+        const hasUpi = Boolean(
+          config.upiEnabled !== false &&
+          config.upiId &&
+          config.upiId.includes('@') &&
+          (!accessState || !accessState.membersOnly || memberAllowed)
+        );
         const isUpi = selectedPay === 'upi' && hasUpi;
         box.classList.toggle('hidden', !isUpi);
 
@@ -1150,14 +1164,16 @@
         errEl.classList.add('hidden');
         const phone = $('inp-phone').value.replace(/\D/g, '');
         if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
-        if (accessState && accessState.membersOnly) {
+        if (selectedPay === 'upi' && accessState && accessState.membersOnly) {
           const ph = await window.RechargeCore.hashMemberPhone(phone);
           if (!accessState.phoneHashes || !accessState.phoneHashes.includes(ph)) {
             memberAllowed = false;
+            selectedPay = 'cash';
+            renderPaySection();
             syncMemberGate();
             errEl.textContent = lang === 'gu'
-              ? '🔒 આ નંબર હજુ મંજૂર ગ્રાહક લિસ્ટમાં નથી. દુકાન પર સંપર્ક કરો.'
-              : '🔒 यह नंबर अभी मंजूर ग्राहक लिस्ट में नहीं है। दुकान पर संपर्क करें।';
+              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — તમે રોકડા (કાઉન્ટર કોડ) થી રિક્વેસ્ટ મોકલી શકો છો.'
+              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — आप कैश (काउंटर कोड) से रिक्वेस्ट भेज सकते हैं।';
             errEl.classList.remove('hidden');
             return;
           }
@@ -1308,10 +1324,12 @@
             accessState.membersOnly = true;
             memberAllowed = false;
             lastMemberCheckKey = '';
+            selectedPay = 'cash';
+            renderPaySection();
             syncMemberGate();
             errEl.textContent = lang === 'gu'
-              ? '🔒 આ નંબર હજુ મંજૂર ગ્રાહક લિસ્ટમાં નથી. દુકાન પર સંપર્ક કરો.'
-              : '🔒 यह नंबर अभी मंजूर ग्राहक लिस्ट में नहीं है। दुकान पर संपर्क करें।';
+              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — તમે રોકડા (કાઉન્ટર કોડ) થી રિક્વેસ્ટ મોકલી શકો છો.'
+              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — आप कैश (काउंटर कोड) से रिक्वेस्ट भेज सकते हैं।';
             errEl.classList.remove('hidden');
             return;
           }
