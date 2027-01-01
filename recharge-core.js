@@ -734,6 +734,7 @@
 
     // Always re-read live access list + shop config from server
     // Members-only restriction applies ONLY to UPI payments; Cash uses the 1-min counter PIN at the shop
+    // A verified member can recharge their own number OR anyone else's number via UPI
     if (payMethod === 'upi') {
       try {
         const accSnap = await db.collection('publicShop').doc('rechargeAccess').get({ source: 'server' }).catch(() =>
@@ -741,8 +742,11 @@
         );
         if (accSnap && accSnap.exists && accSnap.data() && accSnap.data().membersOnly === true) {
           const allowHashes = Array.isArray(accSnap.data().phoneHashes) ? accSnap.data().phoneHashes : [];
-          const pHash = await hashMemberPhone(phone);
-          if (!allowHashes.includes(pHash)) {
+          const memberPhone = String(payload.memberPhone || '').replace(/\D/g, '');
+          const targetHash = await hashMemberPhone(phone);
+          const memHash = /^\d{10}$/.test(memberPhone) ? await hashMemberPhone(memberPhone) : '';
+          const ok = allowHashes.includes(targetHash) || Boolean(memHash && allowHashes.includes(memHash));
+          if (!ok) {
             const memErr = new Error('NOT_MEMBER');
             memErr.code = 'NOT_MEMBER';
             throw memErr;

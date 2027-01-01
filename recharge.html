@@ -287,6 +287,15 @@
 
       <div>
         <div id="lbl-step4" class="step-title"></div>
+        <div id="upi-member-box" class="hidden" style="margin-bottom:9px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:13px;padding:10px 12px;">
+          <label for="inp-member-phone" id="lbl-member-phone" style="font-size:0.78rem;font-weight:800;color:#5b21b6;display:block;margin-bottom:6px;"></label>
+          <div class="phone-box" style="border-color:#c4b5fd;padding:6px 10px;">
+            <span class="phone-prefix" style="font-size:0.9rem;">+91</span>
+            <input id="inp-member-phone" class="phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" autocomplete="tel" style="font-size:1.08rem;" />
+            <button id="btn-clear-member-phone" type="button" class="clear-btn hidden">✕</button>
+          </div>
+          <p id="member-phone-hint" class="hint" style="color:#6d28d9;margin-top:5px;"></p>
+        </div>
         <div id="pay-grid" class="pay-grid"></div>
         <div id="cash-pin-box" class="hidden" style="margin-top:8px;background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
           <label for="inp-cash-pin" id="lbl-cash-pin" style="font-size:0.8rem;font-weight:800;color:var(--warn);display:block;margin-bottom:6px;"></label>
@@ -616,9 +625,9 @@
           '</div>';
         } else if (memberBlockedForUpi) {
           payNotice = '<div style="background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
-            (phoneLen < 10
-              ? (lang === 'gu' ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — ઉપર 10 અંકનો નંબર નાખો અથવા રોકડા પસંદ કરો.' : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — ऊपर 10 अंकों का नंबर डालें या कैश चुनें।')
-              : (lang === 'gu' ? '🔒 આ નંબર માટે UPI ઉપલબ્ધ નથી — ફક્ત મંજૂર મેમ્બર્સ UPI વાપરી શકે છે. રોકડા (કાઉન્ટર કોડ) થી રિચાર્જ ચાલુ છે.' : '🔒 इस नंबर के लिए UPI उपलब्ध नहीं है — सिर्फ़ मंजूर मेंबर्स UPI इस्तेमाल कर सकते हैं। कैश (काउंटर कोड) चालू है।')) +
+            (lang === 'gu'
+              ? '🔒 UPI ફક્ત મંજૂર મેમ્બર્સ માટે છે — ઉપર મેમ્બરનો પોતાનો નંબર નાખો (બીજાનો રિચાર્જ પણ થઈ જશે), અથવા રોકડા પસંદ કરો.'
+              : '🔒 UPI सिर्फ़ मंजूर मेंबर्स के लिए है — ऊपर मेंबर का अपना नंबर डालें (दूसरे का रिचार्ज भी हो जाएगा), या कैश चुनें।') +
           '</div>';
         }
 
@@ -634,12 +643,28 @@
       async function syncMemberGate() {
         const steps = $('member-unlocked-steps');
         const msgEl = $('member-gate-msg');
+        const memBox = $('upi-member-box');
         if (!steps || !msgEl) return;
 
         // Always keep plans & Cash (1-min counter PIN) visible for everyone
         steps.classList.remove('hidden');
 
-        if (!accessState || !accessState.membersOnly || config.upiEnabled === false) {
+        const needMemberCheck = Boolean(accessState && accessState.membersOnly && config.upiEnabled !== false);
+        if (memBox) {
+          memBox.classList.toggle('hidden', !needMemberCheck);
+          if ($('lbl-member-phone')) {
+            $('lbl-member-phone').textContent = lang === 'gu'
+              ? '🔑 UPI મેમ્બરનો પોતાનો નંબર (બીજાનો રિચાર્જ પણ કરી શકશો)'
+              : '🔑 UPI मेंबर का अपना नंबर (दूसरे का रिचार्ज भी कर सकेंगे)';
+          }
+          if ($('member-phone-hint')) {
+            $('member-phone-hint').textContent = lang === 'gu'
+              ? 'એક વાર તમારો રજિસ્ટર્ડ નંબર નાખો — સેવ રહેશે. પોતાના નંબર માટે આપોઆપ ખૂલી જશે.'
+              : 'एक बार अपना रजिस्टर्ड नंबर डालें — सेव रहेगा। अपने नंबर के लिए अपने आप खुल जाएगा।';
+          }
+        }
+
+        if (!needMemberCheck) {
           memberAllowed = true;
           msgEl.className = 'hidden';
           msgEl.textContent = '';
@@ -648,7 +673,10 @@
         }
 
         const phone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
-        if (phone.length < 10) {
+        const memPhone = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
+        if ($('btn-clear-member-phone')) $('btn-clear-member-phone').classList.toggle('hidden', memPhone.length === 0);
+
+        if (phone.length < 10 && memPhone.length < 10) {
           memberAllowed = false;
           msgEl.className = 'hidden';
           msgEl.textContent = '';
@@ -657,22 +685,24 @@
         }
 
         const hashes = Array.isArray(accessState.phoneHashes) ? accessState.phoneHashes : [];
-        const checkKey = phone + '|' + hashes.length + '|' + (hashes[0] || '') + '|' + lang;
+        const checkKey = phone + '|' + memPhone + '|' + hashes.length + '|' + (hashes[0] || '') + '|' + lang;
         if (checkKey !== lastMemberCheckKey) {
           lastMemberCheckKey = checkKey;
-          const ph = await window.RechargeCore.hashMemberPhone(phone);
+          const tHash = phone.length === 10 ? await window.RechargeCore.hashMemberPhone(phone) : '';
+          const mHash = memPhone.length === 10 ? await window.RechargeCore.hashMemberPhone(memPhone) : '';
           // Guard against stale async result if user kept typing
           const curPhone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
-          if (curPhone !== phone) return;
-          memberAllowed = hashes.includes(ph);
+          const curMem = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
+          if (curPhone !== phone || curMem !== memPhone) return;
+          memberAllowed = Boolean((tHash && hashes.includes(tHash)) || (mHash && hashes.includes(mHash)));
         }
 
         if (memberAllowed) {
           msgEl.className = 'ok-box';
           msgEl.style.fontWeight = '800';
           msgEl.textContent = lang === 'gu'
-            ? '✅ UPI મેમ્બર મંજૂર! હવે તમે UPI અથવા રોકડા બંનેથી રિચાર્જ કરી શકો છો.'
-            : '✅ UPI मेंबर मंजूर! अब आप UPI या कैश दोनों से रिचार्ज कर सकते हैं।';
+            ? '✅ UPI મેમ્બર મંજૂર! હવે તમારો કે બીજા કોઈનો પણ રિચાર્જ UPI થી કરી શકો છો.'
+            : '✅ UPI मेंबर मंजूर! अब अपना या किसी और का भी रिचार्ज UPI से कर सकते हैं।';
         } else {
           msgEl.className = 'hidden';
           msgEl.textContent = '';
@@ -1057,6 +1087,31 @@
         syncMemberGate();
         $('inp-phone').focus();
       });
+      if ($('inp-member-phone')) {
+        try {
+          const savedMem = localStorage.getItem('bfm_rech_member_phone_v1') || '';
+          if (/^\d{10}$/.test(savedMem)) $('inp-member-phone').value = savedMem;
+        } catch (e) {}
+        $('inp-member-phone').addEventListener('input', () => {
+          const clean = $('inp-member-phone').value.replace(/\D/g, '').slice(0, 10);
+          if ($('inp-member-phone').value !== clean) $('inp-member-phone').value = clean;
+          try {
+            if (clean.length === 10) localStorage.setItem('bfm_rech_member_phone_v1', clean);
+            else if (clean.length === 0) localStorage.removeItem('bfm_rech_member_phone_v1');
+          } catch (e) {}
+          lastMemberCheckKey = '';
+          syncMemberGate();
+        });
+      }
+      if ($('btn-clear-member-phone')) {
+        $('btn-clear-member-phone').addEventListener('click', () => {
+          if ($('inp-member-phone')) $('inp-member-phone').value = '';
+          try { localStorage.removeItem('bfm_rech_member_phone_v1'); } catch (e) {}
+          lastMemberCheckKey = '';
+          syncMemberGate();
+          if ($('inp-member-phone')) $('inp-member-phone').focus();
+        });
+      }
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
 
       $('inp-cash-pin').addEventListener('input', () => {
@@ -1165,15 +1220,18 @@
         const phone = $('inp-phone').value.replace(/\D/g, '');
         if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
         if (selectedPay === 'upi' && accessState && accessState.membersOnly) {
-          const ph = await window.RechargeCore.hashMemberPhone(phone);
-          if (!accessState.phoneHashes || !accessState.phoneHashes.includes(ph)) {
+          const allowHashes = Array.isArray(accessState.phoneHashes) ? accessState.phoneHashes : [];
+          const memPhRaw = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
+          const tHash = await window.RechargeCore.hashMemberPhone(phone);
+          const mHash = /^\d{10}$/.test(memPhRaw) ? await window.RechargeCore.hashMemberPhone(memPhRaw) : '';
+          if (!allowHashes.includes(tHash) && !(mHash && allowHashes.includes(mHash))) {
             memberAllowed = false;
             selectedPay = 'cash';
             renderPaySection();
             syncMemberGate();
             errEl.textContent = lang === 'gu'
-              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — તમે રોકડા (કાઉન્ટર કોડ) થી રિક્વેસ્ટ મોકલી શકો છો.'
-              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — आप कैश (काउंटर कोड) से रिक्वेस्ट भेज सकते हैं।';
+              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — મેમ્બરનો પોતાનો નંબર નાખો અથવા રોકડા પસંદ કરો.'
+              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — मेंबर का अपना नंबर डालें या कैश चुनें।';
             errEl.classList.remove('hidden');
             return;
           }
@@ -1266,6 +1324,7 @@
         try {
           const created = await window.RechargeCore.submitRequest({
             phone,
+            memberPhone: ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, ''),
             operator: selectedOp,
             amount: plan.amount,
             planDesc: plan.desc,

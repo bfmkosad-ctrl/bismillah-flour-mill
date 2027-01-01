@@ -1021,7 +1021,6 @@
         const shareUrl = location.protocol.startsWith('http')
           ? (location.origin + location.pathname)
           : 'https://bfmkosad-ctrl.github.io/bismillah-flour-mill/track.html';
-        const videoUrl = shareUrl.replace(/track\.html$/, 'customer-guide.mp4?v=3');
         const refInput = document.getElementById('referral-link-input');
         const waBtn = document.getElementById('btn-ref-whatsapp');
         const copyBtn = document.getElementById('btn-ref-copy');
@@ -1034,8 +1033,7 @@
           const nm = (shopInfo && shopInfo.name) ? shopInfo.name : 'બિસ્મિલ્લાહ ફ્લોર મિલ';
           return '🙏 ' + nm + ' — લાઈવ ઓર્ડર ટ્રેકિંગ એપ!\n\n' +
             'હવે ઘરે બેઠા જુઓ કે તમારું દળણું વેઇટિંગમાં છે, ચાલુ છે કે તૈયાર થઈ ગયું છે, સાથે દુકાનનો સમય અને ટાઈમ સ્લોટ બુકિંગ:\n' +
-            shareUrl + '\n\n' +
-            '🎬 કેવી રીતે વાપરવું (વિડિયો):\n' + videoUrl;
+            shareUrl;
         };
 
         if (refInput) {
