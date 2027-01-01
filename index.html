@@ -187,7 +187,17 @@
               <button type="button" class="filter-chip" data-bill-cust-filter="due">🔴 બાકી ઉધાર <span id="bcf-count-due" class="tabular-nums">(0)</span></button>
             </div>
 
-            <div id="bill-customer-groups" class="grid grid-cols-1 gap-2.5"></div>
+            <div id="bill-customer-groups" class="rounded-xl p-2.5 space-y-2 border" style="background:color-mix(in srgb,var(--error) 6%,var(--card));border-color:color-mix(in srgb,var(--error) 35%,transparent);">
+              <div class="flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--error)] px-0.5">
+                <span>🔴 બાકી ઉધાર ગ્રાહક <span class="font-semibold opacity-80">(ટૅપ → પૈસા જમા કરો)</span></span>
+                <span id="bill-due-total-count" class="tabular-nums">0</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="bill-due-search" type="search" inputmode="search" autocomplete="off" class="app-input text-xs font-semibold" style="min-height:38px;padding:0.4rem 0.65rem;background:var(--card);" placeholder="🔍 ટોકન # (દા.ત. 1042), કોડ, નામ કે મોબાઇલ શોધો..." />
+                <button id="btn-bill-due-clear" type="button" class="app-btn-secondary text-xs hidden shrink-0" style="min-height:38px;padding:0 0.65rem;" aria-label="સાફ કરો">✕</button>
+              </div>
+              <div id="bill-due-list" class="space-y-1.5" style="max-height:190px;overflow-y:auto;"></div>
+            </div>
 
             <div class="rounded-xl p-3 border" style="background:color-mix(in srgb,var(--primary) 6%,var(--card));border-color:color-mix(in srgb,var(--primary) 28%,transparent);">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -2027,53 +2037,112 @@
           syncBillCodeFromCustomer(sel.value ? getCustomerById(sel.value) : null);
         }
 
-        // Visible Pending/Due box right on the billing page (saved customers + recent unpaid walk-in bills)
-        const grpEl = document.getElementById('bill-customer-groups');
-        if (grpEl) {
-          const walkinDue = state.bills
-            .filter(b => !b.customerId && getBillPayStatus(b).due > 0.01)
-            .sort((a, b) => b.billNumber - a.billNumber)
-            .slice(0, 12);
-
-          const totalDueCount = dueList.length + walkinDue.length;
-          if (cntDue) cntDue.textContent = '(' + totalDueCount + ')';
-
-          const buildDueItems = () => {
-            const items = [];
-            dueList.forEach(({ c, bal }) => {
-              const isSel = sel.value === c.id;
-              const cCode = normalizeCustomerCode(c.customerCode);
-              items.push(
-                '<button type="button" data-pick-cust-id="' + escapeHtml(c.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:' + (isSel ? 'var(--error)' : 'color-mix(in srgb,var(--error) 28%,transparent)') + ';' + (isSel ? 'box-shadow:0 0 0 2px color-mix(in srgb,var(--error) 25%,transparent);' : '') + '">' +
-                '<span class="truncate text-[var(--foreground)]">' + (cCode ? '<span class="opacity-70 tabular-nums">' + escapeHtml(cCode) + ' · </span>' : '') + escapeHtml(c.name) + '</span>' +
-                '<span class="shrink-0 tabular-nums text-[var(--error)]">બાકી ' + formatINR(bal) + '</span>' +
-                '</button>'
-              );
-            });
-            walkinDue.forEach(b => {
-              const d = getBillPayStatus(b).due;
-              items.push(
-                '<button type="button" data-pick-bill-view="' + escapeHtml(b.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:color-mix(in srgb,var(--error) 24%,transparent);">' +
-                '<span class="truncate text-[var(--foreground)]">' + escapeHtml(b.customerName || 'રોકડ ગ્રાહક') + ' <span class="opacity-70 tabular-nums">#' + b.billNumber + '</span></span>' +
-                '<span class="shrink-0 tabular-nums text-[var(--error)]">બાકી ' + formatINR(d) + '</span>' +
-                '</button>'
-              );
-            });
-            if (!items.length) return '<div class="text-xs text-[var(--muted-foreground)] py-2 text-center">કોઈ બાકી ઉધાર નથી 🎉</div>';
-            return items.join('');
-          };
-
-          grpEl.className = 'grid grid-cols-1 gap-2.5';
-          grpEl.innerHTML =
-            '<div class="rounded-xl p-2.5 space-y-1.5 border" style="background:color-mix(in srgb,var(--error) 6%,var(--card));border-color:color-mix(in srgb,var(--error) 35%,transparent);">' +
-            '  <div class="flex items-center justify-between text-xs font-extrabold text-[var(--error)] px-0.5">' +
-            '    <span>🔴 બાકી ઉધાર ગ્રાહક <span class="font-semibold opacity-80">(ટૅપ → પૈસા જમા કરો)</span></span><span class="tabular-nums">' + totalDueCount + '</span>' +
-            '  </div>' +
-            '  <div class="space-y-1.5" style="max-height:175px;overflow-y:auto;">' + buildDueItems() + '</div>' +
-            '</div>';
-        }
-
+        renderBillDueList();
         updateSelectedCustomerUI();
+      }
+
+      function renderBillDueList() {
+        const listEl = document.getElementById('bill-due-list');
+        const cntEl = document.getElementById('bill-due-total-count');
+        const cntDue = document.getElementById('bcf-count-due');
+        const searchEl = document.getElementById('bill-due-search');
+        const clearBtn = document.getElementById('btn-bill-due-clear');
+        const sel = document.getElementById('bill-customer-select');
+        if (!listEl) return;
+
+        const rawQ = (searchEl ? searchEl.value : '').trim();
+        const q = rawQ.toLowerCase();
+        const qClean = rawQ.replace(/^#/, '').replace(/\s+/g, '').toLowerCase();
+        const qDigits = rawQ.replace(/\D/g, '');
+        if (clearBtn) clearBtn.classList.toggle('hidden', rawQ.length === 0);
+
+        const dueList = state.customers
+          .map(c => ({ c, bal: getCustomerStats(c.id).balance }))
+          .filter(x => x.bal > 0.01)
+          .sort((a, b) => a.c.name.localeCompare(b.c.name, 'gu'));
+
+        const allWalkinDue = state.bills
+          .filter(b => !b.customerId && getBillPayStatus(b).due > 0.01)
+          .sort((a, b) => b.billNumber - a.billNumber);
+
+        const totalDueCount = dueList.length + allWalkinDue.length;
+        if (cntEl) cntEl.textContent = String(totalDueCount);
+        if (cntDue) cntDue.textContent = '(' + totalDueCount + ')';
+
+        // Map saved customers to their unpaid token numbers so token search finds them instantly
+        const dueTokensByCust = {};
+        state.bills.forEach(b => {
+          if (b && b.customerId && getBillPayStatus(b).due > 0.01) {
+            if (!dueTokensByCust[b.customerId]) dueTokensByCust[b.customerId] = [];
+            dueTokensByCust[b.customerId].push(b.billNumber);
+          }
+        });
+        Object.keys(dueTokensByCust).forEach(cid => {
+          dueTokensByCust[cid].sort((a, b) => b - a);
+        });
+
+        const matchQuery = (text) => String(text || '').toLowerCase().includes(q);
+        const items = [];
+
+        dueList.forEach(({ c, bal }) => {
+          const cCode = normalizeCustomerCode(c.customerCode);
+          const toks = dueTokensByCust[c.id] || [];
+          const hasAllCustTokMatch = qDigits && state.bills.some(
+            b => b && b.customerId === c.id && String(b.billNumber).includes(qDigits)
+          );
+          if (q) {
+            const matched =
+              matchQuery(c.name) ||
+              (c.phone && String(c.phone).replace(/\D/g, '').includes(qDigits || qClean)) ||
+              (cCode && qClean && cCode.includes(qClean)) ||
+              (qDigits && toks.some(t => String(t).includes(qDigits))) ||
+              hasAllCustTokMatch;
+            if (!matched) return;
+          }
+          const isSel = sel && sel.value === c.id;
+          const tokHint = toks.length > 0
+            ? ' <span class="opacity-75 tabular-nums">#' + toks.slice(0, 2).join(', #') + (toks.length > 2 ? '…' : '') + '</span>'
+            : '';
+          items.push(
+            '<button type="button" data-pick-cust-id="' + escapeHtml(c.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:' + (isSel ? 'var(--error)' : 'color-mix(in srgb,var(--error) 28%,transparent)') + ';' + (isSel ? 'box-shadow:0 0 0 2px color-mix(in srgb,var(--error) 25%,transparent);' : '') + '">' +
+            '<span class="truncate text-[var(--foreground)]">' + (cCode ? '<span class="opacity-70 tabular-nums">' + escapeHtml(cCode) + ' · </span>' : '') + escapeHtml(c.name) + tokHint + '</span>' +
+            '<span class="shrink-0 tabular-nums text-[var(--error)]">બાકી ' + formatINR(bal) + '</span>' +
+            '</button>'
+          );
+        });
+
+        const walkinSource = q ? allWalkinDue : allWalkinDue.slice(0, 20);
+        walkinSource.forEach(b => {
+          if (q) {
+            const matched =
+              (qDigits && String(b.billNumber).includes(qDigits)) ||
+              matchQuery(b.customerName) ||
+              (b.customerPhone && qDigits && String(b.customerPhone).replace(/\D/g, '').includes(qDigits));
+            if (!matched) return;
+          }
+          const d = getBillPayStatus(b).due;
+          items.push(
+            '<button type="button" data-pick-bill-view="' + escapeHtml(b.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:color-mix(in srgb,var(--error) 24%,transparent);">' +
+            '<span class="truncate text-[var(--foreground)]">' + escapeHtml(b.customerName || 'રોકડ ગ્રાહક') + ' <span class="opacity-75 tabular-nums">#' + b.billNumber + '</span></span>' +
+            '<span class="shrink-0 tabular-nums text-[var(--error)]">બાકી ' + formatINR(d) + '</span>' +
+            '</button>'
+          );
+        });
+
+        if (!items.length) {
+          if (qDigits && /^\d+$/.test(qClean)) {
+            const paidBill = state.bills.find(b => b && String(b.billNumber) === qClean && getBillPayStatus(b).due <= 0.01);
+            if (paidBill) {
+              listEl.innerHTML = '<div class="text-xs font-bold py-2 px-2.5 rounded-lg text-center" style="background:var(--card);color:var(--success);border:1px solid color-mix(in srgb,var(--success) 35%,transparent);">✅ ટોકન #' + paidBill.billNumber + ' (' + escapeHtml(paidBill.customerName || 'રોકડ ગ્રાહક') + ') — પૂરું પેમેન્ટ જમા છે!</div>';
+              return;
+            }
+          }
+          listEl.innerHTML = '<div class="text-xs text-[var(--muted-foreground)] py-2 text-center">' +
+            (q ? 'આ શોધ મુજબ કોઈ બાકી ટોકન / નામ મળ્યું નથી' : 'કોઈ બાકી ઉધાર નથી 🎉') +
+            '</div>';
+          return;
+        }
+        listEl.innerHTML = items.join('');
       }
 
       function updateSelectedCustomerUI() {
@@ -3694,6 +3763,18 @@
             if (pickBill) {
               openPaymentModal(null, pickBill.getAttribute('data-pick-bill-view'));
             }
+          });
+        }
+        const dueSearchInp = document.getElementById('bill-due-search');
+        const dueClearBtn = document.getElementById('btn-bill-due-clear');
+        if (dueSearchInp) {
+          dueSearchInp.addEventListener('input', () => { renderBillDueList(); });
+        }
+        if (dueClearBtn && dueSearchInp) {
+          dueClearBtn.addEventListener('click', () => {
+            dueSearchInp.value = '';
+            renderBillDueList();
+            dueSearchInp.focus();
           });
         }
         const billCodeInp = document.getElementById('bill-customer-code');
