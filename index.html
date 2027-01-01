@@ -1519,11 +1519,43 @@
         return state.bills.filter(b => b.status === 'waiting' || b.status === 'processing' || b.status === 'completed').length;
       }
 
+      function getBillEffectivePaid(bill) {
+        if (!bill) return 0;
+        const direct = Math.max(0, round2(bill.paidOnBill));
+        if (!bill.customerId) return direct;
+
+        const cust = getCustomerById(bill.customerId);
+        const opening = cust ? Math.max(0, round2(cust.openingBalance)) : 0;
+        const custPayments = state.payments.filter(p => p.customerId === bill.customerId);
+        let pool = round2(custPayments.reduce((s, p) => s + Math.max(0, round2(p.amount)), 0));
+        if (pool <= 0.01) return direct;
+
+        // FIFO allocation: clear opening balance first, then unpaid bills oldest-to-newest
+        pool = Math.max(0, round2(pool - opening));
+        if (pool <= 0.01) return direct;
+
+        const custBills = state.bills
+          .filter(b => b.customerId === bill.customerId)
+          .sort((a, b) => (Number(a.billNumber) || 0) - (Number(b.billNumber) || 0));
+
+        for (let i = 0; i < custBills.length; i++) {
+          const b = custBills[i];
+          const bDirect = Math.max(0, round2(b.paidOnBill));
+          const bNeed = Math.max(0, round2(round2(b.currentTotal) - bDirect));
+          const alloc = Math.min(pool, bNeed);
+          if (b.id === bill.id) return round2(bDirect + alloc);
+          pool = Math.max(0, round2(pool - alloc));
+          if (pool <= 0.01) return direct;
+        }
+        return direct;
+      }
+
       function getBillPayStatus(bill) {
-        const due = Math.max(0, round2(round2(bill.currentTotal) - round2(bill.paidOnBill)));
-        if (due <= 0.01) return { key: 'paid', label: 'પૂરું પેમેન્ટ', cls: 'soft-success', due: 0 };
-        if (round2(bill.paidOnBill) > 0) return { key: 'partial', label: 'અંશતઃ જમા', cls: 'soft-warning', due };
-        return { key: 'udhaar', label: 'બાકી ઉધાર', cls: 'soft-error', due };
+        const effPaid = getBillEffectivePaid(bill);
+        const due = Math.max(0, round2(round2(bill.currentTotal) - effPaid));
+        if (due <= 0.01) return { key: 'paid', label: 'પૂરું પેમેન્ટ', cls: 'soft-success', due: 0, effectivePaid: effPaid };
+        if (effPaid > 0.01) return { key: 'partial', label: 'અંશતઃ જમા', cls: 'soft-warning', due, effectivePaid: effPaid };
+        return { key: 'udhaar', label: 'બાકી ઉધાર', cls: 'soft-error', due, effectivePaid: 0 };
       }
 
       function getPaymentModeLabel(mode) {
@@ -1752,9 +1784,9 @@
         if (paySt.due <= 0.01) {
           return '<span class="aq-pay-pill paid">✅ જમા (' + formatINR(bill.currentTotal) + ')</span>';
         }
-        const isPartial = round2(bill.paidOnBill) > 0;
+        const isPartial = paySt.effectivePaid > 0.01;
         const txt = isPartial
-          ? ('⚠️ બાકી ' + formatINR(paySt.due) + ' (જમા ' + formatINR(bill.paidOnBill) + ')')
+          ? ('⚠️ બાકી ' + formatINR(paySt.due) + ' (જમા ' + formatINR(paySt.effectivePaid) + ')')
           : ('🔴 બાકી ' + formatINR(paySt.due) + ' — જમા કરો');
         return '<button type="button" class="aq-pay-pill ' + (isPartial ? 'partial' : 'due') + '" data-aq-pay="' + bill.id + '" title="ટૅપ કરીને પૈસા જમા કરો">' + txt + '</button>';
       }
@@ -3117,8 +3149,9 @@
         if (billId) {
           const b = state.bills.find(x => x.id === billId);
           if (!b) return;
-          due = getBillPayStatus(b).due;
-          info = '<div class="font-bold">બિલ #' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">કુલ: ' + formatINR(b.currentTotal) + ' | જમા: ' + formatINR(b.paidOnBill) + ' | <strong class="text-[var(--error)]">બાકી: ' + formatINR(due) + '</strong></div>';
+          const paySt = getBillPayStatus(b);
+          due = paySt.due;
+          info = '<div class="font-bold">બિલ #' + b.billNumber + ' — ' + escapeHtml(b.customerName) + '</div><div class="text-xs text-[var(--muted-foreground)]">કુલ: ' + formatINR(b.currentTotal) + ' | જમા: ' + formatINR(paySt.effectivePaid) + ' | <strong class="text-[var(--error)]">બાકી: ' + formatINR(due) + '</strong></div>';
         } else if (customerId) {
           const c = getCustomerById(customerId);
           if (!c) return;
@@ -3182,7 +3215,7 @@
         const bills = getFilteredBills();
         document.getElementById('hist-stat-count').textContent = String(bills.length);
         document.getElementById('hist-stat-sales').textContent = formatINR(round2(bills.reduce((s, b) => s + round2(b.currentTotal), 0)));
-        document.getElementById('hist-stat-received').textContent = formatINR(round2(bills.reduce((s, b) => s + round2(b.paidOnBill), 0)));
+        document.getElementById('hist-stat-received').textContent = formatINR(round2(bills.reduce((s, b) => s + getBillPayStatus(b).effectivePaid, 0)));
         document.getElementById('hist-stat-due').textContent = formatINR(round2(bills.reduce((s, b) => s + getBillPayStatus(b).due, 0)));
 
         const container = document.getElementById('bills-history-container');
@@ -3200,7 +3233,7 @@
             '<td class="py-2.5 px-2"><div class="font-semibold">' + escapeHtml(b.customerName) + '</div>' + (b.customerPhone ? '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(b.customerPhone) + '</div>' : '') + '</td>' +
             '<td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + lm.cls + '">' + lm.label + '</span></td>' +
             '<td class="py-2.5 px-2 text-right font-bold tabular-nums">' + formatINR(b.currentTotal) + '</td>' +
-            '<td class="py-2.5 px-2 text-right tabular-nums text-[var(--success)] font-semibold">' + formatINR(b.paidOnBill) + '</td>' +
+            '<td class="py-2.5 px-2 text-right tabular-nums text-[var(--success)] font-semibold">' + formatINR(ps.effectivePaid) + '</td>' +
             '<td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ' + ps.cls + '">' + ps.label + '</span></td>' +
             '<td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-edit="' + b.id + '">✏️ સુધારો</button> ' +
             '<button type="button" class="app-btn-secondary text-xs min-h-[30px] py-0.5 px-2" data-bill-view="' + b.id + '">રસીદ</button> ' +
