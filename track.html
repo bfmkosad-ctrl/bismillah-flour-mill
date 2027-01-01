@@ -110,6 +110,56 @@
         </p>
       </section>
 
+      <!-- Personal Customer QR Card (100% local on phone — no code to remember!) -->
+      <section id="my-qr-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm" style="border-color:color-mix(in srgb,var(--primary) 35%,var(--border));">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">🪪 મારો ગ્રાહક QR કાર્ડ</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">કોડ યાદ રાખવાની જરૂર નથી! એકવાર QR બનાવી લો — ચક્કી પર બતાવો એટલે સીધું વજન થશે.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold soft-success shrink-0">ફોનમાં સેવ</span>
+        </div>
+
+        <form id="my-qr-form" class="space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="my-qr-phone" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">મોબાઇલ નંબર (10 અંક) *</label>
+              <input id="my-qr-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" class="app-input font-bold tabular-nums" placeholder="દા.ત. 9876543210" required />
+            </div>
+            <div>
+              <label for="my-qr-name" class="block text-xs font-bold text-[var(--muted-foreground)] mb-1">તમારું નામ (વૈકલ્પિક)</label>
+              <input id="my-qr-name" type="text" maxlength="36" autocomplete="name" class="app-input" placeholder="દા.ત. રમેશભાઈ પટેલ" />
+            </div>
+          </div>
+          <div id="my-qr-err" class="hidden text-xs font-bold text-[var(--error)]"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="app-btn-primary text-sm px-5">🪪 મારો QR કાર્ડ બનાવો</button>
+            <button id="btn-my-qr-cancel" type="button" class="app-btn-secondary text-xs hidden" style="min-height:42px;padding:0.45rem 0.9rem;">રદ કરો</button>
+          </div>
+        </form>
+
+        <div id="my-qr-display" class="hidden space-y-3">
+          <div class="flex flex-col sm:flex-row items-center gap-4 rounded-2xl surface-muted border border-[var(--card-border)] p-4">
+            <div id="my-qr-svg-wrap" class="shrink-0 bg-white p-2.5 rounded-2xl border border-[var(--border)] shadow-sm" style="background:#ffffff;"></div>
+            <div class="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+              <div id="my-qr-saved-name" class="text-lg font-extrabold text-[var(--foreground)] hidden"></div>
+              <div id="my-qr-saved-phone" class="text-base font-extrabold text-[var(--primary)] tabular-nums"></div>
+              <div id="my-qr-saved-code" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums soft-primary"></div>
+              <div class="text-xs font-bold text-[var(--success)]">✅ તમારા ફોનમાં સેવ છે — જ્યારે પણ આવો ત્યારે આ QR બતાવો!</div>
+              <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-2">
+                <button id="btn-my-qr-download" type="button" class="app-btn-primary text-xs" style="min-height:40px;padding:0.45rem 0.9rem;">📥 ફોટો સેવ કરો</button>
+                <button id="btn-my-qr-share" type="button" class="app-btn-secondary text-xs" style="min-height:40px;padding:0.45rem 0.9rem;">↗ શેર કરો</button>
+                <button id="btn-my-qr-edit" type="button" class="app-btn-ghost text-xs" style="min-height:40px;padding:0.45rem 0.75rem;">✏️ બદલો</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+          🔒 પ્રાઇવસી: આ QR ફક્ત તમારા ફોનમાં બને છે. અહીંથી કોઈ બિલ કે ઉધારીની વિગત બીજા કોઈને દેખાતી નથી.
+        </p>
+      </section>
+
       <!-- Prime / Request Time-Slot Booking (1-Month Trial, Admin Controlled) -->
       <section id="booking-section" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
@@ -273,6 +323,7 @@
   <script src="./firebase-config.js"></script>
   <script src="./cloud.js"></script>
   <script src="./chatbot.js"></script>
+  <script src="./customer-qr.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1100,6 +1151,197 @@
         if (nativeBtn) nativeBtn.addEventListener('click', triggerShare);
         if (hdrShareBtn) hdrShareBtn.addEventListener('click', triggerShare);
       })();
+    })();
+  </script>
+  <script>
+    (function () {
+      'use strict';
+      const CQR = window.CustomerQR;
+      if (!CQR) return;
+      const STORAGE_KEY = 'bfm_my_qr_card_v1';
+
+      const form = document.getElementById('my-qr-form');
+      const phoneInp = document.getElementById('my-qr-phone');
+      const nameInp = document.getElementById('my-qr-name');
+      const errEl = document.getElementById('my-qr-err');
+      const cancelBtn = document.getElementById('btn-my-qr-cancel');
+      const displayBox = document.getElementById('my-qr-display');
+      const svgWrap = document.getElementById('my-qr-svg-wrap');
+      const savedNameEl = document.getElementById('my-qr-saved-name');
+      const savedPhoneEl = document.getElementById('my-qr-saved-phone');
+      const savedCodeEl = document.getElementById('my-qr-saved-code');
+      const dlBtn = document.getElementById('btn-my-qr-download');
+      const shareBtn = document.getElementById('btn-my-qr-share');
+      const editBtn = document.getElementById('btn-my-qr-edit');
+      const section = document.getElementById('my-qr-card');
+      if (!form || !displayBox || !svgWrap) return;
+
+      let currentCard = null;
+
+      function readStored() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const obj = JSON.parse(raw);
+          const phone = CQR.normalizePhone10(obj && obj.phone);
+          const code = CQR.normalizeCode(obj && obj.code);
+          const name = CQR.cleanName(obj && obj.name);
+          if (!phone && !code) return null;
+          return { phone, code, name };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function saveStored(card) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            phone: CQR.normalizePhone10(card.phone),
+            code: CQR.normalizeCode(card.code),
+            name: CQR.cleanName(card.name)
+          }));
+        } catch (_) {}
+      }
+
+      function showErr(msg) {
+        if (!errEl) return;
+        if (!msg) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        } else {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      function renderCard(card) {
+        const payload = CQR.buildPayload(card);
+        if (!payload) return false;
+        const svg = CQR.QR.toSvg(payload, 204);
+        if (!svg) return false;
+
+        currentCard = {
+          phone: CQR.normalizePhone10(card.phone),
+          code: CQR.normalizeCode(card.code),
+          name: CQR.cleanName(card.name),
+          payload: payload
+        };
+        svgWrap.innerHTML = svg;
+
+        if (savedNameEl) {
+          if (currentCard.name) {
+            savedNameEl.textContent = currentCard.name;
+            savedNameEl.classList.remove('hidden');
+          } else {
+            savedNameEl.textContent = '';
+            savedNameEl.classList.add('hidden');
+          }
+        }
+        if (savedPhoneEl) {
+          savedPhoneEl.textContent = currentCard.phone ? ('📞 ' + CQR.formatPhonePretty(currentCard.phone)) : '';
+        }
+        if (savedCodeEl) {
+          if (currentCard.code) {
+            savedCodeEl.textContent = 'ગ્રાહક કોડ: ' + currentCard.code;
+            savedCodeEl.classList.remove('hidden');
+          } else {
+            savedCodeEl.textContent = '';
+            savedCodeEl.classList.add('hidden');
+          }
+        }
+
+        form.classList.add('hidden');
+        displayBox.classList.remove('hidden');
+        showErr('');
+        return true;
+      }
+
+      function openEditForm() {
+        if (currentCard) {
+          if (phoneInp) phoneInp.value = currentCard.phone || '';
+          if (nameInp) nameInp.value = currentCard.name || '';
+          if (cancelBtn) cancelBtn.classList.remove('hidden');
+        } else if (cancelBtn) {
+          cancelBtn.classList.add('hidden');
+        }
+        showErr('');
+        displayBox.classList.add('hidden');
+        form.classList.remove('hidden');
+        if (phoneInp) phoneInp.focus();
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const phone = CQR.normalizePhone10(phoneInp ? phoneInp.value : '');
+        const name = CQR.cleanName(nameInp ? nameInp.value : '');
+        if (!phone) {
+          showErr('કૃપા કરીને સાચો 10 અંકનો મોબાઇલ નંબર નાખો.');
+          if (phoneInp) phoneInp.focus();
+          return;
+        }
+        const keepCode = (currentCard && currentCard.phone === phone) ? (currentCard.code || '') : '';
+        const card = { phone, code: keepCode, name };
+        saveStored(card);
+        renderCard(card);
+      });
+
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          if (currentCard) {
+            form.classList.add('hidden');
+            displayBox.classList.remove('hidden');
+            showErr('');
+          }
+        });
+      }
+
+      if (editBtn) editBtn.addEventListener('click', openEditForm);
+
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          if (!currentCard) return;
+          const ok = CQR.downloadCardPng(currentCard);
+          if (ok) {
+            const orig = dlBtn.textContent;
+            dlBtn.textContent = '✅ ફોટો સેવ થઈ ગયો!';
+            setTimeout(() => { dlBtn.textContent = orig; }, 2200);
+          }
+        });
+      }
+
+      if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+          if (!currentCard) return;
+          const orig = shareBtn.textContent;
+          const res = await CQR.shareCardPng(currentCard);
+          if (res === 'downloaded') {
+            shareBtn.textContent = '✅ ફોટો સેવ થઈ ગયો!';
+            setTimeout(() => { shareBtn.textContent = orig; }, 2200);
+          }
+        });
+      }
+
+      // Check URL params (?card=9876543210&code=101) sent by shopkeeper on WhatsApp
+      let initial = null;
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const urlPhone = CQR.normalizePhone10(sp.get('card') || '');
+        const urlCode = CQR.normalizeCode(sp.get('code') || '');
+        if (urlPhone || urlCode) {
+          const prev = readStored();
+          const name = (prev && prev.phone === urlPhone) ? prev.name : '';
+          initial = { phone: urlPhone || (prev ? prev.phone : ''), code: urlCode, name };
+          saveStored(initial);
+          if (section && window.location.hash === '#my-qr-card') {
+            setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+          }
+        }
+      } catch (_) {}
+
+      if (!initial) initial = readStored();
+      if (initial && !renderCard(initial)) {
+        openEditForm();
+      }
     })();
   </script>
 </body>

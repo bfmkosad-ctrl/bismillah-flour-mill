@@ -201,12 +201,13 @@
 
             <div class="rounded-xl p-3 border" style="background:color-mix(in srgb,var(--primary) 6%,var(--card));border-color:color-mix(in srgb,var(--primary) 28%,transparent);">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label for="bill-customer-code" class="text-xs font-extrabold text-[var(--primary)]">⚡ ગ્રાહક કોડ નાખો (દા.ત. 101, 102) → આપોઆપ વિગત</label>
+                <label for="bill-customer-code" class="text-xs font-extrabold text-[var(--primary)]">⚡ QR સ્કેન કરો અથવા ગ્રાહક કોડ નાખો → આપોઆપ વિગત</label>
                 <span id="next-cust-code-bill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[var(--card)] text-[var(--primary)] border" style="border-color:color-mix(in srgb,var(--primary) 35%,transparent);">🆕 આગળનો કોડ: 101</span>
               </div>
-              <div class="flex items-center gap-2">
-                <input id="bill-customer-code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" class="app-input app-input-lg tabular-nums font-extrabold text-center" style="max-width:160px;" placeholder="101" />
-                <button id="btn-bill-code-go" type="button" class="app-btn-primary text-sm min-h-[48px] px-4 shrink-0">→ વજન લખો</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-scan-customer-qr" type="button" class="app-btn-primary text-sm min-h-[48px] px-4 shrink-0" style="background:var(--primary);color:#fff;">📷 QR સ્કેન</button>
+                <input id="bill-customer-code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" class="app-input app-input-lg tabular-nums font-extrabold text-center" style="max-width:128px;" placeholder="કોડ 101" />
+                <button id="btn-bill-code-go" type="button" class="app-btn-secondary text-sm min-h-[48px] px-3.5 shrink-0">→ વજન લખો</button>
               </div>
               <div id="bill-code-hint" class="text-xs mt-1 font-semibold hidden"></div>
             </div>
@@ -1002,11 +1003,58 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: QR SCANNER ==================== -->
+  <div id="qr-scanner-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-scanner-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-4 sm:p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="qr-scanner-title" class="text-base font-extrabold text-[var(--foreground)]">📷 ગ્રાહક QR સ્કેન કરો</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">ગ્રાહકના ફોનનો QR કેમેરાની સામે રાખો</p>
+        </div>
+        <button type="button" class="app-btn-ghost" data-close-modal="qr-scanner-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div class="relative rounded-2xl overflow-hidden bg-black border border-[var(--border)]" style="aspect-ratio:1/1;background:#0f1712;">
+        <video id="qr-scanner-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:block;"></video>
+        <div aria-hidden="true" style="position:absolute;inset:18%;border:3px solid #34d399;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,0.36);pointer-events:none;"></div>
+      </div>
+      <div id="qr-scanner-status" class="text-xs font-bold text-center text-[var(--muted-foreground)]">કેમેરો ચાલુ થઈ રહ્યો છે...</div>
+      <div class="grid grid-cols-2 gap-2">
+        <label for="qr-scanner-file" class="app-btn-secondary text-xs cursor-pointer text-center" style="min-height:42px;display:inline-flex;align-items:center;justify-content:center;">
+          🖼️ ફોટામાંથી સ્કેન
+          <input id="qr-scanner-file" type="file" accept="image/*" class="hidden" />
+        </label>
+        <button type="button" class="app-btn-secondary text-xs" style="min-height:42px;" data-close-modal="qr-scanner-modal">બંધ કરો</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOMER QR CARD ==================== -->
+  <div id="cust-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cust-qr-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="cust-qr-modal-title" class="text-base font-extrabold text-[var(--foreground)]">🪪 ગ્રાહક QR કાર્ડ</h3>
+        <button type="button" class="app-btn-ghost" data-close-modal="cust-qr-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div class="flex flex-col items-center gap-2.5 rounded-2xl surface-muted border border-[var(--card-border)] p-4 text-center">
+        <div id="cust-qr-svg-wrap" class="bg-white p-2.5 rounded-2xl border border-[var(--border)] shadow-sm" style="background:#ffffff;"></div>
+        <div id="cust-qr-name" class="text-lg font-extrabold text-[var(--foreground)]"></div>
+        <div id="cust-qr-meta" class="text-xs font-bold text-[var(--primary)] tabular-nums"></div>
+        <div class="text-[11px] text-[var(--muted-foreground)]">ગ્રાહક આ QR બતાવે એટલે સ્કેન કરતા જ વિગત આવી જશે!</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-cust-qr-download" type="button" class="app-btn-primary text-xs" style="min-height:42px;">📥 ફોટો સેવ કરો</button>
+        <button id="btn-cust-qr-share" type="button" class="app-btn-secondary text-xs" style="min-height:42px;">↗ શેર કરો</button>
+      </div>
+      <a id="btn-cust-qr-whatsapp" href="#" target="_blank" rel="noopener" class="app-btn-secondary w-full text-xs hidden" style="min-height:42px;">💬 WhatsApp પર QR લિંક મોકલો</a>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="./firebase-config.js"></script>
   <script src="./cloud.js"></script>
   <script src="./weight-assist.js"></script>
+  <script src="./customer-qr.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1386,7 +1434,11 @@
       }
 
       function openModal(id) { const el = document.getElementById(id); if (el) el.classList.remove('hidden'); }
-      function closeModal(id) { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+        if (id === 'qr-scanner-modal' && typeof stopQrScanner === 'function') stopQrScanner();
+      }
       function askConfirm(title, message, onConfirm, okLabel) {
         document.getElementById('confirm-modal-title').textContent = title;
         document.getElementById('confirm-modal-message').textContent = message;
@@ -3107,6 +3159,7 @@
                  (s.balance > 0 ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-pay="' + c.id + '">જમા કરો</button>' : '') +
                  (act ? '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-live-track-token="' + act.billNumber + '">લાઈવ</button>' : '') +
             '    <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-ledger="' + c.id + '">ખાતું</button>' +
+            '    <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-cust-qr="' + c.id + '">🪪 QR</button>' +
             '    <button type="button" class="app-btn-ghost text-xs min-h-[34px] py-1 px-2" data-cust-edit="' + c.id + '">એડિટ</button>' +
             '    <button type="button" class="app-btn-ghost app-btn-danger text-xs min-h-[34px] py-1 px-2 ml-auto" data-cust-del="' + c.id + '">દૂર કરો</button>' +
             '  </div>' +
@@ -4170,6 +4223,8 @@
           if (lt) { trackedQuery = lt.getAttribute('data-live-track-token'); setMode('customer'); return; }
           const lb = e.target.closest('[data-cust-ledger]');
           if (lb) { openLedgerModal(lb.getAttribute('data-cust-ledger')); return; }
+          const qb = e.target.closest('[data-cust-qr]');
+          if (qb && typeof openCustomerQrModal === 'function') { openCustomerQrModal(qb.getAttribute('data-cust-qr')); return; }
           const eb = e.target.closest('[data-cust-edit]');
           if (eb) { openCustomerModal(eb.getAttribute('data-cust-edit')); return; }
           const db = e.target.closest('[data-cust-del]');
@@ -4675,7 +4730,7 @@
           showToast(msg);
         });
 
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'shop-status-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'cust-qr-modal', 'qr-scanner-modal', 'shop-status-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
       }
 
       function checkUrlTrackParam() {
@@ -4927,6 +4982,366 @@
         if (copyBtn) copyBtn.addEventListener('click', copyAdminLink);
         if (nativeBtn) nativeBtn.addEventListener('click', shareAdminLink);
         if (barBtn) barBtn.addEventListener('click', shareAdminLink);
+      })();
+
+      // ==================== CUSTOMER QR SCANNER & DIGITAL QR CARD ====================
+      let qrScanStream = null;
+      let qrScanRaf = 0;
+      let qrScanActive = false;
+      let qrDetectorPromise = null;
+      let activeModalQrCard = null;
+      const qrScanCanvas = document.createElement('canvas');
+      const qrScanCtx = qrScanCanvas.getContext('2d', { willReadFrequently: true });
+
+      function setQrScanStatus(msg, colorVar) {
+        const el = document.getElementById('qr-scanner-status');
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = colorVar ? ('var(' + colorVar + ')') : 'var(--muted-foreground)';
+      }
+
+      function loadJsQrFallback() {
+        if (window.jsQR) return Promise.resolve(true);
+        return new Promise((resolve) => {
+          const existing = document.getElementById('bfm-jsqr-cdn');
+          if (existing) {
+            existing.addEventListener('load', () => resolve(Boolean(window.jsQR)));
+            existing.addEventListener('error', () => resolve(false));
+            return;
+          }
+          const s = document.createElement('script');
+          s.id = 'bfm-jsqr-cdn';
+          s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+          s.async = true;
+          s.onload = () => resolve(Boolean(window.jsQR));
+          s.onerror = () => resolve(false);
+          document.head.appendChild(s);
+        });
+      }
+
+      function getQrDetector() {
+        if (qrDetectorPromise) return qrDetectorPromise;
+        qrDetectorPromise = (async () => {
+          if ('BarcodeDetector' in window) {
+            try {
+              const fmts = typeof BarcodeDetector.getSupportedFormats === 'function'
+                ? await BarcodeDetector.getSupportedFormats()
+                : ['qr_code'];
+              if (!fmts || fmts.includes('qr_code')) {
+                const det = new BarcodeDetector({ formats: ['qr_code'] });
+                return { kind: 'native', detector: det };
+              }
+            } catch (_) {}
+          }
+          const ok = await loadJsQrFallback();
+          if (ok && window.jsQR) return { kind: 'jsqr' };
+          return null;
+        })();
+        return qrDetectorPromise;
+      }
+
+      function stopQrScanner() {
+        qrScanActive = false;
+        if (qrScanRaf) {
+          cancelAnimationFrame(qrScanRaf);
+          qrScanRaf = 0;
+        }
+        if (qrScanStream) {
+          try { qrScanStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+          qrScanStream = null;
+        }
+        const vid = document.getElementById('qr-scanner-video');
+        if (vid) {
+          try { vid.pause(); } catch (_) {}
+          vid.srcObject = null;
+        }
+      }
+
+      function focusBillingWeightOrName(focusName) {
+        setTimeout(() => {
+          if (focusName) {
+            const nameInp = document.getElementById('walkin-name');
+            if (nameInp) {
+              nameInp.focus();
+              if (nameInp.scrollIntoView) nameInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              return;
+            }
+          }
+          const wInp = document.querySelector('#bill-items-container input[data-field="qty"]');
+          if (wInp) {
+            wInp.focus();
+            if (typeof wInp.select === 'function') wInp.select();
+            if (wInp.scrollIntoView) wInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 120);
+      }
+
+      function handleScannedCustomerQR(rawText) {
+        const CQR = window.CustomerQR;
+        if (!CQR) return false;
+        const parsed = CQR.parsePayload(rawText);
+        if (!parsed) {
+          setQrScanStatus('⚠️ આ ગ્રાહક QR કાર્ડ નથી — ફરી પ્રયાસ કરો', '--error');
+          return false;
+        }
+
+        // Match existing customer: exact last-10 mobile phone first, then customer code
+        let matched = null;
+        if (parsed.phone) {
+          matched = (state.customers || []).find(c => CQR.normalizePhone10(c && c.phone) === parsed.phone) || null;
+        }
+        if (!matched && parsed.code) {
+          matched = findCustomerByCode(parsed.code);
+        }
+
+        // Beep + vibrate + close camera
+        if (typeof playReadyChime === 'function') playReadyChime();
+        try { if (navigator.vibrate) navigator.vibrate(70); } catch (_) {}
+        closeModal('qr-scanner-modal');
+
+        if (typeof setActiveTab === 'function') setActiveTab('billing');
+        const codeInp = document.getElementById('bill-customer-code');
+        const hint = document.getElementById('bill-code-hint');
+
+        if (matched) {
+          const matchedCode = normalizeCustomerCode(matched.customerCode);
+          if (billCustomerFilter !== 'all') {
+            billCustomerFilter = 'all';
+            renderCustomerDropdown(matched.id);
+          } else {
+            document.getElementById('bill-customer-select').value = matched.id;
+          }
+          if (codeInp) codeInp.value = matchedCode;
+          paidManuallyEdited = false;
+          if (draftRows.length > 0) {
+            draftRows[0].tareQty = round3(matched.tareWeight) > 0 ? String(round3(matched.tareWeight)) : '';
+          }
+          updateSelectedCustomerUI();
+          renderBillItems();
+          updateBillSummary();
+          const bal = getCustomerStats(matched.id).balance;
+          if (hint) {
+            hint.textContent = '✅ QR સ્કેન: ' + matched.name + (matchedCode ? (' (કોડ ' + matchedCode + ')') : '') + (bal > 0 ? (' • બાકી ' + formatINR(bal)) : '') + ' — વજન લખો!';
+            hint.className = 'text-xs mt-1 font-bold text-[var(--success)]';
+          }
+          showToast('✅ ' + matched.name + (bal > 0 ? (' • બાકી ' + formatINR(bal)) : '') + ' — વજન લખો!');
+          focusBillingWeightOrName(false);
+        } else {
+          // Brand-new customer scanned their own card from track.html
+          document.getElementById('bill-customer-select').value = '';
+          if (codeInp) codeInp.value = '';
+          const wp = document.getElementById('walkin-phone');
+          const wn = document.getElementById('walkin-name');
+          const wSave = document.getElementById('walkin-save-customer');
+          if (wp && parsed.phone) wp.value = parsed.phone;
+          if (wn && parsed.name) wn.value = parsed.name;
+          if (wSave) wSave.checked = true;
+          updateSelectedCustomerUI();
+          if (hint) {
+            hint.textContent = '🆕 નવો ગ્રાહક (' + CQR.formatPhonePretty(parsed.phone || parsed.code) + ') — ' + (parsed.name ? 'વજન લખો!' : 'નામ & વજન લખો!') + ' (સેવ કરશો એટલે આપોઆપ ઉમેરાશે)';
+            hint.className = 'text-xs mt-1 font-bold text-[var(--primary)]';
+          }
+          showToast('🆕 નવો ગ્રાહક મળ્યો — ' + (parsed.name ? 'હવે વજન લખો!' : 'નામ અને વજન લખો!'));
+          focusBillingWeightOrName(!parsed.name);
+        }
+        return true;
+      }
+
+      async function detectQrFromSource(source, detObj) {
+        if (!detObj) return '';
+        if (detObj.kind === 'native') {
+          try {
+            const codes = await detObj.detector.detect(source);
+            if (codes && codes.length && codes[0].rawValue) return String(codes[0].rawValue);
+          } catch (_) {}
+          return '';
+        }
+        if (detObj.kind === 'jsqr' && window.jsQR) {
+          try {
+            const sw = source.videoWidth || source.naturalWidth || source.width || 0;
+            const sh = source.videoHeight || source.naturalHeight || source.height || 0;
+            if (!sw || !sh) return '';
+            const maxDim = 640;
+            const scale = Math.min(1, maxDim / Math.max(sw, sh));
+            const dw = Math.max(1, Math.floor(sw * scale));
+            const dh = Math.max(1, Math.floor(sh * scale));
+            qrScanCanvas.width = dw;
+            qrScanCanvas.height = dh;
+            qrScanCtx.drawImage(source, 0, 0, dw, dh);
+            const imgData = qrScanCtx.getImageData(0, 0, dw, dh);
+            const hit = window.jsQR(imgData.data, dw, dh, { inversionAttempts: 'dontInvert' });
+            if (hit && hit.data) return String(hit.data);
+          } catch (_) {}
+        }
+        return '';
+      }
+
+      async function openQrScanner() {
+        if (!window.CustomerQR) {
+          showToast('QR મોડ્યુલ લોડ થયું નથી — પેજ રિફ્રેશ કરો');
+          return;
+        }
+        openModal('qr-scanner-modal');
+        setQrScanStatus('કેમેરો ચાલુ થઈ રહ્યો છે...');
+        qrScanActive = true;
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setQrScanStatus('⚠️ કેમેરો મળ્યો નથી — નીચે "🖼️ ફોટામાંથી સ્કેન" વાપરો', '--warning');
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 720 }, height: { ideal: 720 } },
+            audio: false
+          });
+          if (!qrScanActive) {
+            stream.getTracks().forEach(t => t.stop());
+            return;
+          }
+          qrScanStream = stream;
+          const vid = document.getElementById('qr-scanner-video');
+          if (!vid) { stopQrScanner(); return; }
+          vid.srcObject = stream;
+          await vid.play();
+
+          const detObj = await getQrDetector();
+          if (!detObj) {
+            setQrScanStatus('⚠️ ઓટો સ્કેન ઉપલબ્ધ નથી — "🖼️ ફોટામાંથી સ્કેન" વાપરો', '--warning');
+            return;
+          }
+          setQrScanStatus('ગ્રાહકનો QR ચોકઠામાં રાખો...');
+
+          let lastScanMs = 0;
+          const loop = async (ts) => {
+            if (!qrScanActive) return;
+            if (ts - lastScanMs > 180 && vid.readyState >= 2) {
+              lastScanMs = ts;
+              const raw = await detectQrFromSource(vid, detObj);
+              if (raw && qrScanActive) {
+                if (handleScannedCustomerQR(raw)) return;
+              }
+            }
+            qrScanRaf = requestAnimationFrame(loop);
+          };
+          qrScanRaf = requestAnimationFrame(loop);
+        } catch (err) {
+          setQrScanStatus('⚠️ કેમેરાની પરમિશન નથી મળી — "🖼️ ફોટામાંથી સ્કેન" વાપરો', '--error');
+        }
+      }
+
+      function openCustomerQrModal(customerId) {
+        const CQR = window.CustomerQR;
+        if (!CQR) return;
+        const c = getCustomerById(customerId);
+        if (!c) return;
+        const code = normalizeCustomerCode(c.customerCode);
+        const phone = CQR.normalizePhone10(c.phone);
+        const payload = CQR.buildPayload({ code, phone, name: c.name });
+        if (!payload) {
+          showToast('આ ગ્રાહકનો કોડ કે મોબાઇલ નંબર નથી');
+          return;
+        }
+        activeModalQrCard = {
+          shopName: (state.shop && state.shop.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ',
+          name: c.name || '',
+          phone,
+          code,
+          payload
+        };
+
+        const wrap = document.getElementById('cust-qr-svg-wrap');
+        const nameEl = document.getElementById('cust-qr-name');
+        const metaEl = document.getElementById('cust-qr-meta');
+        const waEl = document.getElementById('btn-cust-qr-whatsapp');
+        if (wrap) wrap.innerHTML = CQR.QR.toSvg(payload, 210);
+        if (nameEl) nameEl.textContent = c.name || 'ગ્રાહક';
+        if (metaEl) {
+          const parts = [];
+          if (code) parts.push('કોડ: ' + code);
+          if (phone) parts.push('📞 ' + CQR.formatPhonePretty(phone));
+          metaEl.textContent = parts.join(' • ');
+        }
+        if (waEl) {
+          if (phone) {
+            const cardUrl = CQR.buildCardShareUrl({ phone, code });
+            const msg = 'નમસ્તે ' + (c.name || '') + '! 🙏\n' +
+              'બિસ્મિલ્લાહ ફ્લોર મિલ પર હવે તમારે કોડ યાદ રાખવાની જરૂર નથી.\n' +
+              'આ લિંક ખોલીને તમારો QR કાર્ડ ફોનમાં સેવ કરી લો:\n' + cardUrl;
+            waEl.href = 'https://wa.me/91' + phone + '?text=' + encodeURIComponent(msg);
+            waEl.classList.remove('hidden');
+          } else {
+            waEl.classList.add('hidden');
+          }
+        }
+        openModal('cust-qr-modal');
+      }
+
+      (function initCustomerQrUI() {
+        const scanBtn = document.getElementById('btn-scan-customer-qr');
+        if (scanBtn) scanBtn.addEventListener('click', openQrScanner);
+
+        const fileInp = document.getElementById('qr-scanner-file');
+        if (fileInp) {
+          fileInp.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            fileInp.value = '';
+            if (!file) return;
+            setQrScanStatus('ફોટો વાંચી રહ્યું છે...');
+            const detObj = await getQrDetector();
+            if (!detObj) {
+              setQrScanStatus('⚠️ QR વાંચી શકાયું નથી — ઇન્ટરનેટ ચાલુ રાખી ફરી પ્રયાસ કરો', '--error');
+              return;
+            }
+            const img = new Image();
+            const url = URL.createObjectURL(file);
+            img.onload = async () => {
+              const raw = await detectQrFromSource(img, detObj);
+              URL.revokeObjectURL(url);
+              if (!raw) {
+                setQrScanStatus('❌ આ ફોટામાં QR મળ્યો નથી', '--error');
+                return;
+              }
+              handleScannedCustomerQR(raw);
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              setQrScanStatus('❌ ફોટો ખુલ્યો નથી', '--error');
+            };
+            img.src = url;
+          });
+        }
+
+        const dlBtn = document.getElementById('btn-cust-qr-download');
+        if (dlBtn) {
+          dlBtn.addEventListener('click', () => {
+            if (!activeModalQrCard || !window.CustomerQR) return;
+            if (window.CustomerQR.downloadCardPng(activeModalQrCard)) {
+              showToast('✅ QR કાર્ડ ફોટો સેવ થઈ ગયો!');
+            }
+          });
+        }
+        const shBtn = document.getElementById('btn-cust-qr-share');
+        if (shBtn) {
+          shBtn.addEventListener('click', async () => {
+            if (!activeModalQrCard || !window.CustomerQR) return;
+            const res = await window.CustomerQR.shareCardPng(activeModalQrCard);
+            if (res === 'downloaded') showToast('✅ QR કાર્ડ ફોટો સેવ થઈ ગયો!');
+          });
+        }
+
+        ['qr-scanner-modal', 'cust-qr-modal'].forEach((id) => {
+          const modalEl = document.getElementById(id);
+          if (modalEl) {
+            modalEl.addEventListener('click', (ev) => {
+              if (ev.target === modalEl) closeModal(id);
+            });
+          }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && qrScanActive) closeModal('qr-scanner-modal');
+        });
       })();
 
     })();
