@@ -1736,6 +1736,19 @@
         }
       }
 
+      function aqPayBadgeHtml(bill) {
+        if (!bill) return '';
+        const paySt = getBillPayStatus(bill);
+        if (paySt.due <= 0.01) {
+          return '<span class="aq-pay-pill paid">✅ જમા (' + formatINR(bill.currentTotal) + ')</span>';
+        }
+        const isPartial = round2(bill.paidOnBill) > 0;
+        const txt = isPartial
+          ? ('⚠️ બાકી ' + formatINR(paySt.due) + ' (જમા ' + formatINR(bill.paidOnBill) + ')')
+          : ('🔴 બાકી ' + formatINR(paySt.due) + ' — જમા કરો');
+        return '<button type="button" class="aq-pay-pill ' + (isPartial ? 'partial' : 'due') + '" data-aq-pay="' + bill.id + '" title="ટૅપ કરીને પૈસા જમા કરો">' + txt + '</button>';
+      }
+
       function renderAutoQueueBar() {
         const bar = document.getElementById('auto-queue-bar');
         const setTxt = document.getElementById('settings-auto-queue-text');
@@ -1805,6 +1818,7 @@
             '    <span class="aq-cust-name">' + escapeHtml(proc.customerName || 'ગ્રાહક') + '</span>' +
             (procWt ? '<span class="aq-wt">(' + procWt + ')</span>' : '') +
             '  </div>' +
+            '  <div>' + aqPayBadgeHtml(proc) + '</div>' +
             multiNote +
             '  <div class="aq-btn-row">' +
             '    <button type="button" class="aq-btn-big aq-btn-done" data-aq-complete-next="' + proc.id + '">✅ તૈયાર છે (#' + proc.billNumber + ')</button>' +
@@ -1832,6 +1846,7 @@
             '    <span class="aq-cust-name">' + escapeHtml(nextW.customerName || 'ગ્રાહક') + '</span>' +
             (nextWt ? '<span class="aq-wt">(' + nextWt + ')</span>' : '') +
             '  </div>' +
+            '  <div>' + aqPayBadgeHtml(nextW) + '</div>' +
             '  <div class="aq-btn-row">' +
             (!proc
               ? '<button type="button" class="aq-btn-big aq-btn-start" data-aq-start-next="' + nextW.id + '">▶ શરૂ કરો (#' + nextW.billNumber + ')</button>'
@@ -1865,7 +1880,7 @@
         // Safe inline action bar when shopkeeper taps an upcoming chip
         const pickBarHtml = pickedBill
           ? '<div class="aq-pick-bar">' +
-              '<div class="text-xs font-extrabold text-[var(--foreground)] tabular-nums">#' + pickedBill.billNumber + ' • ' + escapeHtml(pickedBill.customerName || 'ગ્રાહક') + (aqBillWeight(pickedBill) ? ' (' + aqBillWeight(pickedBill) + ')' : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--foreground)] tabular-nums"><span>#' + pickedBill.billNumber + ' • ' + escapeHtml(pickedBill.customerName || 'ગ્રાહક') + (aqBillWeight(pickedBill) ? ' (' + aqBillWeight(pickedBill) + ')' : '') + '</span>' + aqPayBadgeHtml(pickedBill) + '</div>' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
                 '<button type="button" class="app-btn-primary text-xs" style="min-height:36px;padding:0.35rem 0.7rem;" data-aq-start-next="' + pickedBill.id + '">▶ હમણાં શરૂ કરો</button>' +
                 '<button type="button" class="aq-btn-hold" style="min-height:36px;padding:0.3rem 0.65rem;font-size:0.75rem;" data-aq-hold="' + pickedBill.id + '">⏸ હોલ્ડ</button>' +
@@ -3777,6 +3792,12 @@
             if (startBtn) { aqPickedBillId = null; updateOrderStatus(startBtn.getAttribute('data-aq-start-next'), 'processing'); return; }
             const holdBtn = e.target.closest('[data-aq-hold]');
             if (holdBtn) { aqPickedBillId = null; toggleOrderHold(holdBtn.getAttribute('data-aq-hold')); return; }
+            const payBtn = e.target.closest('[data-aq-pay]');
+            if (payBtn) {
+              const b = state.bills.find(x => x.id === payBtn.getAttribute('data-aq-pay'));
+              if (b) openPaymentModal(b.customerId, b.id);
+              return;
+            }
             const pickBtn = e.target.closest('[data-aq-pick]');
             if (pickBtn) {
               const pid = pickBtn.getAttribute('data-aq-pick');

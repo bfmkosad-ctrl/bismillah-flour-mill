@@ -1327,6 +1327,36 @@ table { border-spacing: 0; }
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
+.aq-pay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  width: fit-content;
+}
+.aq-pay-pill.paid {
+  background-color: color-mix(in srgb, var(--success) 15%, var(--card));
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 38%, transparent);
+}
+.aq-pay-pill.partial {
+  background-color: color-mix(in srgb, var(--warning) 16%, var(--card));
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  cursor: pointer;
+}
+.aq-pay-pill.due {
+  background-color: color-mix(in srgb, var(--error) 14%, var(--card));
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 42%, transparent);
+  cursor: pointer;
+}
 .aq-btn-row {
   display: flex;
   flex-wrap: wrap;
