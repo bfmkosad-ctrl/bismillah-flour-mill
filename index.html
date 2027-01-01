@@ -559,10 +559,10 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
             <div>
               <h2 class="text-lg font-bold text-[var(--foreground)]">📅 ટાઈમ સ્લોટ બુકિંગ (1 મહિનાનો ટ્રાયલ)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">પ્રતિ કલાક મહત્તમ 3 બુકિંગ • તમે ગમે ત્યારે ચાલુ/બંધ અથવા ફક્ત Prime મેમ્બર્સ માટે કરી શકો છો</p>
+              <p class="text-xs text-[var(--muted-foreground)]">પ્રતિ કલાક મહત્તમ 3 બુકિંગ • બંધ રાખશો તો ગ્રાહક ટ્રેકિંગ એપમાંથી બુકિંગ પૂરેપૂરું છુપાઈ જશે</p>
             </div>
             <button id="btn-bk-master-toggle" type="button" class="app-btn-primary text-sm shrink-0" style="min-height:42px;padding:0.45rem 1rem;">
-              🟢 બુકિંગ ચાલુ છે
+              🔴 બુકિંગ બંધ છે — ગ્રાહકને છુપાયેલું (ચાલુ કરો)
             </button>
           </div>
 
@@ -1139,7 +1139,7 @@
             weeklySchedule: (window.MillCloud && window.MillCloud.getDefaultWeeklySchedule) ? window.MillCloud.getDefaultWeeklySchedule() : null,
             manualStatus: 'auto',
             manualReason: '',
-            bookingEnabled: true,
+            bookingEnabled: false,
             bookingAccessMode: 'all',
             bookingMaxPerSlot: 3,
             bookingTrialUntil: (window.MillCloud && window.MillCloud.getDefaultTrialEndDate) ? window.MillCloud.getDefaultTrialEndDate() : '2027-01-30',
@@ -3557,14 +3557,14 @@
       }
 
       function renderBookings() {
-        const enabled = (state.shop && typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : true;
+        const enabled = (state.shop && typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : false;
         const accessMode = (state.shop && state.shop.bookingAccessMode === 'prime_only') ? 'prime_only' : 'all';
         const maxSlot = Math.max(1, Math.min(10, Number(state.shop && state.shop.bookingMaxPerSlot) || 3));
         const trialUntil = (state.shop && state.shop.bookingTrialUntil) || ((window.MillCloud && window.MillCloud.getDefaultTrialEndDate) ? window.MillCloud.getDefaultTrialEndDate() : '2027-01-30');
 
         const toggleBtn = document.getElementById('btn-bk-master-toggle');
         if (toggleBtn) {
-          toggleBtn.textContent = enabled ? '🟢 બુકિંગ ચાલુ છે (બંધ કરો)' : '🔴 બુકિંગ બંધ છે (ચાલુ કરો)';
+          toggleBtn.textContent = enabled ? '🟢 બુકિંગ ચાલુ છે — ગ્રાહકને દેખાય છે (બંધ કરો)' : '🔴 બુકિંગ બંધ છે — ગ્રાહકને છુપાયેલું (ચાલુ કરો)';
           toggleBtn.style.backgroundColor = enabled ? 'var(--success)' : 'var(--error)';
           toggleBtn.style.color = '#ffffff';
         }
@@ -4514,9 +4514,9 @@
           if (toastMsg) showToast(toastMsg);
         }
         document.getElementById('btn-bk-master-toggle').addEventListener('click', () => {
-          const cur = (typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : true;
+          const cur = (typeof state.shop.bookingEnabled === 'boolean') ? state.shop.bookingEnabled : false;
           state.shop.bookingEnabled = !cur;
-          saveCurrentBookingSettings(state.shop.bookingEnabled ? '🟢 ટાઈમ સ્લોટ બુકિંગ ચાલુ થયું' : '🔴 ટાઈમ સ્લોટ બુકિંગ બંધ થયું');
+          saveCurrentBookingSettings(state.shop.bookingEnabled ? '🟢 ટાઈમ સ્લોટ બુકિંગ ચાલુ થયું — ગ્રાહકને હવે દેખાશે' : '🔴 ટાઈમ સ્લોટ બુકિંગ બંધ થયું — ગ્રાહક એપમાંથી છુપાઈ ગયું');
         });
         document.getElementById('btn-bk-save-settings').addEventListener('click', () => {
           const modeEl = document.getElementById('bk-access-mode');

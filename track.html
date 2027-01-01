@@ -161,7 +161,7 @@
       </section>
 
       <!-- Prime / Request Time-Slot Booking (1-Month Trial, Admin Controlled) -->
-      <section id="booking-section" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+      <section id="booking-section" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -371,6 +371,7 @@
         openTime: '08:00',
         closeTime: '21:00',
         hoursNote: '',
+        bookingEnabled: false,
         topCustomers: []
       };
       let publicOrders = [];
@@ -746,7 +747,10 @@
       function renderBookingSection() {
         const sec = document.getElementById('booking-section');
         if (!sec) return;
-        const enabled = (typeof shopInfo.bookingEnabled === 'boolean') ? shopInfo.bookingEnabled : true;
+        const enabled = shopInfo.bookingEnabled === true;
+        sec.classList.toggle('hidden', !enabled);
+        if (!enabled) return;
+
         const accessMode = shopInfo.bookingAccessMode === 'prime_only' ? 'prime_only' : 'all';
         const maxSlot = Math.max(1, Math.min(10, Number(shopInfo.bookingMaxPerSlot) || 3));
         const trialUntil = shopInfo.bookingTrialUntil || '';
@@ -764,10 +768,9 @@
         }
         if (trialNote) trialNote.textContent = trialUntil ? ('ટ્રાયલ: ' + formatShortDateGU(trialUntil) + ' સુધી') : '';
 
-        if (disabledBox) disabledBox.classList.toggle('hidden', enabled);
-        if (activeArea) activeArea.classList.toggle('hidden', !enabled);
+        if (disabledBox) disabledBox.classList.add('hidden');
+        if (activeArea) activeArea.classList.remove('hidden');
         renderRecentBookingChips();
-        if (!enabled) return;
 
         document.getElementById('bk-date-today').classList.toggle('active', bkSelectedDateOffset === 0);
         document.getElementById('bk-date-tomorrow').classList.toggle('active', bkSelectedDateOffset === 1);

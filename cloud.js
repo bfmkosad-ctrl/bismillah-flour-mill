@@ -315,7 +315,7 @@
     const openT = (shop && shop.openTime) || '08:00';
     const closeT = (shop && shop.closeTime) || '21:00';
     const manualStatus = (shop && (shop.manualStatus === 'closed' || shop.manualStatus === 'open')) ? shop.manualStatus : 'auto';
-    const bookingEnabled = (shop && typeof shop.bookingEnabled === 'boolean') ? shop.bookingEnabled : true;
+    const bookingEnabled = (shop && typeof shop.bookingEnabled === 'boolean') ? shop.bookingEnabled : false;
     const bookingAccessMode = (shop && shop.bookingAccessMode === 'prime_only') ? 'prime_only' : 'all';
     const bookingMaxPerSlot = Math.max(1, Math.min(10, Number(shop && shop.bookingMaxPerSlot) || 3));
     const bookingTrialUntil = (shop && shop.bookingTrialUntil) || getDefaultTrialEndDate();
