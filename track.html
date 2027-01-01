@@ -539,8 +539,179 @@
         }).join('');
       }
 
+      // ==================== CUSTOMER VOICE & BELL ALERT (LIVE ON OPEN SCREEN) ====================
+      const alertWatchTokens = new Set();
+      const alertLastStatus = {};
+      let alertAudioCtx = null;
+      let alertWakeLock = null;
+      let alertBannerState = null; // { token, kind: 'processing'|'completed', text }
+
+      function ensureAlertAudio() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          if (!alertAudioCtx) alertAudioCtx = new Ctx();
+          if (alertAudioCtx.state === 'suspended') alertAudioCtx.resume().catch(() => {});
+          return alertAudioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playAlertChime(isReady) {
+        const ctx = ensureAlertAudio();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const notes = isReady ? [587.33, 783.99, 1046.5] : [523.25, 659.25];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.16);
+            gain.gain.setValueAtTime(0.18, now + i * 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.38);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.16);
+            osc.stop(now + i * 0.16 + 0.4);
+          });
+        } catch (_) {}
+      }
+
+      function pickAlertVoice() {
+        try {
+          if (!window.speechSynthesis) return { voice: null, lang: 'gu-IN' };
+          const voices = window.speechSynthesis.getVoices() || [];
+          const gu = voices.find(v => /^gu(-|_|$)/i.test(v.lang || ''));
+          if (gu) return { voice: gu, lang: gu.lang || 'gu-IN' };
+          const hi = voices.find(v => /^hi(-|_|$)/i.test(v.lang || ''));
+          if (hi) return { voice: hi, lang: hi.lang || 'hi-IN' };
+          const enIn = voices.find(v => /^en-IN/i.test(v.lang || ''));
+          if (enIn) return { voice: enIn, lang: enIn.lang || 'en-IN' };
+          return { voice: voices[0] || null, lang: 'en-IN' };
+        } catch (_) {
+          return { voice: null, lang: 'en-IN' };
+        }
+      }
+
+      function speakCustomerAlert(billNumber, kind) {
+        try {
+          if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+          const picked = pickAlertVoice();
+          const num = String(billNumber || '').replace(/\D+/g, '');
+          let msg = '';
+          if (kind === 'test') {
+            msg = /^gu/i.test(picked.lang) ? 'એલર્ટ ચાલુ થઈ ગયું છે.'
+              : (/^hi/i.test(picked.lang) ? 'अलर्ट चालू हो गया है।' : 'Voice alert is on.');
+          } else if (kind === 'processing') {
+            msg = /^gu/i.test(picked.lang)
+              ? ('ટોકન ' + num + ', તમારો નંબર ચાલુ થઈ ગયો છે.')
+              : (/^hi/i.test(picked.lang)
+                ? ('टोकन ' + num + ', आपका नंबर चालू हो गया है।')
+                : ('Token ' + num + ', your grinding has started.'));
+          } else if (kind === 'completed') {
+            msg = /^gu/i.test(picked.lang)
+              ? ('ટોકન ' + num + ', તમારો લોટ તૈયાર થઈ ગયો છે! કૃપા કરીને લઈ જાઓ.')
+              : (/^hi/i.test(picked.lang)
+                ? ('टोकन ' + num + ', आपका आटा तैयार हो गया है! कृपया ले जाइए।')
+                : ('Token ' + num + ', your flour is ready! Please collect it.'));
+          }
+          if (!msg) return;
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(msg);
+          if (picked.voice) u.voice = picked.voice;
+          u.lang = picked.lang;
+          u.rate = 0.94;
+          u.pitch = 1.0;
+          u.volume = 1.0;
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      async function syncAlertWakeLock() {
+        const hasPending = Array.from(alertWatchTokens).some((tok) => {
+          const st = alertLastStatus[tok];
+          return st !== 'completed' && st !== 'delivered';
+        });
+        if (hasPending) {
+          if (!alertWakeLock && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+            try {
+              alertWakeLock = await navigator.wakeLock.request('screen');
+              alertWakeLock.addEventListener('release', () => { alertWakeLock = null; });
+            } catch (_) {}
+          }
+        } else if (alertWakeLock) {
+          try { await alertWakeLock.release(); } catch (_) {}
+          alertWakeLock = null;
+        }
+      }
+
+      function fireOrderStatusAlert(order, newStatus) {
+        const tok = String(order.billNumber || '');
+        const isReady = (newStatus === 'completed');
+        alertBannerState = {
+          token: tok,
+          kind: isReady ? 'completed' : 'processing',
+          text: isReady
+            ? ('🎉 ટોકન #' + tok + ' — તમારો લોટ તૈયાર થઈ ગયો છે! કૃપા કરીને લઈ જાઓ.')
+            : ('⚡ ટોકન #' + tok + ' — તમારો નંબર ચાલુ થઈ ગયો છે!')
+        };
+        playAlertChime(isReady);
+        try { if (navigator.vibrate) navigator.vibrate(isReady ? [260, 100, 260, 100, 350] : [180, 90, 180]); } catch (_) {}
+        speakCustomerAlert(tok, isReady ? 'completed' : 'processing');
+
+        if (isReady) {
+          // One gentle repeat chime + voice after 3.2s so customer doesn't miss it
+          setTimeout(() => {
+            playAlertChime(true);
+            speakCustomerAlert(tok, 'completed');
+          }, 3200);
+        }
+
+        // Optional browser notification if already granted
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(isReady ? '🎉 તમારો લોટ તૈયાર છે!' : '⚡ તમારો નંબર ચાલુ થયો!', {
+              body: isReady
+                ? ('ટોકન #' + tok + ' — કૃપા કરીને બિસ્મિલ્લાહ ફ્લોર મિલ પરથી લઈ જાઓ.')
+                : ('ટોકન #' + tok + ' — દળણાઈ ચાલુ થઈ ગઈ છે.'),
+              icon: './icon-192.png'
+            });
+          }
+        } catch (_) {}
+
+        if (isReady) {
+          alertWatchTokens.delete(tok);
+          syncAlertWakeLock();
+        }
+      }
+
+      function checkWatchedOrderAlerts() {
+        publicOrders.forEach((o) => {
+          const tok = String(o.billNumber || '');
+          if (!tok) return;
+          const prev = alertLastStatus[tok];
+          const cur = o.status || 'waiting';
+          alertLastStatus[tok] = cur;
+          if (!alertWatchTokens.has(tok) || !prev || prev === cur) return;
+          if ((prev === 'waiting' && cur === 'processing') ||
+              ((prev === 'waiting' || prev === 'processing') && cur === 'completed')) {
+            fireOrderStatusAlert(o, cur);
+          }
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && alertWatchTokens.size > 0) syncAlertWakeLock();
+      });
+
       function buildOrderCard(order) {
         const m = STATUS_META[order.status || 'waiting'] || STATUS_META.waiting;
+        const tokStr = String(order.billNumber || '');
+        const isPending = (order.status === 'waiting' || order.status === 'processing');
+        const isWatching = alertWatchTokens.has(tokStr);
+        const banner = (alertBannerState && alertBannerState.token === tokStr) ? alertBannerState : null;
         const ahead = order.status === 'waiting'
           ? publicOrders.filter((x) => x.status === 'waiting' && Number(x.billNumber) < Number(order.billNumber)).length +
             publicOrders.filter((x) => x.status === 'processing').length
@@ -552,8 +723,25 @@
           { key: 'completed', title: 'તૈયાર / કમ્પ્લીટ', sub: order.completedAt ? formatTimeGU(order.completedAt) : 'ટૂંકમાં તૈયાર', done: ['completed', 'delivered'].includes(order.status), active: ['completed', 'delivered'].includes(order.status) }
         ];
 
+        const alertControlsHtml = isPending
+          ? ('  <div class="rounded-xl p-3 border space-y-2" style="background:' + (isWatching ? 'color-mix(in srgb,var(--success) 10%,var(--card))' : 'color-mix(in srgb,var(--primary) 6%,var(--card))') + ';border-color:' + (isWatching ? 'color-mix(in srgb,var(--success) 40%,transparent)' : 'color-mix(in srgb,var(--primary) 28%,transparent)') + ';">' +
+             '    <div class="flex flex-wrap items-center gap-2">' +
+             '      <button type="button" class="' + (isWatching ? 'app-btn-secondary' : 'app-btn-primary') + ' flex-1 text-xs sm:text-sm font-extrabold" style="min-height:42px;' + (isWatching ? 'border-color:var(--success);color:var(--success);' : '') + '" data-alert-toggle="' + escapeHtml(tokStr) + '">' +
+                      (isWatching ? '🟢 બોલતો એલર્ટ ચાલુ છે (બંધ કરો)' : '🔔 વારો આવે / તૈયાર થાય ત્યારે બોલો') +
+             '      </button>' +
+                    (isWatching ? '<button type="button" class="app-btn-secondary text-xs shrink-0" style="min-height:42px;padding:0 0.75rem;" data-alert-test="' + escapeHtml(tokStr) + '" title="અવાજ ટેસ્ટ કરો">🔊 ટેસ્ટ</button>' : '') +
+             '    </div>' +
+             '    <div class="text-[11px] text-[var(--muted-foreground)] leading-snug">' +
+                    (isWatching
+                      ? '✅ સ્ક્રીન ચાલુ રહેશે — નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ તમારો ફોન ઘંટી વગાડીને બોલશે! (પેજ ખુલ્લું રાખજો)'
+                      : 'એકવાર દબાવો: તમારો નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ આ ફોન બોલીને જણાવશે.') +
+             '    </div>' +
+             '  </div>')
+          : '';
+
         return (
           '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
+               (banner ? '<div class="rounded-xl p-3 text-sm font-extrabold text-center ' + (banner.kind === 'completed' ? 'soft-success' : 'soft-primary') + '">' + escapeHtml(banner.text) + '</div>' : '') +
           '  <div class="flex flex-wrap items-start justify-between gap-3">' +
           '    <div>' +
           '      <div class="text-xs font-semibold text-[var(--muted-foreground)]">ટોકન નંબર</div>' +
@@ -572,6 +760,7 @@
                (order.status === 'waiting' && ahead > 0 ? '<div class="text-xs font-bold pt-1">તમારાથી પહેલા કતારમાં ' + ahead + ' ઓર્ડર છે (અંદાજિત સમય: ~' + (Number(order.etaMins) || 15) + ' મિનિટ)</div>' : '') +
                (order.status === 'processing' ? '<div class="text-xs font-bold pt-1">અંદાજે ' + (Number(order.etaMins) || 15) + ' મિનિટમાં તૈયાર થઈ શકે છે</div>' : '') +
           '  </div>' +
+               alertControlsHtml +
           '  <div class="space-y-2">' +
           '    <div class="status-bar-track"><div class="status-bar-fill" style="width:' + m.percent + '%;background-color:' + m.barColor + ';"></div></div>' +
           '    <div class="grid grid-cols-3 gap-2 text-center">' +
@@ -601,6 +790,7 @@
       }
 
       function renderBoard() {
+        checkWatchedOrderAlerts();
         document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(new Date().toISOString());
 
         const active = publicOrders.slice().sort((a, b) => Number(a.billNumber) - Number(b.billNumber));
@@ -627,7 +817,9 @@
                 '  <div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર અથવા પૂરો 10 અંકનો મોબાઇલ નંબર નાખો.</div>' +
                 '</div>';
             } else {
-              resultEl.innerHTML = buildOrderCard(lookupState.results[0]);
+              const found = lookupState.results[0];
+              const liveMatch = active.find((b) => String(b.billNumber) === String(found.billNumber));
+              resultEl.innerHTML = buildOrderCard(liveMatch || found);
             }
           } else if (cloudReady) {
             lookupState = { query: curQ, loading: true, results: null };
@@ -680,6 +872,40 @@
       });
 
       document.body.addEventListener('click', (e) => {
+        const alertToggleBtn = e.target.closest('[data-alert-toggle]');
+        if (alertToggleBtn) {
+          const tok = alertToggleBtn.getAttribute('data-alert-toggle');
+          if (!tok) return;
+          if (alertWatchTokens.has(tok)) {
+            alertWatchTokens.delete(tok);
+            syncAlertWakeLock();
+          } else {
+            // Seed current status so enabling never fires a stale transition
+            const liveObj = publicOrders.find(o => String(o.billNumber) === tok);
+            if (liveObj && !alertLastStatus[tok]) alertLastStatus[tok] = liveObj.status || 'waiting';
+            alertWatchTokens.add(tok);
+            // Unlock audio + speech right inside the user tap gesture
+            ensureAlertAudio();
+            playAlertChime(false);
+            speakCustomerAlert(tok, 'test');
+            syncAlertWakeLock();
+            // Optionally request notification permission gently (ignore errors/denials)
+            try {
+              if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                Notification.requestPermission().catch(() => {});
+              }
+            } catch (_) {}
+          }
+          renderBoard();
+          return;
+        }
+        const alertTestBtn = e.target.closest('[data-alert-test]');
+        if (alertTestBtn) {
+          const tok = alertTestBtn.getAttribute('data-alert-test');
+          playAlertChime(true);
+          speakCustomerAlert(tok, 'completed');
+          return;
+        }
         const chip = e.target.closest('[data-quick-track]');
         if (!chip) return;
         trackedQuery = chip.getAttribute('data-quick-track');
