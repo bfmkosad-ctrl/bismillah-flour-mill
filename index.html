@@ -190,7 +190,10 @@
             <div id="bill-customer-groups" class="grid grid-cols-1 gap-2.5"></div>
 
             <div class="rounded-xl p-3 border" style="background:color-mix(in srgb,var(--primary) 6%,var(--card));border-color:color-mix(in srgb,var(--primary) 28%,transparent);">
-              <label for="bill-customer-code" class="block text-xs font-extrabold text-[var(--primary)] mb-1">⚡ ગ્રાહક કોડ નાખો (દા.ત. 101, 102) → આપોઆપ વિગત આવી જશે</label>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label for="bill-customer-code" class="text-xs font-extrabold text-[var(--primary)]">⚡ ગ્રાહક કોડ નાખો (દા.ત. 101, 102) → આપોઆપ વિગત</label>
+                <span id="next-cust-code-bill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums bg-[var(--card)] text-[var(--primary)] border" style="border-color:color-mix(in srgb,var(--primary) 35%,transparent);">🆕 આગળનો કોડ: 101</span>
+              </div>
               <div class="flex items-center gap-2">
                 <input id="bill-customer-code" type="tel" inputmode="numeric" maxlength="6" autocomplete="off" class="app-input app-input-lg tabular-nums font-extrabold text-center" style="max-width:160px;" placeholder="101" />
                 <button id="btn-bill-code-go" type="button" class="app-btn-primary text-sm min-h-[48px] px-4 shrink-0">→ વજન લખો</button>
@@ -220,9 +223,10 @@
                   <input id="walkin-phone" type="tel" inputmode="tel" maxlength="15" class="app-input tabular-nums" placeholder="10 અંકનો નંબર" />
                 </div>
               </div>
-              <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none">
+              <label class="inline-flex flex-wrap items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none">
                 <input id="walkin-save-customer" type="checkbox" class="w-4 h-4 accent-[var(--primary)]" />
-                જો નામ લખ્યું હોય તો આ ગ્રાહકને "ગ્રાહક વિગત" માં સેવ કરો
+                <span>જો નામ લખ્યું હોય તો આ ગ્રાહકને "ગ્રાહક વિગત" માં સેવ કરો</span>
+                <span id="next-cust-code-walkin" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums soft-primary">કોડ: 101</span>
               </label>
             </div>
 
@@ -434,9 +438,12 @@
               <h2 class="text-lg font-bold text-[var(--foreground)]">ગ્રાહક વિગત અને ઉધાર ખાતું</h2>
               <p class="text-xs text-[var(--muted-foreground)]">દરેક ગ્રાહકની માહિતી, બાકી રકમ અને તેમનો ચાલુ લાઈવ ટોકન એક જ જગ્યાએ જુઓ</p>
             </div>
-            <button id="btn-open-new-customer" type="button" class="app-btn-primary shrink-0">
-              + નવો ગ્રાહક ઉમેરો
-            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <span id="next-cust-code-tab" class="px-3 py-1.5 rounded-full text-xs font-extrabold tabular-nums soft-primary border" style="border-color:color-mix(in srgb,var(--primary) 35%,transparent);">🆕 આગળનો કોડ: 101</span>
+              <button id="btn-open-new-customer" type="button" class="app-btn-primary shrink-0">
+                + નવો ગ્રાહક ઉમેરો
+              </button>
+            </div>
           </div>
 
           <div class="flex flex-col sm:flex-row gap-2.5">
@@ -1455,6 +1462,16 @@
         }
       }
 
+      function updateNextCustomerCodeBadges() {
+        const nextCode = getNextCustomerCode();
+        const billBadge = document.getElementById('next-cust-code-bill');
+        if (billBadge) billBadge.textContent = '🆕 આગળનો કોડ: ' + nextCode;
+        const tabBadge = document.getElementById('next-cust-code-tab');
+        if (tabBadge) tabBadge.textContent = '🆕 આગળનો કોડ: ' + nextCode;
+        const walkinBadge = document.getElementById('next-cust-code-walkin');
+        if (walkinBadge) walkinBadge.textContent = 'કોડ: ' + nextCode;
+      }
+
       function getCustomerStats(customerId) {
         const customer = getCustomerById(customerId);
         const opening = customer ? round2(customer.openingBalance) : 0;
@@ -1528,6 +1545,7 @@
 
       // ==================== HEADER, MODE & TABS ====================
       function renderHeader() {
+        updateNextCustomerCodeBadges();
         const displayShop = (appMode === 'customer' && cloudEnabled && !isCloudAdmin() && cloudPublicShop) ? cloudPublicShop : state.shop;
         document.getElementById('header-shop-name').textContent = displayShop.name || 'બિસ્મિલ્લાહ ફ્લોર મિલ';
         document.getElementById('header-shop-tagline').textContent = displayShop.tagline || 'બિલિંગ, ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ';
