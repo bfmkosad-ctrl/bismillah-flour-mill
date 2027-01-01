@@ -4766,10 +4766,45 @@
             },
             onPublicOrders: (orders) => {
               cloudPublicOrders = orders;
+              if (typeof syncActivePublicOrderAmounts === 'function') syncActivePublicOrderAmounts();
               if (appMode === 'customer') renderCustomerLiveView();
             },
             onError: (err) => console.warn('Public cloud listener:', err)
           });
+
+          let lastSyncedPubAmtSig = '';
+          function syncActivePublicOrderAmounts() {
+            if (!isCloudAdmin() || !window.MillCloud || typeof window.MillCloud.syncPublicOrderAmounts !== 'function') return;
+            if (!Array.isArray(state.bills) || state.bills.length === 0) return;
+            const pubMap = new Map();
+            (cloudPublicOrders || []).forEach((o) => {
+              if (o && o.billNumber != null) pubMap.set(String(o.billNumber), o);
+            });
+            const toSync = [];
+            state.bills.forEach((b) => {
+              if (!b || !b.billNumber) return;
+              if (b.status !== 'waiting' && b.status !== 'processing' && b.status !== 'completed') return;
+              const billTotal = round2(b.currentTotal);
+              const effPaid = Math.max(0, Math.min(billTotal, getBillPayStatus(b).effectivePaid));
+              const billDue = Math.max(0, round2(billTotal - effPaid));
+              const isPaid = billTotal > 0 ? billDue <= 0.01 : true;
+              const pub = pubMap.get(String(b.billNumber));
+              const sameTotal = pub && typeof pub.billTotal === 'number' && Math.abs(pub.billTotal - billTotal) <= 0.01;
+              const sameDue = pub && typeof pub.billDue === 'number' && Math.abs(pub.billDue - billDue) <= 0.01;
+              const samePaid = pub && typeof pub.isPaid === 'boolean' && pub.isPaid === isPaid;
+              if (!pub || !sameTotal || !sameDue || !samePaid) {
+                toSync.push({ billNumber: Number(b.billNumber), billTotal, billDue, isPaid });
+              }
+            });
+            if (!toSync.length) {
+              lastSyncedPubAmtSig = '';
+              return;
+            }
+            const sig = JSON.stringify(toSync);
+            if (sig === lastSyncedPubAmtSig) return;
+            lastSyncedPubAmtSig = sig;
+            cloudSafeRun(window.MillCloud.syncPublicOrderAmounts(toSync), 'બિલ રકમ સિંક ભૂલ');
+          }
 
           window.MillCloud.onAuthChanged((user, allowed) => {
             cloudUser = user;
@@ -4797,6 +4832,7 @@
                   state.bills = list;
                   const maxNo = list.reduce((m, b) => Math.max(m, Number(b.billNumber) || 0), 1000);
                   if (maxNo >= state.nextBillNumber) state.nextBillNumber = maxNo + 1;
+                  syncActivePublicOrderAmounts();
                   renderHeader();
                   if (adminTab === 'tracker') renderAdminOrders();
                   if (adminTab === 'history') renderHistory();
@@ -4805,6 +4841,7 @@
                 },
                 onPayments: (list) => {
                   state.payments = list;
+                  syncActivePublicOrderAmounts();
                   renderHeader();
                   if (adminTab === 'customers') renderCustomers();
                   if (adminTab === 'billing') updateSelectedCustomerUI();

@@ -778,6 +778,21 @@
     await batch.commit();
   }
 
+  async function syncPublicOrderAmounts(entries) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
+    if (!Array.isArray(entries) || entries.length === 0) return;
+    const ops = entries.map((e) => (b) => b.set(
+      db.collection('publicOrders').doc(String(e.billNumber)),
+      {
+        billTotal: e.billTotal,
+        billDue: e.billDue,
+        isPaid: Boolean(e.isPaid)
+      },
+      { merge: true }
+    ));
+    await commitOpsInChunks(ops);
+  }
+
   async function deleteBill(bill, paymentIds, topCustomers) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     const batch = db.batch();
@@ -1157,6 +1172,7 @@
     saveBill,
     updateBillStatus,
     updateBillPayment,
+    syncPublicOrderAmounts,
     deleteBill,
     savePayment,
     submitComplaint,

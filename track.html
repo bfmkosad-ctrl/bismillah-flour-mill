@@ -637,15 +637,22 @@
         try {
           if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
           const picked = pickAlertVoice();
-          const orderObj = (orderOrToken && typeof orderOrToken === 'object')
-            ? orderOrToken
-            : (publicOrders.find(o => String(o.billNumber) === String(orderOrToken || '')) || null);
+          let orderObj = (orderOrToken && typeof orderOrToken === 'object') ? orderOrToken : null;
+          if (!orderObj) {
+            const wantTok = String(orderOrToken || '');
+            orderObj = publicOrders.find(o => String(o.billNumber) === wantTok) || null;
+            if (!orderObj && Array.isArray(lookupState.results) && lookupState.results[0] && String(lookupState.results[0].billNumber) === wantTok) {
+              orderObj = lookupState.results[0];
+            }
+          }
           const tokRaw = orderObj ? orderObj.billNumber : orderOrToken;
           const num = String(tokRaw || '').replace(/\D+/g, '');
           let msg = '';
           if (kind === 'test') {
-            msg = /^gu/i.test(picked.lang) ? 'એલર્ટ ચાલુ થઈ ગયું છે.'
-              : (/^hi/i.test(picked.lang) ? 'अलर्ट चालू हो गया है।' : 'Voice alert is on.');
+            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, false);
+            msg = /^gu/i.test(picked.lang) ? ('એલર્ટ ચાલુ થઈ ગયું છે.' + (amtPhrase ? (' ટોકન ' + num + ',' + amtPhrase) : ''))
+              : (/^hi/i.test(picked.lang) ? ('अलर्ट चालू हो गया है।' + (amtPhrase ? (' टोकन ' + num + ',' + amtPhrase) : ''))
+                : ('Voice alert is on.' + (amtPhrase ? (' Token ' + num + '.' + amtPhrase) : '')));
           } else if (kind === 'processing') {
             const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, true);
             msg = /^gu/i.test(picked.lang)
@@ -797,7 +804,7 @@
                       (amt.isPaid ? '✅ જમા' : (amt.isPartial ? ('બાકી: ₹' + escapeHtml(formatAmtNum(amt.due))) : 'બાકી')) +
              '      </span>' +
              '    </div>')
-          : '';
+          : ('    <div class="text-[11px] text-[var(--muted-foreground)] pt-2 mt-1 border-t border-[var(--card-border)]">બિલ રકમ હજુ અપડેટ થઈ નથી — દુકાનદાર એપ રિફ્રેશ કરતા જ દેખાશે &amp; બોલશે.</div>');
 
         return (
           '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
