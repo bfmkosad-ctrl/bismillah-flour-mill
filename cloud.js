@@ -115,7 +115,7 @@
     return p.length === 1 ? p[0] : p[0] + ' ' + p[1].charAt(0) + '.';
   }
 
-  async function toPublicOrder(bill) {
+  async function toPublicOrder(bill, effectivePaidOpt) {
     const items = Array.isArray(bill.items) ? bill.items : [];
     const totalQty = Math.round(items.reduce((s, i) => s + (Number(i.qty) || 0), 0) * 100) / 100;
     const itemNames = items.map((i) => String(i.name || '').trim()).filter(Boolean);
@@ -123,6 +123,13 @@
       .map((i) => String(i.name || '').trim() + ' (' + (Number(i.qty) || 0) + ' ' + String(i.unit || 'કિલો').trim() + ')')
       .join(', ');
     const phoneHash = await hashPhone(bill.customerPhone);
+    const billTotal = Math.round((Number(bill.currentTotal) || 0) * 100) / 100;
+    const effPaidRaw = (typeof effectivePaidOpt === 'number' && Number.isFinite(effectivePaidOpt))
+      ? effectivePaidOpt
+      : (Number(bill.paidOnBill) || 0);
+    const effPaid = Math.max(0, Math.min(billTotal, Math.round(effPaidRaw * 100) / 100));
+    const billDue = Math.max(0, Math.round((billTotal - effPaid) * 100) / 100);
+    const isPaid = billTotal > 0 ? billDue <= 0.01 : true;
 
     return {
       billNumber: Number(bill.billNumber),
@@ -131,6 +138,9 @@
       itemNames: itemNames,
       itemsSummary: itemsSummary,
       totalQty: totalQty,
+      billTotal: billTotal,
+      billDue: billDue,
+      isPaid: isPaid,
       status: bill.status || 'waiting',
       etaMins: Number(bill.etaMins) || 15,
       waitingAt: bill.waitingAt || bill.createdAt || null,
@@ -714,14 +724,14 @@
     await db.collection('privateCustomers').doc(customerId).delete();
   }
 
-  async function saveBill(bill, extraCustomer, extraPayment, nextBillNumber, topCustomers) {
+  async function saveBill(bill, extraCustomer, extraPayment, nextBillNumber, topCustomers, effectivePaidOpt) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     const batch = db.batch();
     if (extraCustomer) {
       batch.set(db.collection('privateCustomers').doc(extraCustomer.id), extraCustomer);
     }
     batch.set(db.collection('privateBills').doc(bill.id), bill);
-    const pubDoc = await toPublicOrder(bill);
+    const pubDoc = await toPublicOrder(bill, effectivePaidOpt);
     batch.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc);
     if (extraPayment) {
       batch.set(db.collection('privatePayments').doc(extraPayment.id), extraPayment);
@@ -738,7 +748,7 @@
     await batch.commit();
   }
 
-  async function updateBillStatus(bill) {
+  async function updateBillStatus(bill, effectivePaidOpt) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
     const batch = db.batch();
     batch.update(db.collection('privateBills').doc(bill.id), {
@@ -750,18 +760,22 @@
       deliveredAt: bill.deliveredAt || null,
       updatedAt: bill.updatedAt
     });
-    const pubDoc = await toPublicOrder(bill);
+    const pubDoc = await toPublicOrder(bill, effectivePaidOpt);
     batch.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc);
     await batch.commit();
   }
 
-  async function updateBillPayment(bill) {
+  async function updateBillPayment(bill, effectivePaidOpt) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return;
-    await db.collection('privateBills').doc(bill.id).update({
+    const batch = db.batch();
+    batch.update(db.collection('privateBills').doc(bill.id), {
       paidOnBill: bill.paidOnBill,
       paymentMode: bill.paymentMode,
       updatedAt: bill.updatedAt
     });
+    const pubDoc = await toPublicOrder(bill, effectivePaidOpt);
+    batch.set(db.collection('publicOrders').doc(String(bill.billNumber)), pubDoc);
+    await batch.commit();
   }
 
   async function deleteBill(bill, paymentIds, topCustomers) {

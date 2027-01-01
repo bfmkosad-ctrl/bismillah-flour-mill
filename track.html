@@ -595,27 +595,71 @@
         }
       }
 
-      function speakCustomerAlert(billNumber, kind) {
+      function formatAmtNum(n) {
+        const v = Math.round((Number(n) || 0) * 100) / 100;
+        return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+      }
+
+      function getOrderAmountInfo(order) {
+        if (!order || typeof order !== 'object') return null;
+        const total = Math.round((Number(order.billTotal) || 0) * 100) / 100;
+        if (!(total > 0)) return null;
+        const hasDue = (typeof order.billDue === 'number' && Number.isFinite(order.billDue));
+        const due = hasDue ? Math.max(0, Math.round(order.billDue * 100) / 100) : (order.isPaid ? 0 : total);
+        const isPaid = order.isPaid === true || due <= 0.01;
+        const isPartial = !isPaid && due < total - 0.01;
+        return { total, due, isPaid, isPartial };
+      }
+
+      function buildAmountSpeechPhrase(order, lang, isProcessing) {
+        const amt = getOrderAmountInfo(order);
+        if (!amt) return '';
+        const totStr = formatAmtNum(amt.total);
+        const dueStr = formatAmtNum(amt.due);
+        const isGu = /^gu/i.test(lang || '');
+        const isHi = /^hi/i.test(lang || '');
+        if (isGu) {
+          if (amt.isPaid) return ' બિલ ' + totStr + ' રૂપિયા જમા છે.';
+          if (amt.isPartial) return ' કુલ બિલ ' + totStr + ' રૂપિયા, બાકી ' + dueStr + ' રૂપિયા છે.';
+          return isProcessing ? (' બિલ ' + totStr + ' રૂપિયા છે.') : (' તમારા ' + dueStr + ' રૂપિયા બાકી છે.');
+        }
+        if (isHi) {
+          if (amt.isPaid) return ' बिल ' + totStr + ' रुपये जमा है।';
+          if (amt.isPartial) return ' कुल बिल ' + totStr + ' रुपये, बाकी ' + dueStr + ' रुपये हैं।';
+          return isProcessing ? (' बिल ' + totStr + ' रुपये है।') : (' आपके ' + dueStr + ' रुपये बाकी हैं।');
+        }
+        if (amt.isPaid) return ' Bill of ' + totStr + ' rupees is paid.';
+        if (amt.isPartial) return ' Total ' + totStr + ' rupees, due ' + dueStr + ' rupees.';
+        return isProcessing ? (' Bill amount is ' + totStr + ' rupees.') : (' Amount due is ' + dueStr + ' rupees.');
+      }
+
+      function speakCustomerAlert(orderOrToken, kind) {
         try {
           if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
           const picked = pickAlertVoice();
-          const num = String(billNumber || '').replace(/\D+/g, '');
+          const orderObj = (orderOrToken && typeof orderOrToken === 'object')
+            ? orderOrToken
+            : (publicOrders.find(o => String(o.billNumber) === String(orderOrToken || '')) || null);
+          const tokRaw = orderObj ? orderObj.billNumber : orderOrToken;
+          const num = String(tokRaw || '').replace(/\D+/g, '');
           let msg = '';
           if (kind === 'test') {
             msg = /^gu/i.test(picked.lang) ? 'એલર્ટ ચાલુ થઈ ગયું છે.'
               : (/^hi/i.test(picked.lang) ? 'अलर्ट चालू हो गया है।' : 'Voice alert is on.');
           } else if (kind === 'processing') {
+            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, true);
             msg = /^gu/i.test(picked.lang)
-              ? ('ટોકન ' + num + ', તમારો નંબર ચાલુ થઈ ગયો છે.')
+              ? ('ટોકન ' + num + ', તમારો નંબર ચાલુ થઈ ગયો છે.' + amtPhrase)
               : (/^hi/i.test(picked.lang)
-                ? ('टोकन ' + num + ', आपका नंबर चालू हो गया है।')
-                : ('Token ' + num + ', your grinding has started.'));
+                ? ('टोकन ' + num + ', आपका नंबर चालू हो गया है।' + amtPhrase)
+                : ('Token ' + num + ', your grinding has started.' + amtPhrase));
           } else if (kind === 'completed') {
+            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, false);
             msg = /^gu/i.test(picked.lang)
-              ? ('ટોકન ' + num + ', તમારો લોટ તૈયાર થઈ ગયો છે! કૃપા કરીને લઈ જાઓ.')
+              ? ('ટોકન ' + num + ', તમારો લોટ તૈયાર થઈ ગયો છે!' + amtPhrase + ' કૃપા કરીને લઈ જાઓ.')
               : (/^hi/i.test(picked.lang)
-                ? ('टोकन ' + num + ', आपका आटा तैयार हो गया है! कृपया ले जाइए।')
-                : ('Token ' + num + ', your flour is ready! Please collect it.'));
+                ? ('टोकन ' + num + ', आपका आटा तैयार हो गया है!' + amtPhrase + ' कृपया ले जाइए।')
+                : ('Token ' + num + ', your flour is ready!' + amtPhrase + ' Please collect it.'));
           }
           if (!msg) return;
           window.speechSynthesis.cancel();
@@ -650,22 +694,28 @@
       function fireOrderStatusAlert(order, newStatus) {
         const tok = String(order.billNumber || '');
         const isReady = (newStatus === 'completed');
+        const amt = getOrderAmountInfo(order);
+        const amtShort = amt
+          ? (amt.isPaid
+            ? (' • બિલ ₹' + formatAmtNum(amt.total) + ' (જમા)')
+            : (' • ' + (amt.isPartial ? ('બાકી ₹' + formatAmtNum(amt.due)) : ('બિલ ₹' + formatAmtNum(amt.due) + ' બાકી'))))
+          : '';
         alertBannerState = {
           token: tok,
           kind: isReady ? 'completed' : 'processing',
           text: isReady
-            ? ('🎉 ટોકન #' + tok + ' — તમારો લોટ તૈયાર થઈ ગયો છે! કૃપા કરીને લઈ જાઓ.')
-            : ('⚡ ટોકન #' + tok + ' — તમારો નંબર ચાલુ થઈ ગયો છે!')
+            ? ('🎉 ટોકન #' + tok + ' — તમારો લોટ તૈયાર થઈ ગયો છે!' + amtShort)
+            : ('⚡ ટોકન #' + tok + ' — તમારો નંબર ચાલુ થઈ ગયો છે!' + amtShort)
         };
         playAlertChime(isReady);
         try { if (navigator.vibrate) navigator.vibrate(isReady ? [260, 100, 260, 100, 350] : [180, 90, 180]); } catch (_) {}
-        speakCustomerAlert(tok, isReady ? 'completed' : 'processing');
+        speakCustomerAlert(order, isReady ? 'completed' : 'processing');
 
         if (isReady) {
           // One gentle repeat chime + voice after 3.2s so customer doesn't miss it
           setTimeout(() => {
             playAlertChime(true);
-            speakCustomerAlert(tok, 'completed');
+            speakCustomerAlert(order, 'completed');
           }, 3200);
         }
 
@@ -674,8 +724,8 @@
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             new Notification(isReady ? '🎉 તમારો લોટ તૈયાર છે!' : '⚡ તમારો નંબર ચાલુ થયો!', {
               body: isReady
-                ? ('ટોકન #' + tok + ' — કૃપા કરીને બિસ્મિલ્લાહ ફ્લોર મિલ પરથી લઈ જાઓ.')
-                : ('ટોકન #' + tok + ' — દળણાઈ ચાલુ થઈ ગઈ છે.'),
+                ? ('ટોકન #' + tok + amtShort + ' — કૃપા કરીને બિસ્મિલ્લાહ ફ્લોર મિલ પરથી લઈ જાઓ.')
+                : ('ટોકન #' + tok + amtShort + ' — દળણાઈ ચાલુ થઈ ગઈ છે.'),
               icon: './icon-192.png'
             });
           }
@@ -712,6 +762,7 @@
         const isPending = (order.status === 'waiting' || order.status === 'processing');
         const isWatching = alertWatchTokens.has(tokStr);
         const banner = (alertBannerState && alertBannerState.token === tokStr) ? alertBannerState : null;
+        const amt = getOrderAmountInfo(order);
         const ahead = order.status === 'waiting'
           ? publicOrders.filter((x) => x.status === 'waiting' && Number(x.billNumber) < Number(order.billNumber)).length +
             publicOrders.filter((x) => x.status === 'processing').length
@@ -733,10 +784,19 @@
              '    </div>' +
              '    <div class="text-[11px] text-[var(--muted-foreground)] leading-snug">' +
                     (isWatching
-                      ? '✅ સ્ક્રીન ચાલુ રહેશે — નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ તમારો ફોન ઘંટી વગાડીને બોલશે! (પેજ ખુલ્લું રાખજો)'
-                      : 'એકવાર દબાવો: તમારો નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ આ ફોન બોલીને જણાવશે.') +
+                      ? '✅ સ્ક્રીન ચાલુ રહેશે — નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ રકમ સાથે ફોન બોલશે! (પેજ ખુલ્લું રાખજો)'
+                      : 'એકવાર દબાવો: વારો આવતા અને લોટ તૈયાર થતા જ આ ફોન રકમ સાથે બોલીને જણાવશે.') +
              '    </div>' +
              '  </div>')
+          : '';
+
+        const amountRowHtml = amt
+          ? ('    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-1 border-t border-[var(--card-border)]">' +
+             '      <span class="text-xs font-bold text-[var(--muted-foreground)]">બિલ રકમ: <strong class="text-sm font-extrabold text-[var(--foreground)] tabular-nums">₹' + escapeHtml(formatAmtNum(amt.total)) + '</strong></span>' +
+             '      <span class="px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ' + (amt.isPaid ? 'soft-success' : 'soft-error') + '">' +
+                      (amt.isPaid ? '✅ જમા' : (amt.isPartial ? ('બાકી: ₹' + escapeHtml(formatAmtNum(amt.due))) : 'બાકી')) +
+             '      </span>' +
+             '    </div>')
           : '';
 
         return (
@@ -784,6 +844,7 @@
           '    <div class="text-sm font-medium">' + escapeHtml(order.itemsSummary || '') + '</div>' +
           '    <div class="text-xs text-[var(--muted-foreground)]">કુલ વજન: <strong class="tabular-nums text-[var(--foreground)]">' + formatNum(order.totalQty || 0) + ' કિલો</strong>' +
                  (order.date ? ' • તારીખ: ' + formatDateGU(order.date) : '') + '</div>' +
+               amountRowHtml +
           '  </div>' +
           '</div>'
         );

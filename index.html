@@ -1755,7 +1755,7 @@
         saveState(true);
         if (isCloudAdmin()) {
           extras.forEach(x => {
-            cloudSafeRun(window.MillCloud.updateBillStatus(x), 'ઓટો-ક્યૂ સુધારો Cloud ભૂલ');
+            cloudSafeRun(window.MillCloud.updateBillStatus(x, getBillPayStatus(x).effectivePaid), 'ઓટો-ક્યૂ સુધારો Cloud ભૂલ');
           });
         }
         if (!silentIfNone && extras.length > 0) {
@@ -1784,7 +1784,7 @@
         b.updatedAt = nowISO();
         saveState(true);
         if (isCloudAdmin()) {
-          cloudSafeRun(window.MillCloud.updateBillStatus(b), 'હોલ્ડ Cloud અપડેટ ભૂલ');
+          cloudSafeRun(window.MillCloud.updateBillStatus(b, getBillPayStatus(b).effectivePaid), 'હોલ્ડ Cloud અપડેટ ભૂલ');
         }
         renderHeader();
         if (adminTab === 'tracker') renderAdminOrders();
@@ -2731,7 +2731,7 @@
         trackedQuery = String(billNumber);
         saveState(true);
         if (isCloudAdmin()) {
-          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, isEdit ? null : state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers)), isEdit ? 'બિલ સુધારો Cloud ભૂલ' : 'બિલ Cloud સેવ ભૂલ');
+          cloudSafeRun(window.MillCloud.saveBill(bill, createdCustomerForCloud, settledPaymentObj, isEdit ? null : state.nextBillNumber, window.MillCloud.computeTopCustomers(state.bills, state.customers), getBillPayStatus(bill).effectivePaid), isEdit ? 'બિલ સુધારો Cloud ભૂલ' : 'બિલ Cloud સેવ ભૂલ');
         }
         resetBillForm();
         if (demotedOnSave.length > 0) {
@@ -2791,9 +2791,9 @@
 
         saveState(true);
         if (isCloudAdmin()) {
-          cloudSafeRun(window.MillCloud.updateBillStatus(b), 'સ્ટેટસ Cloud અપડેટ ભૂલ');
+          cloudSafeRun(window.MillCloud.updateBillStatus(b, getBillPayStatus(b).effectivePaid), 'સ્ટેટસ Cloud અપડેટ ભૂલ');
           if (promotedBill) {
-            cloudSafeRun(window.MillCloud.updateBillStatus(promotedBill), 'ઓટો-ક્યૂ Cloud અપડેટ ભૂલ');
+            cloudSafeRun(window.MillCloud.updateBillStatus(promotedBill, getBillPayStatus(promotedBill).effectivePaid), 'ઓટો-ક્યૂ Cloud અપડેટ ભૂલ');
           }
         }
         renderHeader();
@@ -4308,7 +4308,7 @@
             b.paidOnBill = round2(round2(b.paidOnBill) + payAmt);
             b.paymentMode = getBillPayStatus(b).due <= 0.01 ? (mode.includes('UPI') ? 'online' : 'cash') : 'partial';
             b.updatedAt = nowISO();
-            if (isCloudAdmin()) cloudSafeRun(window.MillCloud.updateBillPayment(b), 'પેમેન્ટ Cloud ભૂલ');
+            if (isCloudAdmin()) cloudSafeRun(window.MillCloud.updateBillPayment(b, getBillPayStatus(b).effectivePaid), 'પેમેન્ટ Cloud ભૂલ');
             showToast('બિલ #' + b.billNumber + ' માં ' + formatINR(payAmt) + ' જમા થયા');
           } else if (cid) {
             const payAmt = Math.min(amt, getCustomerStats(cid).balance);
