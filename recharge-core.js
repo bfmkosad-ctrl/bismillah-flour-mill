@@ -26,11 +26,13 @@
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     shopOpen: true,
     soundOn: true,
+    planPackVer: 1,
     plans: {
       Jio: [
         { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'j2', amount: 299, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'j3', amount: 349, validity: '28 દિવસ', desc: '2GB/દિવસ + 5G અનલિમિટેડ', cat: 'popular' },
+        { id: 'j399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
         { id: 'j4', amount: 666, validity: '70 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'j5', amount: 19, validity: '1 દિવસ', desc: '1GB ડેટા એડ-ઓન', cat: 'data' },
         { id: 'j6', amount: 29, validity: '2 દિવસ', desc: '2GB ડેટા એડ-ઓન', cat: 'data' }
@@ -39,6 +41,7 @@
         { id: 'a1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
         { id: 'a2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'a3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+        { id: 'a399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
         { id: 'a4', amount: 579, validity: '56 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'a5', amount: 22, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' },
         { id: 'a6', amount: 33, validity: '1 દિવસ', desc: '2GB ડેટા પેક', cat: 'data' }
@@ -47,9 +50,16 @@
         { id: 'v1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
         { id: 'v2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
         { id: 'v3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + નાઇટ ફ્રી', cat: 'popular' },
+        { id: 'v399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ ડેટા + 100 SMS/દિવસ + JioHotstar', cat: 'popular' },
         { id: 'v4', amount: 23, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' }
       ]
     }
+  };
+
+  const PLAN_PACK_399 = {
+    Jio: { id: 'j399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
+    Airtel: { id: 'a399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
+    Vi: { id: 'v399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ ડેટા + 100 SMS/દિવસ + JioHotstar', cat: 'popular' }
   };
 
   /* ---------------- Pure-JS ISO 18004 QR Code Generator (Byte mode, EC L, Versions 1..10) ---------------- */
@@ -365,6 +375,7 @@
 
   function normalizeConfig(data) {
     const d = data && typeof data === 'object' ? data : {};
+    const savedPackVer = Math.max(0, Math.round(Number(d.planPackVer) || 0));
     const plans = {};
     VALID_OPERATORS.forEach((op) => {
       const list = d.plans && Array.isArray(d.plans[op]) ? d.plans[op] : DEFAULT_CONFIG.plans[op];
@@ -375,11 +386,17 @@
         desc: String(p.desc || '').slice(0, 80),
         cat: p.cat === 'data' ? 'data' : 'popular'
       })).filter((p) => p.amount >= 1);
+      // One-time auto-add of ₹399 plans for existing saved configs that predate planPackVer 1
+      if (savedPackVer < 1 && PLAN_PACK_399[op] && !plans[op].some((p) => p.amount === 399)) {
+        plans[op].push(Object.assign({}, PLAN_PACK_399[op]));
+        plans[op].sort((a, b) => a.amount - b.amount);
+      }
     });
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       shopOpen: d.shopOpen !== false,
       soundOn: d.soundOn !== false,
+      planPackVer: Math.max(1, savedPackVer),
       plans
     };
   }
@@ -507,6 +524,7 @@
       shopName: clean.shopName,
       shopOpen: clean.shopOpen,
       soundOn: clean.soundOn,
+      planPackVer: clean.planPackVer,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
     });
