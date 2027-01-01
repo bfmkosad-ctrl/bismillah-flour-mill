@@ -90,14 +90,26 @@
     }
     .hint { font-size: 0.76rem; color: var(--muted); margin: 6px 0 0; }
 
-    .ops-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ops-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 430px) { .ops-grid { grid-template-columns: repeat(4, 1fr); } }
     .op-btn {
       border: 2px solid var(--border); background: var(--surface); color: var(--text);
-      border-radius: 13px; padding: 11px 8px; font-size: 0.92rem; font-weight: 800;
-      display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; transition: all .15s;
+      border-radius: 13px; padding: 11px 6px; font-size: 0.88rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: all .15s;
+      white-space: nowrap;
     }
     .op-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
-    .dot { width: 11px; height: 11px; border-radius: 99px; flex-shrink: 0; }
+    .op-btn[data-op="Redeem"].active { border-color: #0f9d58; background: #ecfdf5; color: #047857; }
+    .dot { width: 10px; height: 10px; border-radius: 99px; flex-shrink: 0; }
+    .redeem-box {
+      margin-top: 12px; padding: 14px; border-radius: 14px; text-align: center;
+      background: #ecfdf5; border: 2px dashed #0f9d58; display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
+    .redeem-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.25rem; font-weight: 900;
+      letter-spacing: 1.5px; color: #065f46; background: #ffffff; border: 1.5px solid #a7f3d0;
+      border-radius: 10px; padding: 10px 14px; word-break: break-all; user-select: all; width: 100%;
+    }
 
     .cat-bar { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; margin-bottom: 10px; }
     .cat-btn {
@@ -399,10 +411,15 @@
       };
 
       const OPS = [
-        { id: 'Jio', color: '#0a66c2' },
-        { id: 'Airtel', color: '#dc2626' },
-        { id: 'Vi', color: '#eab308' }
+        { id: 'Jio', label: 'Jio', color: '#0a66c2' },
+        { id: 'Airtel', label: 'Airtel', color: '#dc2626' },
+        { id: 'Vi', label: 'Vi', color: '#eab308' },
+        { id: 'Redeem', label: '🎁 Play', color: '#0f9d58' }
       ];
+      function opDisplayName(op) {
+        if (op === 'Redeem') return lang === 'gu' ? 'Google Play રિડીમ કોડ' : 'Google Play रिडीम कोड';
+        return op;
+      }
 
       let lang = 'gu';
       try { if (localStorage.getItem(LANG_KEY) === 'hi') lang = 'hi'; } catch (e) {}
@@ -444,7 +461,7 @@
       function getSelectedPlan() {
         if (selectedCat === 'custom') {
           const amt = Math.round(Number(customAmt) || 0);
-          return (amt >= 10 && amt <= 5000) ? { amount: amt, desc: t('customText') } : null;
+          return (amt >= 10 && amt <= 5000) ? { amount: amt, desc: selectedOp === 'Redeem' ? opDisplayName('Redeem') : t('customText') } : null;
         }
         const list = (config.plans && config.plans[selectedOp]) || [];
         const p = list.find((it) => it.id === selectedPlanId);
@@ -462,10 +479,17 @@
           b.classList.toggle('active', b.dataset.lang === lang);
         });
 
+        const isRedeem = selectedOp === 'Redeem';
+        if (isRedeem && selectedCat === 'data') selectedCat = 'popular';
+
         $('lbl-step1').textContent = t('step1');
-        $('phone-hint').textContent = t('phoneHint');
-        $('lbl-step2').textContent = t('step2');
-        $('lbl-step3').textContent = t('step3');
+        $('phone-hint').textContent = isRedeem
+          ? (lang === 'gu' ? 'કોડ આ ટોકન પેજ પર સીધો દેખાશે — તમારો નંબર ગુપ્ત રહે છે.' : 'कोड इसी टोकन पेज पर सीधा दिखेगा — आपका नंबर गुप्त रहता है।')
+          : t('phoneHint');
+        $('lbl-step2').textContent = lang === 'gu' ? '2. સિમ અથવા Google Play પસંદ કરો' : '2. सिम या Google Play चुनें';
+        $('lbl-step3').textContent = isRedeem
+          ? (lang === 'gu' ? '3. રિડીમ કોડની રકમ પસંદ કરો' : '3. रिडीम कोड की रकम चुनें')
+          : t('step3');
         $('lbl-step4').textContent = t('step4');
         $('lbl-custom').textContent = t('customLbl');
         $('lbl-cash-pin').textContent = t('pinLbl');
@@ -475,13 +499,18 @@
 
         $('ops-grid').innerHTML = OPS.map((op) =>
           '<button type="button" class="op-btn ' + (selectedOp === op.id ? 'active' : '') + '" data-op="' + op.id + '">' +
-          '<span class="dot" style="background:' + op.color + '"></span>' + op.id + '</button>'
+          (op.id === 'Redeem' ? '' : '<span class="dot" style="background:' + op.color + '"></span>') + op.label + '</button>'
         ).join('');
 
-        const cats = { popular: t('catPopular'), data: t('catData'), custom: t('catCustom') };
+        const cats = {
+          popular: isRedeem ? (lang === 'gu' ? '🎁 કોડ રકમ' : '🎁 कोड रकम') : t('catPopular'),
+          data: t('catData'),
+          custom: t('catCustom')
+        };
         document.querySelectorAll('.cat-btn').forEach((b) => {
           b.textContent = cats[b.dataset.cat];
           b.classList.toggle('active', b.dataset.cat === selectedCat);
+          b.classList.toggle('hidden', isRedeem && b.dataset.cat === 'data');
         });
 
         const isCustom = selectedCat === 'custom';
@@ -511,7 +540,7 @@
           $('sum-val').textContent = t('sumEmpty');
           return;
         }
-        $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
+        $('sum-val').textContent = (selectedOp === 'Redeem' ? '🎁 Play Code' : selectedOp) + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
       }
 
       function renderActiveCard() {
@@ -544,26 +573,45 @@
         if (closedCard) closedCard.classList.add('hidden');
         $('form-card').classList.add('hidden');
 
+        const isRedeemOrder = activeOrder.operator === 'Redeem';
         const st = activeOrder.status || 'pending';
         const isDone = st === 'done';
         const isCancel = st === 'cancelled';
         const isProc = st === 'processing';
         const stClass = isDone ? 'st-done' : isCancel ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
         const stIcon = isDone ? '✅' : isCancel ? '❌' : isProc ? '⚡' : '🕒';
-        const stText = isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending');
+        const stText = isRedeemOrder
+          ? (isDone
+              ? (lang === 'gu' ? 'તમારો Google Play રિડીમ કોડ તૈયાર છે!' : 'आपका Google Play रिडीम कोड तैयार है!')
+              : isCancel
+                ? t('stCancelled')
+                : isProc
+                  ? (lang === 'gu' ? 'દુકાનદાર રિડીમ કોડ તૈયાર કરી રહ્યા છે...' : 'दुकानदार रिडीम कोड तैयार कर रहे हैं...')
+                  : (lang === 'gu' ? 'રિક્વેસ્ટ મોકલાઈ — દુકાનદાર કોડ મોકલશે' : 'रिक्वेस्ट भेजी गई — दुकानदार कोड भेजेंगे'))
+          : (isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending'));
+
+        const redeemHtml = (isRedeemOrder && activeOrder.redeemCode)
+          ? '<div class="redeem-box">' +
+              '<div style="font-size:0.8rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '🎁 તમારો Google Play રિડીમ કોડ' : '🎁 आपका Google Play रिडीम कोड') + '</div>' +
+              '<div class="redeem-code">' + esc(activeOrder.redeemCode) + '</div>' +
+              '<button type="button" class="btn-primary" style="background:#0f9d58;" data-copy-redeem="' + esc(activeOrder.redeemCode) + '">' + (lang === 'gu' ? '📋 કોડ કોપી કરો' : '📋 कोड कॉपी करें') + '</button>' +
+              '<div style="font-size:0.74rem;color:#065f46;font-weight:700;">' + (lang === 'gu' ? 'Play Store → Payments & Subscriptions → Redeem code માં પેસ્ટ કરો.' : 'Play Store → Payments & Subscriptions → Redeem code में पेस्ट करें।') + '</div>' +
+            '</div>'
+          : '';
 
         card.innerHTML =
           '<div class="token-hdr">' +
             '<div>' +
               '<div style="font-size:0.76rem;color:var(--muted);font-weight:700;">' + esc(t('tokenLbl')) + '</div>' +
               '<div class="token-num">' + esc(activeOrder.token) + '</div>' +
-              '<div style="font-size:0.88rem;font-weight:700;margin-top:4px;">' + esc(activeOrder.operator) + ' • ₹' + esc(activeOrder.amount) + '</div>' +
-              (activeOrder.planDesc ? '<div style="font-size:0.78rem;color:var(--muted);">' + esc(activeOrder.planDesc) + '</div>' : '') +
+              '<div style="font-size:0.88rem;font-weight:700;margin-top:4px;">' + esc(isRedeemOrder ? ('🎁 ' + opDisplayName('Redeem')) : activeOrder.operator) + ' • ₹' + esc(activeOrder.amount) + '</div>' +
+              (activeOrder.planDesc && !isRedeemOrder ? '<div style="font-size:0.78rem;color:var(--muted);">' + esc(activeOrder.planDesc) + '</div>' : '') +
               '<div style="font-size:0.76rem;color:var(--warn);font-weight:700;margin-top:4px;">' + (lang === 'gu' ? '💵 દુકાન પર રોકડા પેમેન્ટ' : '💵 दुकान पर कैश पेमेंट') + '</div>' +
             '</div>' +
             '<button type="button" id="btn-new-req" class="btn-outline">' + esc(t('newBtn')) + '</button>' +
           '</div>' +
           '<div class="status-line ' + stClass + '"><span>' + stIcon + '</span><span>' + esc(stText) + '</span></div>' +
+          redeemHtml +
           (!isCancel ?
             '<div class="steps-row">' +
               '<div class="step-pill on">1. ' + esc(t('s1')) + ' ✓</div>' +
@@ -578,6 +626,7 @@
         statusUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
           if (doc && activeOrder && activeOrder.token === token) {
             activeOrder.status = doc.status;
+            if (doc.redeemCode) activeOrder.redeemCode = doc.redeemCode;
             saveActive(activeOrder);
             renderActiveCard();
           }
@@ -585,6 +634,26 @@
       }
 
       document.addEventListener('click', (e) => {
+        const copyRedeemBtn = e.target.closest('[data-copy-redeem]');
+        if (copyRedeemBtn) {
+          const val = copyRedeemBtn.dataset.copyRedeem || '';
+          if (val) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(val).catch(() => {});
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = val;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (err) {}
+              document.body.removeChild(ta);
+            }
+            toast(lang === 'gu' ? 'રિડીમ કોડ કોપી થઈ ગયો! ✓' : 'रिडीम कोड कॉपी हो गया! ✓');
+          }
+          return;
+        }
         const lb = e.target.closest('[data-lang]');
         if (lb) {
           lang = lb.dataset.lang;
@@ -595,6 +664,7 @@
         const ob = e.target.closest('[data-op]');
         if (ob) {
           selectedOp = ob.dataset.op;
+          if (selectedOp === 'Redeem' && selectedCat === 'data') selectedCat = 'popular';
           const first = ((config.plans && config.plans[selectedOp]) || []).find((p) => p.cat === selectedCat);
           selectedPlanId = first ? first.id : '';
           render();

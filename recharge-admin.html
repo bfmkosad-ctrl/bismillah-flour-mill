@@ -269,6 +269,7 @@
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.86rem;font-weight:600;">
             <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-sound" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-sound"></span></label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-voice" type="checkbox" style="width:16px;height:16px;accent-color:#0f9d58;" /> <span id="set-l-voice"></span></label>
           </div>
           <div><button id="btn-save-cfg" type="button" class="btn btn-primary"></button></div>
         </div>
@@ -442,7 +443,7 @@
         }
       };
 
-      const OP_COLORS = { Jio: '#0a66c2', Airtel: '#dc2626', Vi: '#eab308' };
+      const OP_COLORS = { Jio: '#0a66c2', Airtel: '#dc2626', Vi: '#eab308', Redeem: '#0f9d58' };
       const CUSTOMER_URL = new URL('./recharge.html', location.href).href;
       const ADMIN_URL = new URL('./recharge-admin.html', location.href).href;
 
@@ -454,6 +455,7 @@
       let editOp = 'Jio';
       let config = window.RechargeCore.normalizeConfig(null);
       let requests = [];
+      let redeemDrafts = {};
       let adminUnsub = null;
       let cfgUnsub = null;
       let seenReqIds = new Set();
@@ -532,6 +534,7 @@
           clearInterval(ringInterval);
           ringInterval = null;
         }
+        if (typeof stopSpeechAlert === 'function') stopSpeechAlert();
         ringCount = 0;
         const bar = $('top-alert-bar');
         if (bar) bar.classList.add('hidden');
@@ -561,7 +564,53 @@
         try { new Notification(title, opts); } catch (e) {}
       }
 
-      function startLoudAlarm(title, detail, kind, tag, forceSound) {
+      let speakTimer = null;
+      function stopSpeechAlert() {
+        if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+        try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      }
+
+      function pickSpeechVoice(targetLangPrefix) {
+        try {
+          const voices = window.speechSynthesis.getVoices() || [];
+          return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(targetLangPrefix)) ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('hi')) ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en-in')) ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+            null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function speakRequestAlert(req, forceVoice) {
+        if (!forceVoice && config.voiceOn === false) return;
+        if (!('speechSynthesis' in window) || !req) return;
+        try {
+          const isRedeem = req.operator === 'Redeem';
+          const amt = Math.round(Number(req.amount) || 0);
+          const last4 = String(req.phone || '').replace(/\D/g, '').slice(-4).split('').join(' ');
+          const voice = pickSpeechVoice(lang === 'gu' ? 'gu' : 'hi');
+          const useGu = lang === 'gu' && voice && voice.lang.toLowerCase().startsWith('gu');
+          const say = useGu
+            ? (isRedeem
+                ? ('નવો ગૂગલ પ્લે રિડીમ કોડ. ' + amt + ' રૂપિયા.' + (last4 ? ' છેલ્લા અંક ' + last4 : ''))
+                : ('નવું રિચાર્જ. ' + req.operator + '. ' + amt + ' રૂપિયા.' + (last4 ? ' છેલ્લા અંક ' + last4 : '')))
+            : (isRedeem
+                ? ('नया गूगल प्ले रिडीम कोड। ' + amt + ' रुपये।' + (last4 ? ' आखिरी अंक ' + last4 : ''))
+                : ('नया रिचार्ज। ' + req.operator + '। ' + amt + ' रुपये।' + (last4 ? ' आखिरी अंक ' + last4 : '')));
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(say);
+          u.lang = voice ? voice.lang : 'hi-IN';
+          if (voice) u.voice = voice;
+          u.rate = 0.95;
+          u.pitch = 1;
+          u.volume = 1;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      function startLoudAlarm(title, detail, kind, tag, forceSound, speechReq) {
         const bar = $('top-alert-bar');
         if (bar) {
           $('top-alert-title').textContent = title;
@@ -574,6 +623,7 @@
         showOsNotification(title, detail, tag);
 
         if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
+        stopSpeechAlert();
         ringCount = 0;
         if (forceSound || config.soundOn) {
           playLoudRingOnce(Boolean(forceSound));
@@ -586,7 +636,13 @@
             }
             ringCount++;
             playLoudRingOnce(Boolean(forceSound));
-          }, 2600);
+            if (speechReq && (ringCount === 3 || ringCount === 5)) {
+              speakRequestAlert(speechReq, Boolean(forceSound));
+            }
+          }, 3000);
+        }
+        if (speechReq && (forceSound || config.voiceOn !== false)) {
+          speakTimer = setTimeout(() => { speakRequestAlert(speechReq, Boolean(forceSound)); }, 950);
         }
       }
 
@@ -596,8 +652,8 @@
         const canAsk = ('Notification' in window) && Notification.permission === 'default';
         bar.classList.toggle('hidden', !canAsk);
         $('notif-enable-text').textContent = lang === 'gu'
-          ? '🔔 નવી રિક્વેસ્ટ પર લાઉડ રિંગ અને ઉપર નોટિફિકેશન ચાલુ કરો.'
-          : '🔔 नई रिक्वेस्ट पर लाउड रिंग और ऊपर नोटिफिकेशन चालू करें।';
+          ? '🔔 નવી રિક્વેસ્ટ પર લાઉડ રિંગ અને બોલતું અલર્ટ ચાલુ કરો.'
+          : '🔔 नई रिक्वेस्ट पर लाउड रिंग और बोलने वाला अलर्ट चालू करें।';
         $('btn-enable-notif').textContent = lang === 'gu' ? 'ચાલુ કરો' : 'चालू करें';
       }
 
@@ -608,11 +664,12 @@
         }
         syncNotifBanner();
         startLoudAlarm(
-          lang === 'gu' ? '🔔 રિંગ અને નોટિફિકેશન ટેસ્ટ!' : '🔔 रिंग और नोटिफिकेशन टेस्ट!',
-          lang === 'gu' ? 'R-1001 • Jio • ₹299 — નવી રિક્વેસ્ટ આ રીતે વાગશે' : 'R-1001 • Jio • ₹299 — नई रिक्वेस्ट ऐसे बजेगी',
+          lang === 'gu' ? '🔔 રિંગ અને બોલતું અલર્ટ ટેસ્ટ!' : '🔔 रिंग और बोलने वाला अलर्ट टेस्ट!',
+          lang === 'gu' ? 'R-1001 • Jio • ₹299 — નવી રિક્વેસ્ટ આ રીતે બોલશે' : 'R-1001 • Jio • ₹299 — नई रिक्वेस्ट ऐसे बोलेगी',
           'req',
           'bfm-rech-test',
-          true
+          true,
+          { operator: 'Jio', amount: 299, phone: '9876543210' }
         );
       }
 
@@ -676,6 +733,11 @@
         $('pin-card-sub').textContent = t('pinCardSub');
         $('btn-rotate-pin').textContent = t('btnRotatePin');
         $('set-l-sound').textContent = t('setLSound');
+        if ($('set-l-voice')) {
+          $('set-l-voice').textContent = lang === 'gu'
+            ? '🔊 નવી રિક્વેસ્ટ આવે ત્યારે રકમ બોલીને બતાવો'
+            : '🔊 नई रिक्वेस्ट आने पर रकम बोलकर बताएं';
+        }
         $('btn-save-cfg').textContent = t('btnSave');
         $('set-h2').textContent = t('setH2');
         $('lbl-np-amt').textContent = t('npAmt');
@@ -773,13 +835,46 @@
                 ? '<span class="st-pill st-processing">' + esc(t('statusProc')) + '</span>'
                 : '<span class="st-pill st-pending">' + esc(t('statusPending')) + '</span>';
 
+          const isRedeem = r.operator === 'Redeem';
+          const opLabel = isRedeem ? (lang === 'gu' ? '🎁 Google Play' : '🎁 Google Play') : esc(r.operator);
           const payText = lang === 'gu' ? '💵 રોકડા (કાઉન્ટર પર લઈને જ કરો)' : '💵 Cash (काउंटर पर लेकर ही करें)';
           const canAct = r.status === 'pending' || r.status === 'processing';
-          return '<div class="req-card">' +
+          const cashHighlight = canAct
+            ? '<div style="display:inline-flex;align-items:center;gap:4px;background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b;border-radius:10px;padding:4px 10px;font-size:1.15rem;font-weight:900;font-variant-numeric:tabular-nums;">💵 ₹' + esc(r.amount) + '</div>'
+            : '<div class="amt-big">₹' + esc(r.amount) + '</div>';
+
+          const redeemDraft = redeemDrafts[r.token] || '';
+          const redeemWaUrl = r.redeemCode
+            ? ('https://wa.me/91' + encodeURIComponent(rPhone) + '?text=' + encodeURIComponent((lang === 'gu' ? 'તમારો Google Play રિડીમ કોડ (₹' + r.amount + '):\n' : 'आपका Google Play रिडीम कोड (₹' + r.amount + '):\n') + r.redeemCode))
+            : '#';
+          const redeemPanel = isRedeem
+            ? (r.redeemCode
+                ? '<div style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:9px 11px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
+                    '<div style="min-width:0;">' +
+                      '<div style="font-size:0.7rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '✅ મોકલેલો રિડીમ કોડ' : '✅ भेजा गया रिडीम कोड') + '</div>' +
+                      '<div style="font-family:monospace;font-size:1rem;font-weight:900;color:#065f46;word-break:break-all;letter-spacing:1px;">' + esc(r.redeemCode) + '</div>' +
+                    '</div>' +
+                    '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                      '<button type="button" class="btn btn-outline" data-copy="' + esc(r.redeemCode) + '">' + esc(t('copy')) + '</button>' +
+                      (rPhone.length === 10 ? '<a class="btn btn-ok" href="' + esc(redeemWaUrl) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') +
+                    '</div>' +
+                  '</div>'
+                : (canAct
+                    ? '<div style="background:#f0fdf4;border:1.5px dashed #16a34a;border-radius:12px;padding:10px 11px;display:flex;flex-direction:column;gap:7px;">' +
+                        '<div style="font-size:0.74rem;font-weight:800;color:#15803d;">' + (lang === 'gu' ? '🎁 Google Play રિડીમ કોડ પેસ્ટ કરો (રોકડા લીધા પછી જ મોકલો)' : '🎁 Google Play रिडीम कोड पेस्ट करें (कैश लेने के बाद ही भेजें)') + '</div>' +
+                        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                          '<input type="text" class="input" data-redeem-inp="' + esc(r.token) + '" value="' + esc(redeemDraft) + '" placeholder="ABCD-EFGH-IJKL-MNOP" maxlength="40" style="flex:1;min-width:170px;font-family:monospace;font-weight:800;text-transform:uppercase;background:#fff;" />' +
+                          '<button type="button" class="btn btn-ok" style="background:#0f9d58;white-space:nowrap;" data-send-redeem="' + esc(r.token) + '">' + (lang === 'gu' ? '✅ કોડ મોકલો' : '✅ कोड भेजें') + '</button>' +
+                        '</div>' +
+                      '</div>'
+                    : ''))
+            : '';
+
+          return '<div class="req-card"' + (isRedeem && canAct ? ' style="border:2px solid #0f9d58;"' : '') + '>' +
             '<div class="req-top">' +
               '<div class="req-badges">' +
                 '<span class="tok">' + esc(r.token) + '</span>' +
-                '<span class="op-pill"><span class="dot" style="background:' + (OP_COLORS[r.operator] || '#64748b') + '"></span>' + esc(r.operator) + '</span>' +
+                '<span class="op-pill"><span class="dot" style="background:' + (OP_COLORS[r.operator] || '#64748b') + '"></span>' + opLabel + '</span>' +
                 stHtml +
                 limitBadge +
               '</div>' +
@@ -790,16 +885,17 @@
                 '<span class="phone-big">' + esc(r.phone) + '</span>' +
                 '<button type="button" class="btn btn-outline" data-copy="' + esc(r.phone) + '">' + esc(t('copy')) + '</button>' +
               '</div>' +
-              '<div>' +
-                '<div class="amt-big">₹' + esc(r.amount) + '</div>' +
-                (cleanDesc ? '<div style="font-size:0.75rem;color:var(--muted);text-align:right;">' + esc(cleanDesc) + '</div>' : '') +
+              '<div style="text-align:right;">' +
+                cashHighlight +
+                (cleanDesc ? '<div style="font-size:0.75rem;color:var(--muted);text-align:right;margin-top:2px;">' + esc(cleanDesc) + '</div>' : '') +
               '</div>' +
             '</div>' +
+            redeemPanel +
             '<div class="req-foot">' +
               '<span style="font-size:0.8rem;font-weight:700;color:var(--muted);">' + payText + '</span>' +
               '<div class="btn-row">' +
                 (canAct && r.status === 'pending' ? '<button type="button" class="btn btn-blue" data-st="processing" data-tok="' + esc(r.token) + '">' + esc(t('btnProc')) + '</button>' : '') +
-                (canAct ? '<button type="button" class="btn btn-ok" data-st="done" data-tok="' + esc(r.token) + '">' + esc(t('btnDone')) + '</button>' : '') +
+                (canAct && !isRedeem ? '<button type="button" class="btn btn-ok" data-st="done" data-tok="' + esc(r.token) + '">' + esc(t('btnDone')) + '</button>' : '') +
                 (canAct ? '<button type="button" class="btn btn-danger" data-st="cancelled" data-tok="' + esc(r.token) + '">' + esc(t('btnCancel')) + '</button>' : '') +
                 '<button type="button" class="btn btn-outline" data-del-req="' + esc(r.token) + '">' + esc(t('btnDel')) + '</button>' +
               '</div>' +
@@ -811,12 +907,13 @@
       function renderSettingsForm() {
         $('set-name').value = config.shopName;
         $('set-sound').checked = config.soundOn !== false;
+        if ($('set-voice')) $('set-voice').checked = config.voiceOn !== false;
         renderPlansEditor();
       }
 
       function renderPlansEditor() {
         $('edit-ops').innerHTML = window.RechargeCore.VALID_OPERATORS.map((op) =>
-          '<button type="button" class="chip ' + (editOp === op ? 'active' : '') + '" data-edit-op="' + op + '">' + op + '</button>'
+          '<button type="button" class="chip ' + (editOp === op ? 'active' : '') + '" data-edit-op="' + op + '">' + (op === 'Redeem' ? '🎁 Play' : op) + '</button>'
         ).join('');
         const list = (config.plans && config.plans[editOp]) || [];
         $('plans-list').innerHTML = list.map((p) =>
@@ -854,14 +951,19 @@
             firstLoadDone = true;
             if (fresh.length) {
               const latest = fresh[0];
+              const isRedeem = latest.operator === 'Redeem';
+              const opTxt = isRedeem ? 'Google Play' : latest.operator;
               const payLabel = lang === 'gu' ? 'રોકડા' : 'Cash';
-              const detail = latest.token + ' • ' + latest.operator + ' • ' + latest.phone + ' • ₹' + latest.amount + ' (' + payLabel + ')';
+              const detail = latest.token + ' • ' + opTxt + ' • ' + latest.phone + ' • ₹' + latest.amount + ' (' + payLabel + ')';
               startLoudAlarm(
-                lang === 'gu' ? '🔔 નવી રિચાર્જ રિક્વેસ્ટ!' : '🔔 नई रिचार्ज रिक्वेस्ट!',
+                isRedeem
+                  ? (lang === 'gu' ? '🎁 નવો રિડીમ કોડ રિક્વેસ્ટ!' : '🎁 नया रिडीम कोड रिक्वेस्ट!')
+                  : (lang === 'gu' ? '🔔 નવી રિચાર્જ રિક્વેસ્ટ!' : '🔔 नई रिचार्ज रिक्वेस्ट!'),
                 detail,
                 'req',
                 'bfm-req-' + latest.token,
-                false
+                false,
+                latest
               );
             }
             renderQueue();
@@ -945,6 +1047,37 @@
           return;
         }
 
+        const sendRedeemBtn = e.target.closest('[data-send-redeem]');
+        if (sendRedeemBtn) {
+          const tok = sendRedeemBtn.dataset.sendRedeem;
+          const inp = document.querySelector('[data-redeem-inp="' + tok + '"]');
+          const rawCode = inp ? inp.value : (redeemDrafts[tok] || '');
+          const cleanPreview = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9\- ]/g, '').replace(/\s+/g, ' ');
+          if (!cleanPreview || cleanPreview.length < 4) {
+            toast(lang === 'gu' ? 'કૃપા કરીને સાચો Google Play રિડીમ કોડ પેસ્ટ કરો.' : 'कृपया सही Google Play रिडीम कोड पेस्ट करें।');
+            if (inp) inp.focus();
+            return;
+          }
+          const req = requests.find((x) => x.token === tok);
+          const ok = confirm(
+            lang === 'gu'
+              ? ('શું ₹' + (req ? req.amount : '') + ' રોકડા મળી ગયા છે?\n\nકોડ: ' + cleanPreview + '\n\n(મોકલ્યા પછી રિડીમ કોડ પાછો નહીં થાય)')
+              : ('क्या ₹' + (req ? req.amount : '') + ' कैश मिल गया है?\n\nकोड: ' + cleanPreview + '\n\n(भेजने के बाद रिडीम कोड वापस नहीं होगा)')
+          );
+          if (!ok) return;
+          stopLoudAlarm();
+          sendRedeemBtn.disabled = true;
+          try {
+            await window.RechargeCore.sendRedeemCode(tok, cleanPreview);
+            delete redeemDrafts[tok];
+            toast(lang === 'gu' ? '✅ રિડીમ કોડ ગ્રાહકને મોકલાઈ ગયો!' : '✅ रिडीम कोड कस्टमर को भेज दिया गया!');
+          } catch (err) {
+            toast(t('rulesWarn'));
+            sendRedeemBtn.disabled = false;
+          }
+          return;
+        }
+
         const dbBtn = e.target.closest('[data-del-req]');
         if (dbBtn) {
           if (!confirm(t('delConfirm'))) return;
@@ -963,6 +1096,13 @@
           renderPlansEditor();
           try { await window.RechargeCore.saveConfig(config); toast(t('saved')); } catch (err) { toast(t('rulesWarn')); }
           return;
+        }
+      });
+
+      document.addEventListener('input', (e) => {
+        const ri = e.target.closest('[data-redeem-inp]');
+        if (ri) {
+          redeemDrafts[ri.dataset.redeemInp] = ri.value;
         }
       });
 
@@ -1016,6 +1156,7 @@
       async function persistAllSettings() {
         config.shopName = ($('set-name').value || '').trim() || config.shopName;
         config.soundOn = $('set-sound').checked;
+        config.voiceOn = $('set-voice') ? $('set-voice').checked : (config.voiceOn !== false);
         try {
           config = await window.RechargeCore.saveConfig(config);
           renderStatic();

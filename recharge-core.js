@@ -13,7 +13,7 @@
 
   const FIREBASE_SDK_VERSION = '13.5.1';
   const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
-  const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi'];
+  const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi', 'Redeem'];
   const VALID_PAY_METHODS = ['cash'];
 
   let initialized = false;
@@ -26,7 +26,8 @@
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     shopOpen: true,
     soundOn: true,
-    planPackVer: 1,
+    voiceOn: true,
+    planPackVer: 2,
     plans: {
       Jio: [
         { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
@@ -52,6 +53,16 @@
         { id: 'v3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + નાઇટ ફ્રી', cat: 'popular' },
         { id: 'v399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ ડેટા + 100 SMS/દિવસ + JioHotstar', cat: 'popular' },
         { id: 'v4', amount: 23, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' }
+      ],
+      Redeem: [
+        { id: 'g10', amount: 10, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g20', amount: 20, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g30', amount: 30, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g50', amount: 50, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g100', amount: 100, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g160', amount: 160, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g200', amount: 200, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+        { id: 'g500', amount: 500, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' }
       ]
     }
   };
@@ -396,7 +407,8 @@
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       shopOpen: d.shopOpen !== false,
       soundOn: d.soundOn !== false,
-      planPackVer: Math.max(1, savedPackVer),
+      voiceOn: d.voiceOn !== false,
+      planPackVer: Math.max(2, savedPackVer),
       plans
     };
   }
@@ -524,6 +536,7 @@
       shopName: clean.shopName,
       shopOpen: clean.shopOpen,
       soundOn: clean.soundOn,
+      voiceOn: clean.voiceOn,
       planPackVer: clean.planPackVer,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
@@ -641,6 +654,31 @@
     await batch.commit();
   }
 
+  async function sendRedeemCode(token, rawCode) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const cleanToken = String(token || '').trim();
+    const cleanCode = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9\- ]/g, '').replace(/\s+/g, ' ').slice(0, 40);
+    if (!cleanCode || cleanCode.length < 4) {
+      throw new Error('INVALID_REDEEM_CODE');
+    }
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.update(db.collection('publicRecharges').doc(cleanToken), {
+      redeemCode: cleanCode,
+      status: 'done',
+      updatedAt: nowIso
+    });
+    batch.update(db.collection('publicRechargeStatus').doc(cleanToken), {
+      redeemCode: cleanCode,
+      status: 'done',
+      updatedAt: nowIso
+    });
+    await batch.commit();
+    return cleanCode;
+  }
+
   async function deleteRequest(token) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
       throw new Error('Admin login required');
@@ -700,6 +738,7 @@
     watchOrderStatus,
     watchAdminData,
     updateStatus,
+    sendRedeemCode,
     deleteRequest,
     onAuthChanged,
     signIn,
