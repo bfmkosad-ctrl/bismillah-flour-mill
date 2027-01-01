@@ -579,19 +579,55 @@
         } catch (_) {}
       }
 
+      let cachedAlertVoices = [];
+      function refreshAlertVoices() {
+        try {
+          if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
+            const v = window.speechSynthesis.getVoices();
+            if (Array.isArray(v) && v.length) cachedAlertVoices = v;
+          }
+        } catch (_) {}
+      }
+      refreshAlertVoices();
+      try {
+        if (window.speechSynthesis) {
+          if (typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', refreshAlertVoices);
+          } else {
+            window.speechSynthesis.onvoiceschanged = refreshAlertVoices;
+          }
+        }
+      } catch (_) {}
+
       function pickAlertVoice() {
         try {
-          if (!window.speechSynthesis) return { voice: null, lang: 'gu-IN' };
-          const voices = window.speechSynthesis.getVoices() || [];
-          const gu = voices.find(v => /^gu(-|_|$)/i.test(v.lang || ''));
-          if (gu) return { voice: gu, lang: gu.lang || 'gu-IN' };
-          const hi = voices.find(v => /^hi(-|_|$)/i.test(v.lang || ''));
-          if (hi) return { voice: hi, lang: hi.lang || 'hi-IN' };
-          const enIn = voices.find(v => /^en-IN/i.test(v.lang || ''));
-          if (enIn) return { voice: enIn, lang: enIn.lang || 'en-IN' };
-          return { voice: voices[0] || null, lang: 'en-IN' };
+          if (!window.speechSynthesis) return { voice: null, lang: 'gu-IN', mode: 'gu' };
+          refreshAlertVoices();
+          const voices = cachedAlertVoices || [];
+          const normLang = (v) => String((v && v.lang) || '').replace(/_/g, '-').toLowerCase();
+          const normName = (v) => String((v && v.name) || '').toLowerCase();
+
+          // 1. Always prefer Gujarati (gu / gu-IN / "Gujarati")
+          const gu = voices.find(v => /^gu(-|$)/.test(normLang(v)) || normName(v).includes('gujarati') || normName(v).includes('ગુજરાતી'));
+          if (gu) {
+            return { voice: gu, lang: 'gu-IN', mode: 'gu' };
+          }
+
+          // 2. If voices haven't finished loading yet on Chrome, keep Gujarati (never force English!)
+          if (voices.length === 0) {
+            return { voice: null, lang: 'gu-IN', mode: 'gu' };
+          }
+
+          // 3. Fallback to Hindi only if Gujarati pack is genuinely absent on this phone
+          const hi = voices.find(v => /^hi(-|$)/.test(normLang(v)) || normName(v).includes('hindi') || normName(v).includes('हिंदी'));
+          if (hi) {
+            return { voice: hi, lang: 'hi-IN', mode: 'hi' };
+          }
+
+          // 4. Still request Gujarati (voice: null) so OS TTS can route to Gujarati if supported
+          return { voice: null, lang: 'gu-IN', mode: 'gu' };
         } catch (_) {
-          return { voice: null, lang: 'en-IN' };
+          return { voice: null, lang: 'gu-IN', mode: 'gu' };
         }
       }
 
