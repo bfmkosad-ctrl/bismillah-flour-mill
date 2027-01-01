@@ -2,7 +2,7 @@
   "id": "/bismillah-flour-mill/recharge-admin.html?app=recharge-admin-v2",
   "name": "બિસ્મિલ્લાહ રિચાર્જ એડમિન",
   "short_name": "રિચાર્જ એડમિન",
-  "description": "દુકાનદાર માટે લાઇવ મોબાઇલ રિચાર્જ રિક્વેસ્ટ, UPI વેરિફિકેશન અને પ્લાન મેનેજમેન્ટ એપ.",
+  "description": "દુકાનદાર માટે લાઇવ મોબાઇલ રિચાર્જ રિક્વેસ્ટ, કાઉન્ટર કોડ અને પ્લાન મેનેજમેન્ટ એપ.",
   "lang": "gu",
   "start_url": "./recharge-admin.html?app=recharge-admin-v2",
   "scope": "./recharge-admin.html",

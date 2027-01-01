@@ -131,15 +131,6 @@
       padding: 5px 10px; border-radius: 9px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
     }
 
-    .pay-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-    .pay-btn {
-      text-align: left; border: 2px solid var(--border); background: var(--surface);
-      border-radius: 13px; padding: 11px 12px; cursor: pointer; transition: all .15s;
-    }
-    .pay-btn.active { border-color: var(--primary); background: var(--primary-soft); }
-    .pay-title { font-size: 0.9rem; font-weight: 800; color: var(--text); }
-    .pay-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
-
     .text-input {
       width: 100%; border: 1.5px solid var(--border); border-radius: 11px; background: #fff;
       padding: 10px 12px; font-size: 0.92rem; outline: none;
@@ -158,10 +149,6 @@
     }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-ok {
-      border: none; border-radius: 12px; background: var(--ok); color: #fff;
-      font-size: 0.9rem; font-weight: 800; padding: 11px 14px; cursor: pointer; white-space: nowrap;
-    }
     .btn-outline {
       border: 1.5px solid var(--border); border-radius: 11px; background: #fff; color: var(--text);
       font-size: 0.8rem; font-weight: 700; padding: 7px 11px; cursor: pointer;
@@ -177,11 +164,6 @@
     .step-pill { text-align: center; font-size: 0.74rem; font-weight: 700; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
     .step-pill.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
     .step-pill.done { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
-
-    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-top: 12px; }
-    .qr-box { background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--border); display: inline-block; line-height: 0; }
-    .utr-row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-    .utr-row .text-input { flex: 1; min-width: 150px; }
 
     .status-line { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; margin-top: 12px; }
     .st-pending { background: var(--primary-soft); color: var(--primary); }
@@ -222,12 +204,6 @@
 
     <div id="conn-error" class="err-box hidden"></div>
 
-    <!-- Compact Last Paid Live Status Banner (shown on main page after clicking "I Paid") -->
-    <div id="last-paid-banner" class="ok-box hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <div id="last-paid-text" style="font-size:0.82rem;line-height:1.35;"></div>
-      <button id="btn-close-paid-banner" type="button" class="clear-btn" style="flex-shrink:0;">✕</button>
-    </div>
-
     <!-- Active Token / Live Status View -->
     <section id="active-card" class="card hidden"></section>
 
@@ -251,10 +227,8 @@
           <button id="btn-clear-phone" type="button" class="clear-btn hidden">✕</button>
         </div>
         <p id="phone-hint" class="hint"></p>
-        <div id="member-gate-msg" class="hidden" style="margin-top:8px;"></div>
       </div>
 
-      <div id="member-unlocked-steps" style="display:flex;flex-direction:column;gap:18px;">
       <div>
         <div id="lbl-step2" class="step-title"></div>
         <div id="ops-grid" class="ops-grid"></div>
@@ -287,53 +261,10 @@
 
       <div>
         <div id="lbl-step4" class="step-title"></div>
-        <div id="upi-member-box" class="hidden" style="margin-bottom:9px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:13px;padding:10px 12px;">
-          <div id="mem-input-wrap">
-            <label for="inp-member-phone" id="lbl-member-phone" style="font-size:0.78rem;font-weight:800;color:#5b21b6;display:block;margin-bottom:6px;"></label>
-            <div class="phone-box" style="border-color:#c4b5fd;padding:6px 10px;">
-              <span class="phone-prefix" style="font-size:0.9rem;">🔑</span>
-              <input id="inp-member-phone" class="phone-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••••••••" autocomplete="off" style="font-size:1.12rem;letter-spacing:3px;" />
-              <button id="btn-clear-member-phone" type="button" class="clear-btn hidden">✕</button>
-            </div>
-            <p id="member-phone-hint" class="hint" style="color:#6d28d9;margin-top:5px;"></p>
-          </div>
-          <div id="mem-verified-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;">
-            <span id="mem-verified-lbl" style="font-size:0.8rem;font-weight:800;color:#047857;">✅ UPI મેમ્બર સક્રિય</span>
-            <button id="btn-change-member" type="button" class="btn-outline" style="padding:4px 10px;font-size:0.74rem;background:#fff;border-color:#6ee7b7;color:#065f46;flex-shrink:0;">બદલો</button>
-          </div>
-        </div>
-        <div id="pay-grid" class="pay-grid"></div>
-        <div id="cash-pin-box" class="hidden" style="margin-top:8px;background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
-          <label for="inp-cash-pin" id="lbl-cash-pin" style="font-size:0.8rem;font-weight:800;color:var(--warn);display:block;margin-bottom:6px;"></label>
+        <div id="cash-pin-box" style="background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
+          <label for="inp-cash-pin" id="lbl-cash-pin" style="font-size:0.82rem;font-weight:800;color:var(--warn);display:block;margin-bottom:6px;"></label>
           <input id="inp-cash-pin" class="text-input" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000" style="font-size:1.45rem;font-weight:900;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums;" />
           <p id="cash-pin-hint" class="hint" style="color:var(--warn);margin-top:6px;"></p>
-        </div>
-        <!-- Inline UPI QR + Mandatory 4-digit UTR Gate (submit button stays hidden until 4 digits entered) -->
-        <div id="upi-inline-box" class="hidden" style="margin-top:10px;background:var(--primary-soft);border:1.5px solid #86efac;border-radius:14px;padding:13px;display:flex;flex-direction:column;gap:10px;">
-          <div id="upi-inline-need" class="warn-box hidden" style="text-align:center;"></div>
-          <div id="upi-inline-qr-area" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
-            <div id="upi-inline-disc" class="ok-box hidden" style="width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:0.8rem;"></div>
-            <div class="qr-box" id="upi-inline-qr"></div>
-            <div style="font-size:0.78rem;color:var(--muted);">
-              <span id="upi-inline-scan-lbl"></span><br>
-              <strong id="upi-inline-id" style="color:var(--text);font-family:monospace;"></strong>
-            </div>
-            <a id="upi-inline-open" class="btn-primary" href="#" style="width:100%;"></a>
-            <div style="display:flex;gap:8px;width:100%;">
-              <button id="btn-copy-upi-id" type="button" class="btn-outline" style="flex:1;padding:9px 8px;font-size:0.78rem;background:#fff;">📋 UPI ID કોપી</button>
-              <button id="btn-save-upi-qr" type="button" class="btn-outline" style="flex:1;padding:9px 8px;font-size:0.78rem;background:#fff;">📥 QR સેવ કરો</button>
-            </div>
-            <div id="upi-gpay-tip" style="font-size:0.72rem;color:#475569;font-weight:700;background:#ffffff;border:1px solid #bbf7d0;border-radius:9px;padding:6px 9px;width:100%;line-height:1.35;"></div>
-            <div style="font-size:0.74rem;color:var(--primary);font-weight:700;" id="upi-inline-step-hint"></div>
-            <div style="width:100%;border-top:1.5px dashed #86efac;padding-top:10px;text-align:left;">
-              <label for="inp-inline-utr" id="lbl-inline-utr" style="font-size:0.82rem;font-weight:800;color:var(--primary);display:block;margin-bottom:6px;"></label>
-              <input id="inp-inline-utr" class="text-input" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" style="font-size:1.5rem;font-weight:900;letter-spacing:10px;text-align:center;font-variant-numeric:tabular-nums;" />
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
-                <span id="inline-utr-hint" class="hint" style="margin:0;color:var(--primary);font-weight:700;"></span>
-                <span id="inline-utr-count" class="step-count">0/4</span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -344,9 +275,7 @@
           <span id="sum-lbl" style="font-size:0.78rem;color:var(--muted);font-weight:700;"></span>
           <strong id="sum-val" style="font-size:1rem;font-variant-numeric:tabular-nums;"></strong>
         </div>
-        <div id="sum-disc" class="hidden" style="font-size:0.8rem;font-weight:800;color:var(--ok);background:var(--ok-soft);border:1px solid #bbf7d0;border-radius:9px;padding:6px 10px;text-align:center;"></div>
         <button id="btn-submit" type="button" class="btn-primary"></button>
-      </div>
       </div>
     </main>
 
@@ -385,7 +314,6 @@
 
       const ACTIVE_KEY = 'bfm_recharge_active_v1';
       const LANG_KEY = 'bfm_recharge_lang_v2';
-      const CLAIMED_KEY = 'bfm_recharge_claimed_v1';
 
       const I18N = {
         hi: {
@@ -399,20 +327,15 @@
           catCustom: 'अन्य अमाउंट ₹',
           customLbl: 'जितने रुपये का रिचार्ज चाहिए लिखें (₹10–₹5000)',
           customText: 'कस्टम अमाउंट',
-          step4: '4. पेमेंट का तरीका चुनें',
-          payUpi: 'UPI (GPay / PhonePe / Paytm)',
-          payUpiSub: '₹0 शुल्क • सीधा QR व ऐप लिंक',
-          payUpiNoId: 'दुकानदार ने अभी UPI ID सेट नहीं की है',
-          payCash: 'कैश (काउंटर पर)',
-          payCashSub: '1-मिनट का काउंटर कोड ज़रूरी',
+          step4: '4. दुकान पर कैश पेमेंट (काउंटर कोड)',
           pinLbl: '🔐 दुकानदार से 4-अंक का काउंटर कोड पूछकर डालें',
-          pinHint: 'यह कोड हर 1 मिनट में बदल जाता है (सिर्फ दुकान पर खड़े ग्राहक के लिए)।',
+          pinHint: 'यह कोड हर 1 मिनट में बदल जाता है (सिर्फ़ दुकान पर खड़े ग्राहक के लिए)।',
           checkingPin: 'कोड चेक हो रहा है...',
           errPinFormat: 'कृपया सही 4-अंक का काउंटर कोड डालें।',
           errPinWrong: 'गलत कोड — कृपया दुकानदार के स्क्रीन पर दिख रहा ताज़ा कोड डालें।',
           errPinExpired: 'यह कोड बदल चुका है (1 मिनट पूरा) — नया कोड पूछकर फिर डालें।',
-          errPinMissing: 'अभी कैश कोड चालू नहीं है — दुकानदार से एडमिन ऐप खोलने कहें या UPI चुनें।',
-          errCashCd: 'कृपया अगली कैश रिक्वेस्ट से पहले 2 मिनट इंतज़ार करें (या UPI चुनें)।',
+          errPinMissing: 'अभी कैश कोड चालू नहीं है — दुकानदार से एडमिन ऐप खोलने कहें।',
+          errCashCd: 'कृपया अगली कैश रिक्वेस्ट से पहले 2 मिनट इंतज़ार करें।',
           sumLbl: 'आपकी रिक्वेस्ट',
           sumEmpty: 'नंबर और प्लान चुनें',
           submitBtn: 'रिक्वेस्ट भेजें →',
@@ -430,14 +353,7 @@
           s1: 'भेजी',
           s2: 'प्रोसेस',
           s3: 'हो गया',
-          upiOpen: 'UPI ऐप में खोलें',
-          upiScan: 'या किसी दूसरे फोन से यह QR स्कैन करें',
-          utrLbl: 'वैकल्पिक: UTR / ट्रांजैक्शन के आखिरी 4–6 अंक',
-          utrPh: 'जैसे: 482910',
-          btnPaid: 'मैंने पेमेंट कर दिया ✓',
-          paidSent: 'पेमेंट की सूचना दुकानदार को भेज दी गई है। Bank SMS कन्फर्म होते ही रिचार्ज पूरा होगा।',
           toastSent: 'रिक्वेस्ट भेज दी गई!',
-          toastPaid: 'पेमेंट सूचना भेजी गई!',
           footer: 'आपका मोबाइल नंबर पब्लिक में कहीं नहीं दिखता • 100% सुरक्षित'
         },
         gu: {
@@ -451,20 +367,15 @@
           catCustom: 'બીજી રકમ ₹',
           customLbl: 'જેટલા રૂપિયાનું રિચાર્જ જોઈએ તે લખો (₹10–₹5000)',
           customText: 'કસ્ટમ રકમ',
-          step4: '4. પેમેન્ટની રીત પસંદ કરો',
-          payUpi: 'UPI (GPay / PhonePe / Paytm)',
-          payUpiSub: '₹0 ચાર્જ • સીધું QR અને એપ લિંક',
-          payUpiNoId: 'દુકાનદારે હજુ UPI ID સેટ કરી નથી',
-          payCash: 'રોકડા (કાઉન્ટર પર)',
-          payCashSub: '1-મિનિટનો કાઉન્ટર કોડ જરૂરી',
+          step4: '4. દુકાન પર રોકડા પેમેન્ટ (કાઉન્ટર કોડ)',
           pinLbl: '🔐 દુકાનદાર પાસેથી 4-અંકનો કાઉન્ટર કોડ પૂછીને લખો',
           pinHint: 'આ કોડ દર 1 મિનિટે બદલાય છે (ફક્ત દુકાન પર ઊભેલા ગ્રાહક માટે).',
           checkingPin: 'કોડ ચેક થાય છે...',
           errPinFormat: 'કૃપા કરીને સાચો 4-અંકનો કાઉન્ટર કોડ લખો.',
           errPinWrong: 'ખોટો કોડ — દુકાનદારની સ્ક્રીન પર દેખાતો તાજો કોડ લખો.',
           errPinExpired: 'આ કોડ બદલાઈ ગયો છે (1 મિનિટ પૂરી) — નવો કોડ પૂછીને લખો.',
-          errPinMissing: 'હાલ રોકડા કોડ ચાલુ નથી — દુકાનદારને એડમિન એપ ખોલવા કહો અથવા UPI પસંદ કરો.',
-          errCashCd: 'કૃપા કરીને બીજી રોકડા રિક્વેસ્ટ માટે 2 મિનિટ રાહ જુઓ (અથવા UPI પસંદ કરો).',
+          errPinMissing: 'હાલ રોકડા કોડ ચાલુ નથી — દુકાનદારને એડમિન એપ ખોલવા કહો.',
+          errCashCd: 'કૃપા કરીને બીજી રોકડા રિક્વેસ્ટ માટે 2 મિનિટ રાહ જુઓ.',
           sumLbl: 'તમારી રિક્વેસ્ટ',
           sumEmpty: 'નંબર અને પ્લાન પસંદ કરો',
           submitBtn: 'રિક્વેસ્ટ મોકલો →',
@@ -482,14 +393,7 @@
           s1: 'મોકલી',
           s2: 'પ્રોસેસ',
           s3: 'પૂર્ણ',
-          upiOpen: 'UPI એપમાં ખોલો',
-          upiScan: 'અથવા બીજા ફોનથી આ QR સ્કેન કરો',
-          utrLbl: 'મરજિયાત: UTR / ટ્રાન્ઝેક્શનના છેલ્લા 4–6 અંક',
-          utrPh: 'જેમ કે: 482910',
-          btnPaid: 'મેં પેમેન્ટ કરી દીધું ✓',
-          paidSent: 'પેમેન્ટની જાણ દુકાનદારને થઈ ગઈ છે. Bank SMS કન્ફર્મ થતાં જ રિચાર્જ થશે.',
           toastSent: 'રિક્વેસ્ટ મોકલાઈ ગઈ!',
-          toastPaid: 'પેમેન્ટની જાણ થઈ!',
           footer: 'તમારો મોબાઇલ નંબર પબ્લિકમાં દેખાતો નથી • 100% સુરક્ષિત'
         }
       };
@@ -508,19 +412,12 @@
       let selectedCat = 'popular';
       let selectedPlanId = 'j2';
       let customAmt = '';
-      let selectedPay = 'upi';
       let activeOrder = null;
       let statusUnsub = null;
-      let claimedMap = {};
-      let accessState = { membersOnly: false, phoneHashes: [] };
-      let memberAllowed = true;
-      let lastMemberCheckKey = '';
 
       try {
         const saved = localStorage.getItem(ACTIVE_KEY);
         if (saved) activeOrder = JSON.parse(saved);
-        const cl = localStorage.getItem(CLAIMED_KEY);
-        if (cl) claimedMap = JSON.parse(cl) || {};
       } catch (e) {}
 
       const $ = (id) => document.getElementById(id);
@@ -601,227 +498,8 @@
           ).join('');
         }
 
-        renderPaySection();
-        renderActiveCard();
-        syncMemberGate();
-      }
-
-      function renderPaySection() {
-        const upiConfigured = Boolean(config.upiId && config.upiId.includes('@'));
-        const upiOn = upiConfigured && config.upiEnabled !== false;
-        const memberBlockedForUpi = Boolean(upiOn && accessState && accessState.membersOnly && !memberAllowed);
-        const hasUpi = upiOn && !memberBlockedForUpi;
-        if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
-        if (selectedPay !== 'upi' && selectedPay !== 'cash') selectedPay = hasUpi ? 'upi' : 'cash';
-
-        const dCfg = config.upiDiscount || {};
-        const upiDiscBadge = (dCfg.enabled && Number(dCfg.value) > 0)
-          ? (dCfg.type === 'percent'
-              ? (lang === 'gu' ? '🎁 ' + dCfg.value + '% છૂટ!' : '🎁 ' + dCfg.value + '% छूट!')
-              : (lang === 'gu' ? '🎁 ₹' + dCfg.value + ' છૂટ!' : '🎁 ₹' + dCfg.value + ' छूट!'))
-          : '';
-        const upiSubText = upiDiscBadge
-          ? (upiDiscBadge + (dCfg.minAmount > 0 ? (lang === 'gu' ? ' (₹' + dCfg.minAmount + '+ પર)' : ' (₹' + dCfg.minAmount + '+ पर)') : ''))
-          : t('payUpiSub');
-
-        const methods = [];
-        if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: upiSubText, highlight: Boolean(upiDiscBadge) });
-        methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub'), highlight: false });
-
-        const phoneLen = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '').length;
-        let payNotice = '';
-        if (!upiOn && upiConfigured) {
-          payNotice = '<div style="background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
-            (lang === 'gu' ? 'ℹ️ હાલ UPI પેમેન્ટ બંધ છે — ફક્ત રોકડા (કાઉન્ટર કોડ) ઉપલબ્ધ છે.' : 'ℹ️ अभी UPI पेमेंट बंद है — सिर्फ़ कैश (काउंटर कोड) उपलब्ध है।') +
-          '</div>';
-        } else if (memberBlockedForUpi) {
-          payNotice = '<div style="background:#f5f3ff;color:#5b21b6;border:1px solid #ddd6fe;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
-            (lang === 'gu'
-              ? '🔒 UPI ફક્ત મંજૂર મેમ્બર્સ માટે છે — ઉપર મેમ્બરનો પોતાનો નંબર નાખો (બીજાનો રિચાર્જ પણ થઈ જશે), અથવા રોકડા પસંદ કરો.'
-              : '🔒 UPI सिर्फ़ मंजूर मेंबर्स के लिए है — ऊपर मेंबर का अपना नंबर डालें (दूसरे का रिचार्ज भी हो जाएगा), या कैश चुनें।') +
-          '</div>';
-        }
-
-        $('pay-grid').innerHTML = payNotice + methods.map((m) =>
-          '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
-          '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
-          '<div class="pay-sub" style="' + (m.highlight ? 'color:var(--ok);font-weight:800;' : '') + '">' + esc(m.sub) + '</div></button>'
-        ).join('');
-        $('cash-pin-box').classList.toggle('hidden', selectedPay !== 'cash');
         updateSummary();
-      }
-
-      async function syncMemberGate() {
-        const steps = $('member-unlocked-steps');
-        const msgEl = $('member-gate-msg');
-        const memBox = $('upi-member-box');
-        const inputWrap = $('mem-input-wrap');
-        const verifiedRow = $('mem-verified-row');
-        if (!steps || !msgEl) return;
-
-        // Always keep plans & Cash (1-min counter PIN) visible for everyone
-        steps.classList.remove('hidden');
-
-        const needMemberCheck = Boolean(accessState && accessState.membersOnly && config.upiEnabled !== false);
-        if (memBox) {
-          memBox.classList.toggle('hidden', !needMemberCheck);
-          if ($('lbl-member-phone')) {
-            $('lbl-member-phone').textContent = lang === 'gu'
-              ? '🔑 UPI મેમ્બરનો પોતાનો નંબર (બીજાનો રિચાર્જ પણ કરી શકશો)'
-              : '🔑 UPI मेंबर का अपना नंबर (दूसरे का रिचार्ज भी कर सकेंगे)';
-          }
-          if ($('member-phone-hint')) {
-            $('member-phone-hint').textContent = lang === 'gu'
-              ? 'નંબર ગુપ્ત રહેશે અને સેવ થયા પછી છુપાઈ જશે.'
-              : 'नंबर गुप्त रहेगा और सेव होने के बाद छुप जाएगा।';
-          }
-          if ($('mem-verified-lbl')) {
-            $('mem-verified-lbl').textContent = lang === 'gu'
-              ? '✅ UPI મેમ્બર સક્રિય — તમારો કે બીજાનો રિચાર્જ કરો'
-              : '✅ UPI मेंबर सक्रिय — अपना या दूसरे का रिचार्ज करें';
-          }
-          if ($('btn-change-member')) {
-            $('btn-change-member').textContent = lang === 'gu' ? 'બદલો' : 'बदलें';
-          }
-        }
-
-        if (!needMemberCheck) {
-          memberAllowed = true;
-          msgEl.className = 'hidden';
-          msgEl.textContent = '';
-          renderPaySection();
-          return;
-        }
-
-        const phone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
-        const memPhone = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
-        if ($('btn-clear-member-phone')) $('btn-clear-member-phone').classList.toggle('hidden', memPhone.length === 0);
-
-        if (phone.length < 10 && memPhone.length < 10) {
-          memberAllowed = false;
-          if (inputWrap) inputWrap.classList.remove('hidden');
-          if (verifiedRow) verifiedRow.classList.add('hidden');
-          msgEl.className = 'hidden';
-          msgEl.textContent = '';
-          renderPaySection();
-          return;
-        }
-
-        const hashes = Array.isArray(accessState.phoneHashes) ? accessState.phoneHashes : [];
-        const checkKey = phone + '|' + memPhone + '|' + hashes.length + '|' + (hashes[0] || '') + '|' + lang;
-        if (checkKey !== lastMemberCheckKey) {
-          lastMemberCheckKey = checkKey;
-          const tHash = phone.length === 10 ? await window.RechargeCore.hashMemberPhone(phone) : '';
-          const mHash = memPhone.length === 10 ? await window.RechargeCore.hashMemberPhone(memPhone) : '';
-          // Guard against stale async result if user kept typing
-          const curPhone = ($('inp-phone') ? $('inp-phone').value : '').replace(/\D/g, '');
-          const curMem = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
-          if (curPhone !== phone || curMem !== memPhone) return;
-          memberAllowed = Boolean((tHash && hashes.includes(tHash)) || (mHash && hashes.includes(mHash)));
-        }
-
-        if (inputWrap) inputWrap.classList.toggle('hidden', memberAllowed);
-        if (verifiedRow) verifiedRow.classList.toggle('hidden', !memberAllowed);
-        // Never show the member's raw number when verified
-        msgEl.className = 'hidden';
-        msgEl.textContent = '';
-        renderPaySection();
-      }
-
-      let lastInlineQrKey = '';
-      function syncInlineUpiGate() {
-        const box = $('upi-inline-box');
-        const submitBtn = $('btn-submit');
-        if (!box || !submitBtn) return;
-
-        const hasUpi = Boolean(
-          config.upiEnabled !== false &&
-          config.upiId &&
-          config.upiId.includes('@') &&
-          (!accessState || !accessState.membersOnly || memberAllowed)
-        );
-        const isUpi = selectedPay === 'upi' && hasUpi;
-        box.classList.toggle('hidden', !isUpi);
-
-        if (!isUpi) {
-          // Cash mode: show normal submit button
-          submitBtn.classList.remove('hidden');
-          submitBtn.textContent = t('submitBtn');
-          return;
-        }
-
-        const phone = $('inp-phone').value.replace(/\D/g, '');
-        const plan = getSelectedPlan();
-        const ready = /^\d{10}$/.test(phone) && Boolean(plan);
-
-        $('upi-inline-need').classList.toggle('hidden', ready);
-        $('upi-inline-qr-area').classList.toggle('hidden', !ready);
-
-        if (!ready) {
-          $('upi-inline-need').textContent = lang === 'gu'
-            ? 'પહેલા ઉપર 10 અંકનો મોબાઇલ નંબર અને પ્લાન પસંદ કરો — પછી અહીં UPI QR દેખાશે.'
-            : 'पहले ऊपर 10 अंकों का मोबाइल नंबर और प्लान चुनें — फिर यहाँ UPI QR दिखेगा।';
-          submitBtn.classList.add('hidden');
-          return;
-        }
-
-        const di = window.RechargeCore.calcUpiDiscount(config, plan.amount, 'upi');
-        const payAmt = Math.max(1, di.payableAmount);
-        const discEl = $('upi-inline-disc');
-        if (di.discount > 0) {
-          discEl.innerHTML =
-            '<span>' + (lang === 'gu' ? 'પ્લાન: ₹' : 'प्लान: ₹') + esc(plan.amount) + '</span>' +
-            '<span>' + (lang === 'gu' ? '🎁 છૂટ: -₹' : '🎁 छूट: -₹') + esc(di.discount) + '</span>' +
-            '<strong>' + (lang === 'gu' ? 'પે કરવાના: ₹' : 'पे करना: ₹') + esc(payAmt) + '</strong>';
-          discEl.classList.remove('hidden');
-        } else {
-          discEl.classList.add('hidden');
-        }
-
-        const qrKey = config.upiId + '|' + payAmt + '|' + selectedOp + '|' + phone;
-        if (qrKey !== lastInlineQrKey) {
-          lastInlineQrKey = qrKey;
-          const upiUri = window.RechargeCore.buildUpiUri(config.upiId, config.shopName, payAmt, selectedOp + '-' + phone.slice(-4));
-          $('upi-inline-qr').innerHTML = upiUri ? window.RechargeCore.QR.toSvg(upiUri, 185) : '';
-          $('upi-inline-open').href = upiUri || '#';
-        }
-
-        $('upi-inline-scan-lbl').textContent = t('upiScan');
-        $('upi-inline-id').textContent = config.upiId;
-        $('upi-inline-open').textContent = '📲 ' + t('upiOpen') + ' (₹' + payAmt + ')';
-        if ($('btn-copy-upi-id')) {
-          $('btn-copy-upi-id').textContent = lang === 'gu' ? '📋 UPI ID કોપી' : '📋 UPI ID कॉपी';
-        }
-        if ($('btn-save-upi-qr')) {
-          $('btn-save-upi-qr').textContent = lang === 'gu' ? '📥 QR સેવ કરો' : '📥 QR सेव करें';
-        }
-        if ($('upi-gpay-tip')) {
-          $('upi-gpay-tip').textContent = lang === 'gu'
-            ? '💡 Google Pay બટનથી પેમેન્ટ અટકે તો "UPI ID કોપી" કરો અથવા "QR સેવ" કરી GPay માં ગેલેરીથી સ્કેન કરો.'
-            : '💡 Google Pay बटन से पेमेंट न हो तो "UPI ID कॉपी" करें या "QR सेव" कर GPay में गैलरी से स्कैन करें।';
-        }
-        $('upi-inline-step-hint').textContent = lang === 'gu'
-          ? 'પેમેન્ટ પૂર્ણ કર્યા પછી પાછા આ પેજ પર આવીને નીચે UTR ના છેલ્લા 4 અંક લખો.'
-          : 'पेमेंट पूरा करके वापस इस पेज पर आएं और नीचे UTR के आखिरी 4 अंक लिखें।';
-        $('lbl-inline-utr').textContent = lang === 'gu'
-          ? '🔢 UTR / Ref નંબરના છેલ્લા 4 અંક લખો (જરૂરી)'
-          : '🔢 UTR / Ref नंबर के आखिरी 4 अंक लिखें (ज़रूरी)';
-        $('inline-utr-hint').textContent = lang === 'gu'
-          ? '4 અંક લખતા જ નીચે રિક્વેસ્ટ બટન આવશે.'
-          : '4 अंक लिखते ही नीचे रिक्वेस्ट बटन दिखेगा।';
-
-        const utrDigits = ($('inp-inline-utr').value || '').replace(/\D/g, '').slice(0, 4);
-        if ($('inp-inline-utr').value !== utrDigits) $('inp-inline-utr').value = utrDigits;
-        $('inline-utr-count').textContent = utrDigits.length + '/4';
-
-        // STRICT GATE: hide request button completely until exact 4-digit UTR is entered
-        const utrValid = /^\d{4}$/.test(utrDigits);
-        submitBtn.classList.toggle('hidden', !utrValid);
-        if (utrValid) {
-          submitBtn.textContent = lang === 'gu'
-            ? ('✅ રિક્વેસ્ટ મોકલો (UTR: ' + utrDigits + ') →')
-            : ('✅ रिक्वेस्ट भेजें (UTR: ' + utrDigits + ') →');
-        }
+        renderActiveCard();
       }
 
       function updateSummary() {
@@ -829,27 +507,11 @@
         $('phone-count').textContent = phone.length + '/10';
         $('btn-clear-phone').classList.toggle('hidden', phone.length === 0);
         const plan = getSelectedPlan();
-        const discBox = $('sum-disc');
         if (!plan) {
           $('sum-val').textContent = t('sumEmpty');
-          if (discBox) discBox.classList.add('hidden');
-          syncInlineUpiGate();
           return;
         }
-        const di = window.RechargeCore.calcUpiDiscount(config, plan.amount, selectedPay);
-        if (di.discount > 0) {
-          $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + ' → ₹' + di.payableAmount;
-          if (discBox) {
-            discBox.textContent = lang === 'gu'
-              ? ('🎁 UPI ડિસ્કાઉન્ટ: -₹' + di.discount + ' (ફક્ત ₹' + di.payableAmount + ' પે કરવાના)')
-              : ('🎁 UPI डिस्काउंट: -₹' + di.discount + ' (सिर्फ ₹' + di.payableAmount + ' पे करने हैं)');
-            discBox.classList.remove('hidden');
-          }
-        } else {
-          $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
-          if (discBox) discBox.classList.add('hidden');
-        }
-        syncInlineUpiGate();
+        $('sum-val').textContent = selectedOp + ' • ₹' + plan.amount + (phone.length === 10 ? ' • ' + phone : '');
       }
 
       function renderActiveCard() {
@@ -886,35 +548,9 @@
         const isDone = st === 'done';
         const isCancel = st === 'cancelled';
         const isProc = st === 'processing';
-        const isNotRecv = st === 'payment_not_received';
-        const stClass = isDone ? 'st-done' : (isCancel || isNotRecv) ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
-        const stIcon = isDone ? '✅' : isCancel ? '❌' : isNotRecv ? '⚠️' : isProc ? '⚡' : '🕒';
-        const stText = isDone
-          ? t('stDone')
-          : isCancel
-            ? t('stCancelled')
-            : isNotRecv
-              ? (lang === 'gu'
-                  ? 'દુકાનદારને હજુ સુધી તમારું પેમેન્ટ મળ્યું નથી. કૃપા કરીને UPI એપ ચેક કરો અથવા કાઉન્ટર પર રસીદ બતાવો.'
-                  : 'दुकानदार को अभी तक आपका पेमेंट नहीं मिला है। कृपया UPI ऐप चेक करें या काउंटर पर रसीद दिखाएं।')
-              : isProc
-                ? t('stProcessing')
-                : t('stPending');
-
-        const discAmt = Math.max(0, Number(activeOrder.discount) || 0);
-        const payAmt = Math.max(1, Number(activeOrder.payableAmount) || Number(activeOrder.amount) || 0);
-        const showUpi = activeOrder.payMethod === 'upi' && config.upiEnabled !== false && config.upiId && config.upiId.includes('@') && !isDone && !isCancel;
-        const upiUri = showUpi ? window.RechargeCore.buildUpiUri(config.upiId, config.shopName, payAmt, activeOrder.token) : '';
-        const qrSvg = showUpi && upiUri ? window.RechargeCore.QR.toSvg(upiUri, 180) : '';
-        const claimed = claimedMap[activeOrder.token];
-
-        const discBreakdown = discAmt > 0
-          ? '<div class="ok-box" style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:0.8rem;">' +
-              '<span>' + (lang === 'gu' ? 'પ્લાન: ₹' : 'प्लान: ₹') + esc(activeOrder.amount) + '</span>' +
-              '<span>' + (lang === 'gu' ? '🎁 UPI છૂટ: -₹' : '🎁 UPI छूट: -₹') + esc(discAmt) + '</span>' +
-              '<strong>' + (lang === 'gu' ? 'પે કરવાના: ₹' : 'पे करना: ₹') + esc(payAmt) + '</strong>' +
-            '</div>'
-          : '';
+        const stClass = isDone ? 'st-done' : isCancel ? 'st-cancelled' : isProc ? 'st-processing' : 'st-pending';
+        const stIcon = isDone ? '✅' : isCancel ? '❌' : isProc ? '⚡' : '🕒';
+        const stText = isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending');
 
         card.innerHTML =
           '<div class="token-hdr">' +
@@ -923,95 +559,17 @@
               '<div class="token-num">' + esc(activeOrder.token) + '</div>' +
               '<div style="font-size:0.88rem;font-weight:700;margin-top:4px;">' + esc(activeOrder.operator) + ' • ₹' + esc(activeOrder.amount) + '</div>' +
               (activeOrder.planDesc ? '<div style="font-size:0.78rem;color:var(--muted);">' + esc(activeOrder.planDesc) + '</div>' : '') +
+              '<div style="font-size:0.76rem;color:var(--warn);font-weight:700;margin-top:4px;">' + (lang === 'gu' ? '💵 દુકાન પર રોકડા પેમેન્ટ' : '💵 दुकान पर कैश पेमेंट') + '</div>' +
             '</div>' +
             '<button type="button" id="btn-new-req" class="btn-outline">' + esc(t('newBtn')) + '</button>' +
           '</div>' +
-          discBreakdown +
           '<div class="status-line ' + stClass + '"><span>' + stIcon + '</span><span>' + esc(stText) + '</span></div>' +
           (!isCancel ?
             '<div class="steps-row">' +
               '<div class="step-pill on">1. ' + esc(t('s1')) + ' ✓</div>' +
               '<div class="step-pill ' + (isProc || isDone ? 'on' : '') + '">2. ' + esc(t('s2')) + (isDone ? ' ✓' : '') + '</div>' +
               '<div class="step-pill ' + (isDone ? 'done' : '') + '">3. ' + esc(t('s3')) + (isDone ? ' ✓' : '') + '</div>' +
-            '</div>' : '') +
-          (showUpi ?
-            '<div class="qr-wrap">' +
-              (qrSvg ? '<div class="qr-box">' + qrSvg + '</div>' : '') +
-              '<div style="font-size:0.78rem;color:var(--muted);">' + esc(t('upiScan')) + '<br><strong style="color:var(--text);font-family:monospace;">' + esc(config.upiId) + '</strong></div>' +
-              '<a class="btn-primary" href="' + esc(upiUri) + '">📲 ' + esc(t('upiOpen')) + ' (₹' + esc(payAmt) + ')</a>' +
-              '<button type="button" class="btn-outline" data-copy-upi="' + esc(config.upiId) + '" style="padding:8px 12px;font-size:0.78rem;">' + (lang === 'gu' ? '📋 UPI ID કોપી કરો' : '📋 UPI ID कॉपी करें') + '</button>' +
-              '<div style="font-size:0.73rem;color:var(--muted);font-weight:700;">' + (lang === 'gu' ? '💡 Google Pay બટનથી અટકે તો UPI ID કોપી કરીને GPay માં પેસ્ટ કરો.' : '💡 Google Pay बटन से न हो तो UPI ID कॉपी करके GPay में पेस्ट करें।') + '</div>' +
-              '<div style="font-size:0.74rem;color:var(--muted);font-weight:700;">' + (lang === 'gu' ? 'પેમેન્ટ પછી પાછા આ પેજ પર આવીને “મેં પેમેન્ટ કરી દીધું” દબાવો.' : 'पेमेंट के बाद वापस इस पेज पर आकर “मैंने पेमेंट कर दिया” दबाएं।') + '</div>' +
-              (claimed ?
-                '<div class="warn-box" style="width:100%;text-align:left;">' + esc(t('paidSent')) + (claimed.utr ? ' (UTR: ' + esc(claimed.utr) + ')' : '') + '</div>' :
-                '<div style="width:100%;text-align:left;border-top:1px solid var(--border);padding-top:10px;">' +
-                  '<label for="inp-utr" style="font-size:0.76rem;font-weight:700;color:var(--muted);">' + esc(t('utrLbl')) + '</label>' +
-                  '<div class="utr-row">' +
-                    '<input id="inp-utr" class="text-input" type="text" maxlength="16" placeholder="' + esc(t('utrPh')) + '" style="font-family:monospace;" />' +
-                    '<button type="button" id="btn-claim-paid" class="btn-ok">' + esc(t('btnPaid')) + '</button>' +
-                  '</div>' +
-                '</div>') +
             '</div>' : '');
-      }
-
-      const LAST_PAID_KEY = 'bfm_recharge_last_paid_v1';
-      let lastPaidOrder = null;
-      let lastPaidUnsub = null;
-      try {
-        const lp = localStorage.getItem(LAST_PAID_KEY);
-        if (lp) lastPaidOrder = JSON.parse(lp);
-      } catch (e) {}
-
-      function saveLastPaid(obj) {
-        lastPaidOrder = obj;
-        try {
-          if (obj) localStorage.setItem(LAST_PAID_KEY, JSON.stringify(obj));
-          else localStorage.removeItem(LAST_PAID_KEY);
-        } catch (e) {}
-      }
-
-      function renderLastPaidBanner() {
-        const box = $('last-paid-banner');
-        const txt = $('last-paid-text');
-        if (!box || !txt) return;
-        if (!lastPaidOrder || !lastPaidOrder.token || (activeOrder && activeOrder.token)) {
-          box.classList.add('hidden');
-          return;
-        }
-        const st = lastPaidOrder.status || 'pending';
-        const isDone = st === 'done';
-        const isCancel = st === 'cancelled';
-        const isProc = st === 'processing';
-        const isNotRecv = st === 'payment_not_received';
-        const statusMsg = isDone
-          ? (lang === 'gu' ? '✅ રિચાર્જ પૂર્ણ થઈ ગયું!' : '✅ रिचार्ज पूरा हो गया!')
-          : isCancel
-            ? (lang === 'gu' ? '❌ રિક્વેસ્ટ રદ થઈ' : '❌ रिक्वेस्ट रद्द हुई')
-            : isNotRecv
-              ? (lang === 'gu'
-                  ? '⚠️ દુકાનદારને હજુ સુધી પેમેન્ટ મળ્યું નથી! કૃપા કરીને UPI એપ ચેક કરો અથવા કાઉન્ટર પર રસીદ બતાવો.'
-                  : '⚠️ दुकानदार को अभी तक पेमेंट नहीं मिला है! कृपया UPI ऐप चेक करें या काउंटर पर रसीद दिखाएं।')
-              : isProc
-                ? (lang === 'gu' ? '⚡ રિચાર્જ ચાલુ છે...' : '⚡ रिचार्ज चालू है...')
-                : (lang === 'gu' ? '⏳ પેમેન્ટની જાણ થઈ — દુકાનદાર ચેક કરી રહ્યા છે' : '⏳ पेमेंट की सूचना मिल गई — दुकानदार चेक कर रहे हैं');
-        box.className = isDone ? 'ok-box' : (isCancel || isNotRecv) ? 'err-box' : 'warn-box';
-        box.style.display = 'flex';
-        box.style.alignItems = 'center';
-        box.style.justifyContent = 'space-between';
-        box.style.gap = '10px';
-        txt.innerHTML = '<strong>' + esc(lastPaidOrder.token) + '</strong> (' + esc(lastPaidOrder.operator) + ' • ₹' + esc(lastPaidOrder.amount) + ')<br>' + esc(statusMsg);
-      }
-
-      function attachLastPaidListener(token) {
-        if (lastPaidUnsub) { lastPaidUnsub(); lastPaidUnsub = null; }
-        if (!token) return;
-        lastPaidUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
-          if (doc && lastPaidOrder && lastPaidOrder.token === token) {
-            lastPaidOrder.status = doc.status;
-            saveLastPaid(lastPaidOrder);
-            renderLastPaidBanner();
-          }
-        });
       }
 
       function attachStatusListener(token) {
@@ -1026,13 +584,12 @@
         });
       }
 
-      document.addEventListener('click', async (e) => {
+      document.addEventListener('click', (e) => {
         const lb = e.target.closest('[data-lang]');
         if (lb) {
           lang = lb.dataset.lang;
           try { localStorage.setItem(LANG_KEY, lang); } catch (err) {}
           render();
-          renderLastPaidBanner();
           return;
         }
         const ob = e.target.closest('[data-op]');
@@ -1049,81 +606,6 @@
         if (pb) { selectedPlanId = pb.dataset.plan; render(); return; }
         const qb = e.target.closest('[data-quick]');
         if (qb) { customAmt = qb.dataset.quick; $('inp-custom-amt').value = customAmt; updateSummary(); return; }
-        const payb = e.target.closest('[data-pay]');
-        if (payb) { selectedPay = payb.dataset.pay; render(); return; }
-
-        const copyUpiEl = e.target.closest('[data-copy-upi]');
-        if (copyUpiEl || e.target.id === 'btn-copy-upi-id') {
-          const val = (copyUpiEl ? copyUpiEl.dataset.copyUpi : config.upiId) || '';
-          if (val) {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(val).catch(() => {});
-            } else {
-              const ta = document.createElement('textarea');
-              ta.value = val;
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              try { document.execCommand('copy'); } catch (err) {}
-              document.body.removeChild(ta);
-            }
-            toast(lang === 'gu'
-              ? 'UPI ID કોપી થઈ ગઈ! Google Pay માં પેસ્ટ કરીને પેમેન્ટ કરો ✓'
-              : 'UPI ID कॉपी हो गई! Google Pay में पेस्ट करके पेमेंट करें ✓');
-          }
-          return;
-        }
-
-        if (e.target.id === 'btn-save-upi-qr') {
-          const svgEl = document.querySelector('#upi-inline-qr svg');
-          if (!svgEl) {
-            toast(lang === 'gu' ? 'પહેલા નંબર અને પ્લાન પસંદ કરો.' : 'पहले नंबर और प्लान चुनें।');
-            return;
-          }
-          try {
-            const svgStr = new XMLSerializer().serializeToString(svgEl);
-            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const img = new Image();
-            img.onload = () => {
-              const sz = 512;
-              const pad = 40;
-              const c = document.createElement('canvas');
-              c.width = sz;
-              c.height = sz;
-              const ctx = c.getContext('2d');
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, sz, sz);
-              ctx.drawImage(img, pad, pad, sz - pad * 2, sz - pad * 2);
-              URL.revokeObjectURL(url);
-              const a = document.createElement('a');
-              a.download = 'bismillah-upi-qr.png';
-              a.href = c.toDataURL('image/png');
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              toast(lang === 'gu'
-                ? 'QR સેવ થઈ ગયો! Google Pay → Scan → Gallery થી સ્કેન કરો ✓'
-                : 'QR सेव हो गया! Google Pay → Scan → Gallery से स्कैन करें ✓');
-            };
-            img.onerror = () => {
-              URL.revokeObjectURL(url);
-              toast(lang === 'gu' ? 'QR સેવ ન થઈ શક્યો — UPI ID કોપી કરો.' : 'QR सेव नहीं हुआ — UPI ID कॉपी करें।');
-            };
-            img.src = url;
-          } catch (err) {
-            toast(lang === 'gu' ? 'QR સેવ ન થઈ શક્યો — UPI ID કોપી કરો.' : 'QR सेव नहीं हुआ — UPI ID कॉपी करें।');
-          }
-          return;
-        }
-
-        if (e.target.id === 'btn-close-paid-banner') {
-          if (lastPaidUnsub) { lastPaidUnsub(); lastPaidUnsub = null; }
-          saveLastPaid(null);
-          renderLastPaidBanner();
-          return;
-        }
 
         if (e.target.id === 'btn-new-req') {
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
@@ -1131,40 +613,6 @@
           $('inp-phone').value = '';
           $('inp-cash-pin').value = '';
           render();
-          renderLastPaidBanner();
-          return;
-        }
-
-        if (e.target.id === 'btn-claim-paid' && activeOrder) {
-          const btn = e.target;
-          btn.disabled = true;
-          const utr = ($('inp-utr').value || '').trim();
-          const paidOrder = {
-            token: activeOrder.token,
-            operator: activeOrder.operator,
-            amount: activeOrder.amount,
-            payableAmount: activeOrder.payableAmount || activeOrder.amount,
-            status: activeOrder.status || 'pending',
-            utr
-          };
-          try {
-            await window.RechargeCore.submitPaymentClaim(activeOrder.token, utr);
-            claimedMap[activeOrder.token] = { utr, at: Date.now() };
-            try { localStorage.setItem(CLAIMED_KEY, JSON.stringify(claimedMap)); } catch (err) {}
-            if (statusUnsub) { statusUnsub(); statusUnsub = null; }
-            saveLastPaid(paidOrder);
-            attachLastPaidListener(paidOrder.token);
-            saveActive(null);
-            $('inp-phone').value = '';
-            $('inp-cash-pin').value = '';
-            render();
-            renderLastPaidBanner();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            toast(t('toastPaid') + ' (' + paidOrder.token + ')');
-          } catch (err) {
-            btn.disabled = false;
-            toast(err && err.code === 'permission-denied' ? t('errPerm') : t('errNet'));
-          }
           return;
         }
       });
@@ -1174,64 +622,18 @@
         if ($('inp-phone').value !== clean) $('inp-phone').value = clean;
         $('form-err').classList.add('hidden');
         updateSummary();
-        syncMemberGate();
       });
       $('btn-clear-phone').addEventListener('click', () => {
         $('inp-phone').value = '';
-        $('inp-inline-utr').value = '';
-        lastInlineQrKey = '';
         updateSummary();
-        syncMemberGate();
         $('inp-phone').focus();
       });
-      if ($('inp-member-phone')) {
-        try {
-          const savedMem = localStorage.getItem('bfm_rech_member_phone_v1') || '';
-          if (/^\d{10}$/.test(savedMem)) $('inp-member-phone').value = savedMem;
-        } catch (e) {}
-        $('inp-member-phone').addEventListener('input', () => {
-          const clean = $('inp-member-phone').value.replace(/\D/g, '').slice(0, 10);
-          if ($('inp-member-phone').value !== clean) $('inp-member-phone').value = clean;
-          try {
-            if (clean.length === 10) localStorage.setItem('bfm_rech_member_phone_v1', clean);
-            else if (clean.length === 0) localStorage.removeItem('bfm_rech_member_phone_v1');
-          } catch (e) {}
-          lastMemberCheckKey = '';
-          syncMemberGate();
-        });
-      }
-      if ($('btn-clear-member-phone')) {
-        $('btn-clear-member-phone').addEventListener('click', () => {
-          if ($('inp-member-phone')) $('inp-member-phone').value = '';
-          try { localStorage.removeItem('bfm_rech_member_phone_v1'); } catch (e) {}
-          lastMemberCheckKey = '';
-          syncMemberGate();
-          if ($('inp-member-phone')) $('inp-member-phone').focus();
-        });
-      }
-      if ($('btn-change-member')) {
-        $('btn-change-member').addEventListener('click', () => {
-          if ($('inp-member-phone')) $('inp-member-phone').value = '';
-          try { localStorage.removeItem('bfm_rech_member_phone_v1'); } catch (e) {}
-          memberAllowed = false;
-          lastMemberCheckKey = '';
-          syncMemberGate();
-          setTimeout(() => { if ($('inp-member-phone')) $('inp-member-phone').focus(); }, 20);
-        });
-      }
       $('inp-custom-amt').addEventListener('input', () => { customAmt = $('inp-custom-amt').value; updateSummary(); });
 
       $('inp-cash-pin').addEventListener('input', () => {
         const clean = $('inp-cash-pin').value.replace(/\D/g, '').slice(0, 4);
         if ($('inp-cash-pin').value !== clean) $('inp-cash-pin').value = clean;
         $('form-err').classList.add('hidden');
-      });
-
-      $('inp-inline-utr').addEventListener('input', () => {
-        const clean = $('inp-inline-utr').value.replace(/\D/g, '').slice(0, 4);
-        if ($('inp-inline-utr').value !== clean) $('inp-inline-utr').value = clean;
-        $('form-err').classList.add('hidden');
-        syncInlineUpiGate();
       });
 
       const CASH_CD_KEY = 'bfm_recharge_cash_cd_v1';
@@ -1326,23 +728,6 @@
         errEl.classList.add('hidden');
         const phone = $('inp-phone').value.replace(/\D/g, '');
         if (!/^\d{10}$/.test(phone)) { errEl.textContent = t('errPhone'); errEl.classList.remove('hidden'); $('inp-phone').focus(); return; }
-        if (selectedPay === 'upi' && accessState && accessState.membersOnly) {
-          const allowHashes = Array.isArray(accessState.phoneHashes) ? accessState.phoneHashes : [];
-          const memPhRaw = ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, '');
-          const tHash = await window.RechargeCore.hashMemberPhone(phone);
-          const mHash = /^\d{10}$/.test(memPhRaw) ? await window.RechargeCore.hashMemberPhone(memPhRaw) : '';
-          if (!allowHashes.includes(tHash) && !(mHash && allowHashes.includes(mHash))) {
-            memberAllowed = false;
-            selectedPay = 'cash';
-            renderPaySection();
-            syncMemberGate();
-            errEl.textContent = lang === 'gu'
-              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — મેમ્બરનો પોતાનો નંબર નાખો અથવા રોકડા પસંદ કરો.'
-              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — मेंबर का अपना नंबर डालें या कैश चुनें।';
-            errEl.classList.remove('hidden');
-            return;
-          }
-        }
         const plan = getSelectedPlan();
         if (!plan) { errEl.textContent = t('errAmt'); errEl.classList.remove('hidden'); return; }
 
@@ -1367,111 +752,65 @@
           return;
         }
 
-        if (selectedPay === 'cash') {
-          try {
-            const lastCash = Number(localStorage.getItem(CASH_CD_KEY) || 0);
-            if (lastCash && (Date.now() - lastCash) < 120000) {
-              errEl.textContent = t('errCashCd');
-              errEl.classList.remove('hidden');
-              btn.disabled = false;
-              return;
-            }
-          } catch (e) {}
-
-          const pinVal = ($('inp-cash-pin').value || '').replace(/\D/g, '');
-          if (!/^\d{4}$/.test(pinVal)) {
-            errEl.textContent = t('errPinFormat');
+        try {
+          const lastCash = Number(localStorage.getItem(CASH_CD_KEY) || 0);
+          if (lastCash && (Date.now() - lastCash) < 120000) {
+            errEl.textContent = t('errCashCd');
             errEl.classList.remove('hidden');
-            $('inp-cash-pin').focus();
             btn.disabled = false;
             return;
           }
+        } catch (e) {}
 
-          btn.textContent = t('checkingPin');
-          try {
-            const check = await window.RechargeCore.verifyCashPin(pinVal);
-            if (!check.ok) {
-              errEl.textContent = check.reason === 'missing'
-                ? t('errPinMissing')
-                : check.reason === 'expired'
-                  ? t('errPinExpired')
-                  : t('errPinWrong');
-              errEl.classList.remove('hidden');
-              $('inp-cash-pin').value = '';
-              $('inp-cash-pin').focus();
-              btn.disabled = false;
-              btn.textContent = t('submitBtn');
-              return;
-            }
-          } catch (e) {
-            errEl.textContent = t('errNet');
+        const pinVal = ($('inp-cash-pin').value || '').replace(/\D/g, '');
+        if (!/^\d{4}$/.test(pinVal)) {
+          errEl.textContent = t('errPinFormat');
+          errEl.classList.remove('hidden');
+          $('inp-cash-pin').focus();
+          btn.disabled = false;
+          return;
+        }
+
+        btn.textContent = t('checkingPin');
+        try {
+          const check = await window.RechargeCore.verifyCashPin(pinVal);
+          if (!check.ok) {
+            errEl.textContent = check.reason === 'missing'
+              ? t('errPinMissing')
+              : check.reason === 'expired'
+                ? t('errPinExpired')
+                : t('errPinWrong');
             errEl.classList.remove('hidden');
+            $('inp-cash-pin').value = '';
+            $('inp-cash-pin').focus();
             btn.disabled = false;
             btn.textContent = t('submitBtn');
             return;
           }
-        }
-
-        let inlineUtr4 = '';
-        if (selectedPay === 'upi') {
-          inlineUtr4 = ($('inp-inline-utr').value || '').replace(/\D/g, '');
-          if (!/^\d{4}$/.test(inlineUtr4)) {
-            errEl.textContent = lang === 'gu'
-              ? 'કૃપા કરીને પેમેન્ટ પછી UTR / Ref નંબરના છેલ્લા 4 અંક લખો.'
-              : 'कृपया पेमेंट के बाद UTR / Ref नंबर के आखिरी 4 अंक लिखें।';
-            errEl.classList.remove('hidden');
-            $('inp-inline-utr').focus();
-            btn.disabled = false;
-            syncInlineUpiGate();
-            return;
-          }
+        } catch (e) {
+          errEl.textContent = t('errNet');
+          errEl.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = t('submitBtn');
+          return;
         }
 
         btn.textContent = t('sending');
         try {
           const created = await window.RechargeCore.submitRequest({
             phone,
-            memberPhone: ($('inp-member-phone') ? $('inp-member-phone').value : '').replace(/\D/g, ''),
             operator: selectedOp,
             amount: plan.amount,
             planDesc: plan.desc,
-            payMethod: selectedPay,
-            discountConfig: config.upiDiscount
+            payMethod: 'cash'
           });
           await recordNumberSubmit(phone);
-          if (selectedPay === 'upi') {
-            await window.RechargeCore.submitPaymentClaim(created.token, inlineUtr4);
-            claimedMap[created.token] = { utr: inlineUtr4, at: Date.now() };
-            try { localStorage.setItem(CLAIMED_KEY, JSON.stringify(claimedMap)); } catch (e) {}
-            if (statusUnsub) { statusUnsub(); statusUnsub = null; }
-            saveActive(null);
-            saveLastPaid({
-              token: created.token,
-              operator: created.operator,
-              amount: created.amount,
-              payableAmount: created.payableAmount || created.amount,
-              status: 'pending',
-              utr: inlineUtr4
-            });
-            attachLastPaidListener(created.token);
-            $('inp-phone').value = '';
-            $('inp-inline-utr').value = '';
-            $('inp-cash-pin').value = '';
-            lastInlineQrKey = '';
-            render();
-            renderLastPaidBanner();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            toast(t('toastPaid') + ' (' + created.token + ')');
-          } else {
-            try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}
-            $('inp-cash-pin').value = '';
-            $('inp-inline-utr').value = '';
-            saveActive(created);
-            attachStatusListener(created.token);
-            renderLastPaidBanner();
-            toast(t('toastSent'));
-            render();
-          }
+          try { localStorage.setItem(CASH_CD_KEY, String(Date.now())); } catch (e) {}
+          $('inp-cash-pin').value = '';
+          saveActive(created);
+          attachStatusListener(created.token);
+          toast(t('toastSent'));
+          render();
         } catch (err) {
           if (err && err.code === 'SHOP_CLOSED') {
             config.shopOpen = false;
@@ -1479,31 +818,11 @@
             toast(lang === 'gu' ? '🔴 હાલ દુકાન બંધ છે!' : '🔴 अभी दुकान बंद है!');
             return;
           }
-          if (err && err.code === 'UPI_DISABLED') {
-            config.upiEnabled = false;
-            selectedPay = 'cash';
-            render();
-            toast(lang === 'gu' ? '🚫 હાલ UPI પેમેન્ટ બંધ છે — રોકડા પસંદ કરો!' : '🚫 अभी UPI पेमेंट बंद है — कैश चुनें!');
-            return;
-          }
-          if (err && err.code === 'NOT_MEMBER') {
-            accessState.membersOnly = true;
-            memberAllowed = false;
-            lastMemberCheckKey = '';
-            selectedPay = 'cash';
-            renderPaySection();
-            syncMemberGate();
-            errEl.textContent = lang === 'gu'
-              ? '🔒 UPI પેમેન્ટ ફક્ત મંજૂર મેમ્બર્સ માટે છે — તમે રોકડા (કાઉન્ટર કોડ) થી રિક્વેસ્ટ મોકલી શકો છો.'
-              : '🔒 UPI पेमेंट सिर्फ़ मंजूर मेंबर्स के लिए है — आप कैश (काउंटर कोड) से रिक्वेस्ट भेज सकते हैं।';
-            errEl.classList.remove('hidden');
-            return;
-          }
           errEl.textContent = (err && err.code === 'permission-denied') ? t('errPerm') : t('errNet');
           errEl.classList.remove('hidden');
         } finally {
           btn.disabled = false;
-          syncInlineUpiGate();
+          btn.textContent = t('submitBtn');
         }
       });
 
@@ -1635,7 +954,6 @@
 
       (async function boot() {
         render();
-        renderLastPaidBanner();
         try {
           const ok = await window.RechargeCore.init();
           if (!ok) return;
@@ -1644,15 +962,8 @@
             render();
             syncShareUI();
           });
-          window.RechargeCore.watchAccess((acc) => {
-            accessState = acc || { membersOnly: false, phoneHashes: [] };
-            lastMemberCheckKey = '';
-            syncMemberGate();
-          });
           if (activeOrder && activeOrder.token) {
             attachStatusListener(activeOrder.token);
-          } else if (lastPaidOrder && lastPaidOrder.token) {
-            attachLastPaidListener(lastPaidOrder.token);
           }
         } catch (err) {
           $('conn-error').textContent = t('errNet');

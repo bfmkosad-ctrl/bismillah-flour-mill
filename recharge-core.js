@@ -1,11 +1,10 @@
 /* ==========================================================================
-   બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ — Core Firebase + UPI + ISO 18004 QR Module
+   બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ — Core Firebase + Cash Counter PIN + QR Module
    - Reuses existing window.FIREBASE_CONFIG (bismillah-flour-mill, ₹0 free tier)
    - Privacy-first:
        * publicRecharges/{token}       -> create-only (Admin read/update/delete)
-       * publicRechargeStatus/{token}  -> exact GET only (NO phone/name/UTR)
-       * publicRechargeClaims/{token}  -> create-only UPI "I Paid" + optional UTR
-       * publicShop/recharge           -> public read (name, upiId, plans), Admin write
+       * publicRechargeStatus/{token}  -> exact GET only (NO phone/name)
+       * publicShop/recharge           -> public read (name, plans, shopOpen), Admin write
    - Completely separate from Bismillah Flour Mill billing & tracking data
    ========================================================================== */
 
@@ -15,7 +14,7 @@
   const FIREBASE_SDK_VERSION = '13.5.1';
   const SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
   const VALID_OPERATORS = ['Jio', 'Airtel', 'Vi'];
-  const VALID_PAY_METHODS = ['upi', 'cash'];
+  const VALID_PAY_METHODS = ['cash'];
 
   let initialized = false;
   let initPromise = null;
@@ -25,17 +24,8 @@
 
   const DEFAULT_CONFIG = {
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
-    upiId: '',
-    upiEnabled: true,
     shopOpen: true,
     soundOn: true,
-    upiDiscount: {
-      enabled: false,
-      type: 'flat',
-      value: 5,
-      minAmount: 100,
-      maxDiscount: 20
-    },
     plans: {
       Jio: [
         { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
@@ -386,85 +376,12 @@
         cat: p.cat === 'data' ? 'data' : 'popular'
       })).filter((p) => p.amount >= 1);
     });
-    const rawDisc = d.upiDiscount && typeof d.upiDiscount === 'object' ? d.upiDiscount : {};
-    const discType = rawDisc.type === 'percent' ? 'percent' : 'flat';
-    const discVal = Math.max(0, Number(rawDisc.value) || 0);
-    const upiDiscount = {
-      enabled: rawDisc.enabled === true,
-      type: discType,
-      value: discType === 'percent' ? Math.min(50, Math.round(discVal * 100) / 100) : Math.min(500, Math.round(discVal)),
-      minAmount: Math.max(0, Math.round(Number(rawDisc.minAmount) || 0)),
-      maxDiscount: Math.max(0, Math.round(Number(rawDisc.maxDiscount) || 0))
-    };
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
-      upiId: String(d.upiId || '').trim(),
-      upiEnabled: d.upiEnabled !== false,
       shopOpen: d.shopOpen !== false,
       soundOn: d.soundOn !== false,
-      upiDiscount,
       plans
     };
-  }
-
-  function calcUpiDiscount(cfg, amount, payMethod) {
-    const orig = Math.max(0, Math.round(Number(amount) || 0));
-    const d = cfg && cfg.upiDiscount;
-    if (payMethod !== 'upi' || !d || !d.enabled || orig <= 0) {
-      return { originalAmount: orig, discount: 0, payableAmount: orig };
-    }
-    const minAmt = Math.max(0, Math.round(Number(d.minAmount) || 0));
-    if (orig < minAmt) {
-      return { originalAmount: orig, discount: 0, payableAmount: orig };
-    }
-    let disc = 0;
-    const val = Math.max(0, Number(d.value) || 0);
-    if (d.type === 'percent') {
-      disc = Math.floor((orig * val) / 100);
-      const cap = Math.max(0, Math.round(Number(d.maxDiscount) || 0));
-      if (cap > 0 && disc > cap) disc = cap;
-    } else {
-      disc = Math.round(val);
-    }
-    // Ensure customer always pays at least ₹1
-    disc = Math.max(0, Math.min(disc, Math.max(0, orig - 1)));
-    return { originalAmount: orig, discount: disc, payableAmount: orig - disc };
-  }
-
-  function formatDiscountTag(planDesc, discount, payableAmount) {
-    const clean = String(planDesc || '').replace(/\s*\[UPI -₹\d+ \| PAY ₹\d+\]\s*/g, '').trim();
-    const disc = Math.round(Number(discount) || 0);
-    const pay = Math.round(Number(payableAmount) || 0);
-    if (disc <= 0) return clean.slice(0, 120);
-    const tag = '[UPI -₹' + disc + ' | PAY ₹' + pay + ']';
-    const maxBase = Math.max(0, 120 - tag.length - (clean ? 1 : 0));
-    const base = clean.slice(0, maxBase).trim();
-    return base ? (base + ' ' + tag) : tag;
-  }
-
-  function parseDiscountTag(planDesc, fallbackAmount) {
-    const raw = String(planDesc || '');
-    const m = raw.match(/\[UPI -₹(\d+) \| PAY ₹(\d+)\]/);
-    const orig = Math.max(0, Math.round(Number(fallbackAmount) || 0));
-    const cleanDesc = raw.replace(/\s*\[UPI -₹\d+ \| PAY ₹\d+\]\s*/g, '').trim();
-    if (!m) return { cleanDesc, discount: 0, payableAmount: orig };
-    const disc = Math.max(0, Number(m[1]) || 0);
-    const pay = Math.max(1, Number(m[2]) || Math.max(1, orig - disc));
-    return { cleanDesc, discount: disc, payableAmount: pay };
-  }
-
-  function buildUpiUri(upiId, shopName, amount, token) {
-    const cleanUpi = String(upiId || '').replace(/\s+/g, '');
-    if (!cleanUpi || !cleanUpi.includes('@')) return '';
-    const pa = cleanUpi.replace(/[^A-Za-z0-9@._-]/g, '');
-    const rawPn = String(shopName || '').trim();
-    // Keep pn short ASCII so both Google Pay intent checks AND compact QR versions succeed
-    const safePn = /^[\x20-\x7E]{1,36}$/.test(rawPn) ? rawPn : 'Bismillah Recharge';
-    const pn = encodeURIComponent(safePn);
-    const am = Number(amount || 0).toFixed(2);
-    const cleanTok = String(token || '').replace(/[^A-Za-z0-9 ]/g, '').trim();
-    const tn = encodeURIComponent(('Recharge ' + cleanTok).trim());
-    return 'upi://pay?pa=' + pa + '&pn=' + pn + '&am=' + am + '&cu=INR&tn=' + tn;
   }
 
   function generateToken() {
@@ -588,11 +505,8 @@
     const clean = normalizeConfig(cfg);
     await db.collection('publicShop').doc('recharge').set({
       shopName: clean.shopName,
-      upiId: clean.upiId,
-      upiEnabled: clean.upiEnabled,
       shopOpen: clean.shopOpen,
       soundOn: clean.soundOn,
-      upiDiscount: clean.upiDiscount,
       plans: clean.plans,
       updatedAt: new Date().toISOString()
     });
@@ -611,118 +525,6 @@
     return openFlag;
   }
 
-  async function setUpiEnabled(isEnabled) {
-    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
-      throw new Error('Admin login required');
-    }
-    const flag = Boolean(isEnabled);
-    await db.collection('publicShop').doc('recharge').set(
-      { upiEnabled: flag, updatedAt: new Date().toISOString() },
-      { merge: true }
-    );
-    return flag;
-  }
-
-  /* ---------------- Privacy-Safe Members-Only Allowlist ---------------- */
-  async function hashMemberPhone(rawPhone) {
-    const digits = String(rawPhone || '').replace(/\D/g, '');
-    if (!/^\d{10}$/.test(digits)) return '';
-    return sha256Hex('bfm-rech-member-v1:' + digits);
-  }
-
-  function watchAccess(cb) {
-    if (!db) {
-      cb({ membersOnly: false, phoneHashes: [] });
-      return () => {};
-    }
-    return db.collection('publicShop').doc('rechargeAccess').onSnapshot(
-      (snap) => {
-        const d = snap && snap.exists ? snap.data() : null;
-        cb({
-          membersOnly: Boolean(d && d.membersOnly === true),
-          phoneHashes: (d && Array.isArray(d.phoneHashes)) ? d.phoneHashes.filter((h) => typeof h === 'string') : []
-        });
-      },
-      () => cb({ membersOnly: false, phoneHashes: [] })
-    );
-  }
-
-  function watchMembers(cb) {
-    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
-      cb([]);
-      return () => {};
-    }
-    return db.collection('privateSettings').doc('rechargeMembers').onSnapshot(
-      (snap) => {
-        const d = snap && snap.exists ? snap.data() : null;
-        const rows = (d && Array.isArray(d.members)) ? d.members : [];
-        const clean = [];
-        const seen = new Set();
-        rows.forEach((m) => {
-          const phone = String((m && m.phone) || '').replace(/\D/g, '');
-          if (!/^\d{10}$/.test(phone) || seen.has(phone)) return;
-          seen.add(phone);
-          clean.push({
-            phone,
-            name: String((m && m.name) || '').trim().slice(0, 60),
-            addedAt: String((m && m.addedAt) || '')
-          });
-        });
-        cb(clean);
-      },
-      () => cb([])
-    );
-  }
-
-  async function saveMembersConfig(payload) {
-    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
-      throw new Error('Admin login required');
-    }
-    const membersOnly = Boolean(payload && payload.membersOnly);
-    const rawList = Array.isArray(payload && payload.members) ? payload.members : [];
-    const members = [];
-    const seen = new Set();
-    for (const m of rawList) {
-      const phone = String((m && m.phone) || '').replace(/\D/g, '');
-      if (!/^\d{10}$/.test(phone) || seen.has(phone)) continue;
-      seen.add(phone);
-      members.push({
-        phone,
-        name: String((m && m.name) || '').trim().slice(0, 60),
-        addedAt: String((m && m.addedAt) || new Date().toISOString())
-      });
-    }
-    const hashes = [];
-    for (const m of members) {
-      hashes.push(await hashMemberPhone(m.phone));
-    }
-    const nowIso = new Date().toISOString();
-    const batch = db.batch();
-    batch.set(db.collection('privateSettings').doc('rechargeMembers'), {
-      members,
-      updatedAt: nowIso
-    });
-    batch.set(db.collection('publicShop').doc('rechargeAccess'), {
-      membersOnly,
-      phoneHashes: hashes,
-      updatedAt: nowIso
-    });
-    await batch.commit();
-    return { membersOnly, members, phoneHashes: hashes };
-  }
-
-  async function setMembersOnly(isOnly) {
-    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
-      throw new Error('Admin login required');
-    }
-    const flag = Boolean(isOnly);
-    await db.collection('publicShop').doc('rechargeAccess').set(
-      { membersOnly: flag, updatedAt: new Date().toISOString() },
-      { merge: true }
-    );
-    return flag;
-  }
-
   async function submitRequest(payload) {
     if (!db) throw new Error('Firebase not ready');
     const phone = String(payload.phone || '').replace(/\D/g, '');
@@ -730,36 +532,11 @@
     const operator = VALID_OPERATORS.includes(payload.operator) ? payload.operator : 'Jio';
     const amount = Math.round(Number(payload.amount) || 0);
     if (amount < 10 || amount > 5000) throw new Error('Invalid amount');
-    const payMethod = VALID_PAY_METHODS.includes(payload.payMethod) ? payload.payMethod : 'upi';
+    const payMethod = 'cash';
     const customerName = '';
-    const rawDesc = String(payload.planDesc || '').trim();
+    const planDesc = String(payload.planDesc || '').trim().slice(0, 120);
 
-    // Always re-read live access list + shop config from server
-    // Members-only restriction applies ONLY to UPI payments; Cash uses the 1-min counter PIN at the shop
-    // A verified member can recharge their own number OR anyone else's number via UPI
-    if (payMethod === 'upi') {
-      try {
-        const accSnap = await db.collection('publicShop').doc('rechargeAccess').get({ source: 'server' }).catch(() =>
-          db.collection('publicShop').doc('rechargeAccess').get()
-        );
-        if (accSnap && accSnap.exists && accSnap.data() && accSnap.data().membersOnly === true) {
-          const allowHashes = Array.isArray(accSnap.data().phoneHashes) ? accSnap.data().phoneHashes : [];
-          const memberPhone = String(payload.memberPhone || '').replace(/\D/g, '');
-          const targetHash = await hashMemberPhone(phone);
-          const memHash = /^\d{10}$/.test(memberPhone) ? await hashMemberPhone(memberPhone) : '';
-          const ok = allowHashes.includes(targetHash) || Boolean(memHash && allowHashes.includes(memHash));
-          if (!ok) {
-            const memErr = new Error('NOT_MEMBER');
-            memErr.code = 'NOT_MEMBER';
-            throw memErr;
-          }
-        }
-      } catch (e) {
-        if (e && e.code === 'NOT_MEMBER') throw e;
-      }
-    }
-
-    let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };
+    // Always re-read live shop config from server to block requests when closed
     try {
       const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
         db.collection('publicShop').doc('recharge').get()
@@ -770,21 +547,9 @@
         closedErr.code = 'SHOP_CLOSED';
         throw closedErr;
       }
-      if (payMethod === 'upi' && (liveCfg.upiEnabled === false || !liveCfg.upiId || !liveCfg.upiId.includes('@'))) {
-        const upiErr = new Error('UPI_DISABLED');
-        upiErr.code = 'UPI_DISABLED';
-        throw upiErr;
-      }
-      if (payMethod === 'upi') {
-        discInfo = calcUpiDiscount(liveCfg, amount, 'upi');
-      }
     } catch (e) {
-      if (e && (e.code === 'SHOP_CLOSED' || e.code === 'UPI_DISABLED')) throw e;
-      if (payMethod === 'upi' && payload.discountConfig) {
-        discInfo = calcUpiDiscount(normalizeConfig({ upiDiscount: payload.discountConfig }), amount, 'upi');
-      }
+      if (e && e.code === 'SHOP_CLOSED') throw e;
     }
-    const planDesc = formatDiscountTag(rawDesc, discInfo.discount, discInfo.payableAmount);
 
     const token = generateToken();
     const nowIso = new Date().toISOString();
@@ -804,7 +569,7 @@
       updatedAt: nowIso
     });
 
-    // Public status doc contains NO phone, NO name, NO UTR
+    // Public status doc contains NO phone, NO name
     batch.set(db.collection('publicRechargeStatus').doc(token), {
       token,
       operator,
@@ -819,25 +584,11 @@
       token,
       operator,
       amount,
-      discount: discInfo.discount,
-      payableAmount: discInfo.payableAmount,
       payMethod,
-      planDesc: rawDesc.slice(0, 120),
+      planDesc,
       status: 'pending',
       createdAt: nowIso
     };
-  }
-
-  async function submitPaymentClaim(token, utr) {
-    if (!db) throw new Error('Firebase not ready');
-    const cleanToken = String(token || '').trim();
-    const cleanUtr = String(utr || '').trim().slice(0, 20);
-    await db.collection('publicRechargeClaims').doc(cleanToken).set({
-      token: cleanToken,
-      utr: cleanUtr,
-      createdAt: new Date().toISOString()
-    });
-    return true;
   }
 
   function watchOrderStatus(token, onData, onError) {
@@ -850,28 +601,14 @@
 
   function watchAdminData(callbacks) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return () => {};
-    const unsubs = [];
-    unsubs.push(
-      db.collection('publicRecharges').orderBy('createdAt', 'desc').limit(150).onSnapshot(
-        (snap) => {
-          const rows = [];
-          snap.forEach((doc) => rows.push(doc.data()));
-          if (callbacks.onRequests) callbacks.onRequests(rows);
-        },
-        (err) => { if (callbacks.onError) callbacks.onError(err); }
-      )
+    return db.collection('publicRecharges').orderBy('createdAt', 'desc').limit(150).onSnapshot(
+      (snap) => {
+        const rows = [];
+        snap.forEach((doc) => rows.push(doc.data()));
+        if (callbacks.onRequests) callbacks.onRequests(rows);
+      },
+      (err) => { if (callbacks.onError) callbacks.onError(err); }
     );
-    unsubs.push(
-      db.collection('publicRechargeClaims').limit(200).onSnapshot(
-        (snap) => {
-          const map = {};
-          snap.forEach((doc) => { map[doc.id] = doc.data(); });
-          if (callbacks.onClaims) callbacks.onClaims(map);
-        },
-        (err) => { if (callbacks.onError) callbacks.onError(err); }
-      )
-    );
-    return () => unsubs.forEach((fn) => { try { fn(); } catch (e) {} });
   }
 
   async function updateStatus(token, status) {
@@ -894,7 +631,6 @@
     const batch = db.batch();
     batch.delete(db.collection('publicRecharges').doc(cleanToken));
     batch.delete(db.collection('publicRechargeStatus').doc(cleanToken));
-    batch.delete(db.collection('publicRechargeClaims').doc(cleanToken));
     await batch.commit();
   }
 
@@ -934,10 +670,6 @@
     init,
     isConfigured,
     normalizeConfig,
-    calcUpiDiscount,
-    formatDiscountTag,
-    parseDiscountTag,
-    buildUpiUri,
     currentMinuteBucket,
     deriveCashPin,
     getOrCreatePinSecret,
@@ -946,14 +678,7 @@
     watchConfig,
     saveConfig,
     setShopOpen,
-    setUpiEnabled,
-    hashMemberPhone,
-    watchAccess,
-    watchMembers,
-    saveMembersConfig,
-    setMembersOnly,
     submitRequest,
-    submitPaymentClaim,
     watchOrderStatus,
     watchAdminData,
     updateStatus,
