@@ -1696,6 +1696,18 @@
           : '▶ #' + b.billNumber + ' પાછું લાઈનમાં મૂક્યું');
       }
 
+      let aqPickedBillId = null;
+
+      function aqShortName(name) {
+        const clean = String(name || 'ગ્રાહક').trim();
+        return clean.length > 14 ? clean.slice(0, 14) + '…' : clean;
+      }
+
+      function aqBillWeight(bill) {
+        const wt = formatKg((bill && bill.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0));
+        return wt && wt !== '0' ? wt + ' કિલો' : '';
+      }
+
       function syncBillStatusDefault() {
         const sel = document.getElementById('bill-live-status');
         const hint = document.getElementById('bill-auto-queue-hint');
@@ -1709,13 +1721,13 @@
             hint.textContent = 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો';
           } else if (statusManuallyEdited) {
             hint.style.color = 'var(--muted-foreground)';
-            hint.textContent = 'મેન્યુઅલ પસંદગી ચાલુ (ફક્ત આ બિલ માટે)';
+            hint.textContent = 'ફક્ત આ બિલ માટે જાતે સ્ટેટસ પસંદ કર્યું છે';
           } else if (proc) {
             hint.style.color = 'var(--primary)';
-            hint.textContent = '⚡ ઓટો-ક્યૂ: #' + proc.billNumber + ' ચાલુ છે → આપોઆપ "વેઇટિંગ" માં જશે';
+            hint.textContent = '⚡ #' + proc.billNumber + ' ચાલુ છે → આ બિલ આપોઆપ "વેઇટિંગ" માં જશે';
           } else {
             hint.style.color = 'var(--success)';
-            hint.textContent = '⚡ ઓટો-ક્યૂ: મિલ ખાલી છે → આપોઆપ "પ્રોસેસિંગ" માં જશે';
+            hint.textContent = '⚡ મિલ ખાલી છે → આ બિલ આપોઆપ "પ્રોસેસિંગ" માં શરૂ થશે';
           }
         }
       }
@@ -1739,69 +1751,143 @@
         const waiting = getWaitingQueue();
         const held = getHeldQueue();
         const nextW = waiting[0] || null;
+        const restWaiting = waiting.slice(1);
+        if (aqPickedBillId && !restWaiting.some(x => x.id === aqPickedBillId)) {
+          aqPickedBillId = null;
+        }
+        const pickedBill = aqPickedBillId ? restWaiting.find(x => x.id === aqPickedBillId) : null;
 
-        bar.className = 'lg:col-span-12 aq-bar' + (!on ? ' off' : (!proc && !nextW ? ' idle' : ''));
+        bar.className = 'lg:col-span-12 aq-bar' + (!on ? ' off' : (!proc && !nextW && !held.length ? ' idle' : ''));
 
-        let titleHtml = '';
-        let subText = '';
-        let actionBtnHtml = '';
+        // Top calm header with clearly separated Auto ON/OFF button
+        const headHtml =
+          '<div class="aq-head">' +
+          '  <div class="aq-head-left">' +
+          '    <span class="aq-brand">⚡ ઓટો-ક્યૂ</span>' +
+          '    <span class="aq-state-pill ' + (on ? 'on' : 'off') + '">' + (on ? 'ચાલુ' : 'બંધ') + '</span>' +
+          (waiting.length > 0 ? '<span class="aq-count-pill tabular-nums">લાઈનમાં: ' + waiting.length + '</span>' : '') +
+          (held.length > 0 ? '<span class="aq-count-pill tabular-nums" style="color:var(--warning);">હોલ્ડ: ' + held.length + '</span>' : '') +
+          '  </div>' +
+          '  <button type="button" class="aq-toggle ' + (on ? 'on' : 'off') + '" data-aq-toggle="1">' +
+          (on ? 'ઓટો બંધ કરો' : '⚡ ઓટો ચાલુ કરો') +
+          '  </button>' +
+          '</div>';
 
-        if (proc) {
-          const procWt = formatKg((proc.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0));
-          const multiTxt = (!on && allProcs.length > 1)
-            ? 'ચાલુ: ' + allProcs.map(x => '#' + x.billNumber).join(', ')
-            : 'ચાલુ: #' + proc.billNumber + ' • ' + escapeHtml(proc.customerName || 'ગ્રાહક') + (procWt !== '0' ? ' (' + procWt + ' કિલો)' : '');
-          titleHtml =
-            '<span class="live-dot pulse-primary" style="background-color:var(--primary);width:8px;height:8px;flex-shrink:0;"></span>' +
-            '<span class="truncate">' + multiTxt + '</span>';
-          if (nextW) {
-            const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
-            subText = 'આગળ લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt;
-            actionBtnHtml =
-              '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">' +
-              (on ? ('✅ #' + proc.billNumber + ' તૈયાર &amp; #' + nextW.billNumber + ' શરૂ') : ('✅ #' + proc.billNumber + ' તૈયાર કરો')) +
-              '</button>' +
-              '<button type="button" class="app-btn-secondary text-xs" style="min-height:38px;padding:0.4rem 0.7rem;" data-aq-hold="' + nextW.id + '" title="આ ટોકન પછી લેશે — આગલું ટોકન લાઈનમાં લો">⏭ પછી લો (#' + nextW.billNumber + ')</button>';
-          } else {
-            subText = on ? 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી — નવું બિલ લાઈનમાં આવશે' : 'લાઈનમાં બીજો કોઈ ઓર્ડર નથી';
-            actionBtnHtml = '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;background-color:var(--success);color:#ffffff;" data-aq-complete-next="' + proc.id + '">✅ #' + proc.billNumber + ' તૈયાર કરો</button>';
-          }
-        } else if (nextW) {
-          const extraCnt = waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' વધુ)' : '';
-          titleHtml = '<span>⏳ મિલ ખાલી છે — લાઈનમાં: #' + nextW.billNumber + ' • ' + escapeHtml(nextW.customerName || 'ગ્રાહક') + extraCnt + '</span>';
-          subText = 'એક ટૅપમાં આગલું દળણું શરૂ કરો';
-          actionBtnHtml =
-            '<button type="button" class="app-btn-primary text-xs" style="min-height:38px;padding:0.4rem 0.85rem;" data-aq-start-next="' + nextW.id + '">▶ #' + nextW.billNumber + ' શરૂ કરો</button>' +
-            '<button type="button" class="app-btn-secondary text-xs" style="min-height:38px;padding:0.4rem 0.7rem;" data-aq-hold="' + nextW.id + '">⏭ પછી લો (#' + nextW.billNumber + ')</button>';
-        } else if (held.length > 0) {
-          titleHtml = '<span>⏸ લાઈનના બધા ટોકન હોલ્ડ પર છે (' + held.length + ')</span>';
-          subText = 'જે ગ્રાહક આવે તેના નીચેના બટન પર ટૅપ કરીને તરત પાછું લાઈનમાં લાવો';
-        } else {
-          titleHtml = '<span>✨ અત્યારે કોઈ ઓર્ડર લાઈનમાં નથી</span>';
-          subText = on ? 'નવું બિલ સેવ કરતા જ ઓટો-ક્યૂથી આપોઆપ પ્રોસેસિંગ શરૂ થશે' : 'ઓટો-ક્યૂ બંધ છે — સ્ટેટસ જાતે પસંદ કરો';
+        // Empty state (nothing grinding, nobody waiting, nobody on hold)
+        if (!proc && !nextW && held.length === 0) {
+          bar.innerHTML = headHtml +
+            '<div class="aq-helper" style="font-size:0.82rem;padding:0.25rem 0.1rem;">' +
+            (on ? '✨ અત્યારે મિલ ખાલી છે — નવું બિલ બનાવતા જ આપોઆપ શરૂ થઈ જશે.' : '✨ અત્યારે કોઈ ઓર્ડર લાઈનમાં નથી (ઓટો-ક્યૂ બંધ છે).') +
+            '</div>';
+          syncBillStatusDefault();
+          return;
         }
 
-        const toggleBtnHtml = '<button type="button" class="aq-toggle ' + (on ? 'on' : 'off') + '" data-aq-toggle="1">' +
-          (on ? '⚡ ઓટો-ક્યૂ: ચાલુ' : 'ઓટો-ક્યૂ: બંધ') + '</button>';
+        // Box 1: NOW GRINDING
+        let nowBoxHtml = '';
+        if (proc) {
+          const procWt = aqBillWeight(proc);
+          const multiNote = (!on && allProcs.length > 1)
+            ? '<div class="aq-helper" style="color:var(--warning);">સાથે ચાલુ: ' + allProcs.map(x => '#' + x.billNumber).join(', ') + '</div>'
+            : '';
+          const autoNextNote = (on && nextW)
+            ? '<div class="aq-helper" style="color:var(--success);">→ આ પૂરું થતાં જ #' + nextW.billNumber + ' આપોઆપ શરૂ થશે</div>'
+            : (!nextW ? '<div class="aq-helper">આગળ લાઈનમાં કોઈ બીજું ટોકન નથી</div>' : '');
+          nowBoxHtml =
+            '<div class="aq-box now">' +
+            '  <div class="aq-box-lbl"><span class="live-dot pulse-primary" style="background-color:var(--success);width:8px;height:8px;flex-shrink:0;"></span> અત્યારે ચાલુ છે</div>' +
+            '  <div class="aq-box-row">' +
+            '    <span class="aq-tok-big">#' + proc.billNumber + '</span>' +
+            '    <span class="aq-cust-name">' + escapeHtml(proc.customerName || 'ગ્રાહક') + '</span>' +
+            (procWt ? '<span class="aq-wt">(' + procWt + ')</span>' : '') +
+            '  </div>' +
+            multiNote +
+            '  <div class="aq-btn-row">' +
+            '    <button type="button" class="aq-btn-big aq-btn-done" data-aq-complete-next="' + proc.id + '">✅ તૈયાર છે (#' + proc.billNumber + ')</button>' +
+            '  </div>' +
+            autoNextNote +
+            '</div>';
+        } else {
+          nowBoxHtml =
+            '<div class="aq-box">' +
+            '  <div class="aq-box-lbl">⚪ અત્યારે મિલ</div>' +
+            '  <div class="aq-box-row"><span class="aq-cust-name" style="font-size:1rem;">મિલ ખાલી છે</span></div>' +
+            '  <div class="aq-helper">' + (nextW ? 'બાજુમાંથી ▶ શરૂ કરો દબાવો' : 'બધા ટોકન હોલ્ડમાં છે — નીચેથી પાછું લાવો') + '</div>' +
+            '</div>';
+        }
 
+        // Box 2: NEXT UP
+        let nextBoxHtml = '';
+        if (nextW) {
+          const nextWt = aqBillWeight(nextW);
+          nextBoxHtml =
+            '<div class="aq-box next">' +
+            '  <div class="aq-box-lbl">⏭️ હવે પછીનો નંબર</div>' +
+            '  <div class="aq-box-row">' +
+            '    <span class="aq-tok-big">#' + nextW.billNumber + '</span>' +
+            '    <span class="aq-cust-name">' + escapeHtml(nextW.customerName || 'ગ્રાહક') + '</span>' +
+            (nextWt ? '<span class="aq-wt">(' + nextWt + ')</span>' : '') +
+            '  </div>' +
+            '  <div class="aq-btn-row">' +
+            (!proc
+              ? '<button type="button" class="aq-btn-big aq-btn-start" data-aq-start-next="' + nextW.id + '">▶ શરૂ કરો (#' + nextW.billNumber + ')</button>'
+              : '') +
+            '    <button type="button" class="aq-btn-hold" data-aq-hold="' + nextW.id + '">⏸ હોલ્ડ કરો</button>' +
+            '  </div>' +
+            '  <div class="aq-helper">' + (proc ? 'આ ગ્રાહક હજુ ન આવ્યા હોય તો "હોલ્ડ કરો" દબાવો' : 'આ ટોકનને હમણાં શરૂ કરો અથવા હોલ્ડમાં મૂકો') + '</div>' +
+            '</div>';
+        } else {
+          nextBoxHtml =
+            '<div class="aq-box">' +
+            '  <div class="aq-box-lbl">⏭️ હવે પછીનો નંબર</div>' +
+            '  <div class="aq-box-row"><span class="aq-cust-name" style="color:var(--muted-foreground);">લાઈનમાં કોઈ નથી</span></div>' +
+            '  <div class="aq-helper">' + (held.length > 0 ? 'નીચેના હોલ્ડ ટોકનમાંથી કોઈને પાછું લાવી શકો છો' : 'નવું બિલ બનાવશો એટલે અહીં દેખાશે') + '</div>' +
+            '</div>';
+        }
+
+        // Visual strip of upcoming waiting tokens (#1041, #1042...)
+        const queueStripHtml = restWaiting.length > 0
+          ? '<div class="aq-strip">' +
+              '<span class="aq-strip-lbl">આગળની લાઈન:</span>' +
+              restWaiting.slice(0, 6).map(x =>
+                '<button type="button" class="aq-qchip' + (aqPickedBillId === x.id ? ' selected' : '') + '" data-aq-pick="' + x.id + '">#' + x.billNumber + ' ' + escapeHtml(aqShortName(x.customerName)) + '</button>'
+              ).join('') +
+              (restWaiting.length > 6
+                ? '<button type="button" class="app-btn-ghost text-xs" style="min-height:32px;padding:0.2rem 0.5rem;" data-aq-open-waiting="1">+' + (restWaiting.length - 6) + ' વધુ →</button>'
+                : '') +
+            '</div>'
+          : '';
+
+        // Safe inline action bar when shopkeeper taps an upcoming chip
+        const pickBarHtml = pickedBill
+          ? '<div class="aq-pick-bar">' +
+              '<div class="text-xs font-extrabold text-[var(--foreground)] tabular-nums">#' + pickedBill.billNumber + ' • ' + escapeHtml(pickedBill.customerName || 'ગ્રાહક') + (aqBillWeight(pickedBill) ? ' (' + aqBillWeight(pickedBill) + ')' : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" class="app-btn-primary text-xs" style="min-height:36px;padding:0.35rem 0.7rem;" data-aq-start-next="' + pickedBill.id + '">▶ હમણાં શરૂ કરો</button>' +
+                '<button type="button" class="aq-btn-hold" style="min-height:36px;padding:0.3rem 0.65rem;font-size:0.75rem;" data-aq-hold="' + pickedBill.id + '">⏸ હોલ્ડ</button>' +
+                '<button type="button" class="app-btn-ghost text-xs" style="min-height:36px;padding:0.3rem 0.5rem;" data-aq-pick-close="1">✕</button>' +
+              '</div>' +
+            '</div>'
+          : '';
+
+        // Clear held strip with customer names so one tap brings them right back
         const heldRowHtml = held.length > 0
-          ? '<div class="w-full pt-2 mt-1 border-t border-[var(--card-border)] flex flex-wrap items-center gap-1.5">' +
-              '<span class="text-xs font-bold text-[var(--warning)] mr-0.5">⏸ હોલ્ડ (પાછું લાવો):</span>' +
+          ? '<div class="aq-strip">' +
+              '<span class="aq-strip-lbl hold">⏸ હોલ્ડ (પાછું લાવો):</span>' +
               held.slice(0, 6).map(x =>
-                '<button type="button" class="aq-toggle off tabular-nums" style="min-height:32px;padding:0.2rem 0.65rem;" data-aq-hold="' + x.id + '" title="' + escapeHtml(x.customerName || 'ગ્રાહક') + ' — પાછું લાઈનમાં લાવો">▶ #' + x.billNumber + '</button>'
+                '<button type="button" class="aq-qchip hold" data-aq-hold="' + x.id + '" title="' + escapeHtml(x.customerName || 'ગ્રાહક') + ' — પાછું લાઈનમાં લાવો">↩ #' + x.billNumber + ' ' + escapeHtml(aqShortName(x.customerName)) + '</button>'
               ).join('') +
               (held.length > 6
-                ? '<button type="button" class="app-btn-ghost text-xs" style="min-height:30px;padding:0.2rem 0.5rem;" data-aq-open-held="1">બધા ' + held.length + ' જુઓ →</button>'
+                ? '<button type="button" class="app-btn-ghost text-xs" style="min-height:32px;padding:0.2rem 0.5rem;" data-aq-open-held="1">બધા ' + held.length + ' જુઓ →</button>'
                 : '') +
             '</div>'
           : '';
 
         bar.innerHTML =
-          '<div class="aq-main">' +
-          '  <div class="aq-title">' + titleHtml + '</div>' +
-          '  <div class="aq-sub">' + subText + '</div>' +
-          '</div>' +
-          '<div class="aq-actions">' + actionBtnHtml + toggleBtnHtml + '</div>' +
+          headHtml +
+          '<div class="aq-grid">' + nowBoxHtml + nextBoxHtml + '</div>' +
+          queueStripHtml +
+          pickBarHtml +
           heldRowHtml;
 
         syncBillStatusDefault();
@@ -3682,11 +3768,29 @@
             const tog = e.target.closest('[data-aq-toggle]');
             if (tog) { toggleAutoQueue(); return; }
             const doneBtn = e.target.closest('[data-aq-complete-next]');
-            if (doneBtn) { updateOrderStatus(doneBtn.getAttribute('data-aq-complete-next'), 'completed'); return; }
+            if (doneBtn) { aqPickedBillId = null; updateOrderStatus(doneBtn.getAttribute('data-aq-complete-next'), 'completed'); return; }
             const startBtn = e.target.closest('[data-aq-start-next]');
-            if (startBtn) { updateOrderStatus(startBtn.getAttribute('data-aq-start-next'), 'processing'); return; }
+            if (startBtn) { aqPickedBillId = null; updateOrderStatus(startBtn.getAttribute('data-aq-start-next'), 'processing'); return; }
             const holdBtn = e.target.closest('[data-aq-hold]');
-            if (holdBtn) { toggleOrderHold(holdBtn.getAttribute('data-aq-hold')); return; }
+            if (holdBtn) { aqPickedBillId = null; toggleOrderHold(holdBtn.getAttribute('data-aq-hold')); return; }
+            const pickBtn = e.target.closest('[data-aq-pick]');
+            if (pickBtn) {
+              const pid = pickBtn.getAttribute('data-aq-pick');
+              aqPickedBillId = (aqPickedBillId === pid) ? null : pid;
+              renderAutoQueueBar();
+              return;
+            }
+            if (e.target.closest('[data-aq-pick-close]')) {
+              aqPickedBillId = null;
+              renderAutoQueueBar();
+              return;
+            }
+            if (e.target.closest('[data-aq-open-waiting]')) {
+              orderFilter = 'waiting';
+              document.querySelectorAll('[data-order-filter]').forEach(c => c.classList.toggle('active', c.getAttribute('data-order-filter') === 'waiting'));
+              switchAdminTab('tracker');
+              return;
+            }
             const openHeldBtn = e.target.closest('[data-aq-open-held]');
             if (openHeldBtn) {
               orderFilter = 'held';
