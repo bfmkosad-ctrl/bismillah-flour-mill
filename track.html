@@ -591,44 +591,73 @@
       refreshAlertVoices();
       try {
         if (window.speechSynthesis) {
+          const onVoices = () => {
+            refreshAlertVoices();
+            document.querySelectorAll('[data-alert-voice-label]').forEach((el) => {
+              el.textContent = getVoiceBadgeText();
+            });
+          };
           if (typeof window.speechSynthesis.addEventListener === 'function') {
-            window.speechSynthesis.addEventListener('voiceschanged', refreshAlertVoices);
+            window.speechSynthesis.addEventListener('voiceschanged', onVoices);
           } else {
-            window.speechSynthesis.onvoiceschanged = refreshAlertVoices;
+            window.speechSynthesis.onvoiceschanged = onVoices;
           }
         }
       } catch (_) {}
 
-      function pickAlertVoice() {
+      function findBestVoice(voices, matcher) {
+        const hits = (voices || []).filter(matcher);
+        if (!hits.length) return null;
+        return hits.find(v => v && v.localService === true) || hits[0];
+      }
+
+      function pickAlertVoice(excludeMode) {
         try {
-          if (!window.speechSynthesis) return { voice: null, lang: 'gu-IN', mode: 'gu' };
+          if (!window.speechSynthesis) return { voice: null, lang: 'en-IN', mode: 'en' };
           refreshAlertVoices();
           const voices = cachedAlertVoices || [];
           const normLang = (v) => String((v && v.lang) || '').replace(/_/g, '-').toLowerCase();
           const normName = (v) => String((v && v.name) || '').toLowerCase();
 
-          // 1. Always prefer Gujarati (gu / gu-IN / "Gujarati")
-          const gu = voices.find(v => /^gu(-|$)/.test(normLang(v)) || normName(v).includes('gujarati') || normName(v).includes('ગુજરાતી'));
-          if (gu) {
-            return { voice: gu, lang: 'gu-IN', mode: 'gu' };
+          // 1. Gujarati (only if actually installed on device; prefer offline local voice)
+          if (excludeMode !== 'gu' && excludeMode !== 'gu+hi') {
+            const gu = findBestVoice(voices, v => /^gu(-|$)/.test(normLang(v)) || normName(v).includes('gujarati') || normName(v).includes('ગુજરાતી'));
+            if (gu) return { voice: gu, lang: gu.lang || 'gu-IN', mode: 'gu' };
           }
 
-          // 2. If voices haven't finished loading yet on Chrome, keep Gujarati (never force English!)
+          // 2. Hindi (widely installed on Indian Android phones; clear & reliable)
+          if (excludeMode !== 'hi' && excludeMode !== 'gu+hi') {
+            const hi = findBestVoice(voices, v => /^hi(-|$)/.test(normLang(v)) || normName(v).includes('hindi') || normName(v).includes('हिंदी'));
+            if (hi) return { voice: hi, lang: hi.lang || 'hi-IN', mode: 'hi' };
+          }
+
+          // 3. Indian English / any English voice (always works cleanly, never silent!)
+          const enIn = findBestVoice(voices, v => /^en-in(-|$)/.test(normLang(v)));
+          if (enIn) return { voice: enIn, lang: enIn.lang || 'en-IN', mode: 'en' };
+          const enAny = findBestVoice(voices, v => /^en(-|$)/.test(normLang(v)));
+          if (enAny) return { voice: enAny, lang: enAny.lang || 'en-IN', mode: 'en' };
+
+          // 4. Empty list (very early WebView before voices load): pick based on browser language, safe fallback en-IN
           if (voices.length === 0) {
-            return { voice: null, lang: 'gu-IN', mode: 'gu' };
+            const navL = String((navigator && navigator.language) || '').toLowerCase();
+            if (excludeMode !== 'gu' && excludeMode !== 'gu+hi' && navL.startsWith('gu')) {
+              return { voice: null, lang: 'gu-IN', mode: 'gu' };
+            }
+            if (excludeMode !== 'hi' && excludeMode !== 'gu+hi' && navL.startsWith('hi')) {
+              return { voice: null, lang: 'hi-IN', mode: 'hi' };
+            }
           }
-
-          // 3. Fallback to Hindi only if Gujarati pack is genuinely absent on this phone
-          const hi = voices.find(v => /^hi(-|$)/.test(normLang(v)) || normName(v).includes('hindi') || normName(v).includes('हिंदी'));
-          if (hi) {
-            return { voice: hi, lang: 'hi-IN', mode: 'hi' };
-          }
-
-          // 4. Still request Gujarati (voice: null) so OS TTS can route to Gujarati if supported
-          return { voice: null, lang: 'gu-IN', mode: 'gu' };
+          return { voice: voices[0] || null, lang: (voices[0] && voices[0].lang) || 'en-IN', mode: 'en' };
         } catch (_) {
-          return { voice: null, lang: 'gu-IN', mode: 'gu' };
+          return { voice: null, lang: 'en-IN', mode: 'en' };
         }
+      }
+
+      function getVoiceBadgeText() {
+        const p = pickAlertVoice();
+        if (p.mode === 'gu') return '🔊 અવાજ: ગુજરાતી';
+        if (p.mode === 'hi') return '🔊 અવાજ: हिंदी (આ ફોનમાં ગુજરાતી અવાજ નથી)';
+        return '🔊 અવાજ: English (ગુજરાતી અવાજ માટે ફોન TTS Settings તપાસો)';
       }
 
       function formatAmtNum(n) {
@@ -647,19 +676,17 @@
         return { total, due, isPaid, isPartial };
       }
 
-      function buildAmountSpeechPhrase(order, lang, isProcessing) {
+      function buildAmountSpeechPhrase(order, mode, isProcessing) {
         const amt = getOrderAmountInfo(order);
         if (!amt) return '';
         const totStr = formatAmtNum(amt.total);
         const dueStr = formatAmtNum(amt.due);
-        const isGu = /^gu/i.test(lang || '');
-        const isHi = /^hi/i.test(lang || '');
-        if (isGu) {
+        if (mode === 'gu') {
           if (amt.isPaid) return ' બિલ ' + totStr + ' રૂપિયા જમા છે.';
           if (amt.isPartial) return ' કુલ બિલ ' + totStr + ' રૂપિયા, બાકી ' + dueStr + ' રૂપિયા છે.';
           return isProcessing ? (' બિલ ' + totStr + ' રૂપિયા છે.') : (' તમારા ' + dueStr + ' રૂપિયા બાકી છે.');
         }
-        if (isHi) {
+        if (mode === 'hi') {
           if (amt.isPaid) return ' बिल ' + totStr + ' रुपये जमा है।';
           if (amt.isPartial) return ' कुल बिल ' + totStr + ' रुपये, बाकी ' + dueStr + ' रुपये हैं।';
           return isProcessing ? (' बिल ' + totStr + ' रुपये है।') : (' आपके ' + dueStr + ' रुपये बाकी हैं।');
@@ -669,10 +696,31 @@
         return isProcessing ? (' Bill amount is ' + totStr + ' rupees.') : (' Amount due is ' + dueStr + ' rupees.');
       }
 
-      function speakCustomerAlert(orderOrToken, kind) {
+      function buildSpeechMessage(orderObj, tokNum, kind, mode) {
+        const isProc = (kind === 'processing');
+        const amtPhrase = buildAmountSpeechPhrase(orderObj, mode, isProc);
+        if (kind === 'test') {
+          if (mode === 'gu') return 'એલર્ટ ચાલુ થઈ ગયું છે.' + (amtPhrase ? (' ટોકન ' + tokNum + ',' + amtPhrase) : '');
+          if (mode === 'hi') return 'अलर्ट चालू हो गया है।' + (amtPhrase ? (' टोकन ' + tokNum + ',' + amtPhrase) : '');
+          return 'Voice alert is on.' + (amtPhrase ? (' Token ' + tokNum + '.' + amtPhrase) : '');
+        }
+        if (kind === 'processing') {
+          if (mode === 'gu') return 'ટોકન ' + tokNum + ', તમારો નંબર ચાલુ થઈ ગયો છે.' + amtPhrase;
+          if (mode === 'hi') return 'टोकन ' + tokNum + ', आपका नंबर चालू हो गया है।' + amtPhrase;
+          return 'Token ' + tokNum + ', your grinding has started.' + amtPhrase;
+        }
+        if (kind === 'completed') {
+          if (mode === 'gu') return 'ટોકન ' + tokNum + ', તમારો લોટ તૈયાર થઈ ગયો છે!' + amtPhrase + ' કૃપા કરીને લઈ જાઓ.';
+          if (mode === 'hi') return 'टोकन ' + tokNum + ', आपका आटा तैयार हो गया है!' + amtPhrase + ' कृपया ले जाइए।';
+          return 'Token ' + tokNum + ', your flour is ready!' + amtPhrase + ' Please collect it.';
+        }
+        return '';
+      }
+
+      function speakCustomerAlert(orderOrToken, kind, retryExcludeMode) {
         try {
           if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
-          const picked = pickAlertVoice();
+          const picked = pickAlertVoice(retryExcludeMode);
           let orderObj = (orderOrToken && typeof orderOrToken === 'object') ? orderOrToken : null;
           if (!orderObj) {
             const wantTok = String(orderOrToken || '');
@@ -683,36 +731,33 @@
           }
           const tokRaw = orderObj ? orderObj.billNumber : orderOrToken;
           const num = String(tokRaw || '').replace(/\D+/g, '');
-          let msg = '';
-          if (kind === 'test') {
-            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, false);
-            msg = /^gu/i.test(picked.lang) ? ('એલર્ટ ચાલુ થઈ ગયું છે.' + (amtPhrase ? (' ટોકન ' + num + ',' + amtPhrase) : ''))
-              : (/^hi/i.test(picked.lang) ? ('अलर्ट चालू हो गया है।' + (amtPhrase ? (' टोकन ' + num + ',' + amtPhrase) : ''))
-                : ('Voice alert is on.' + (amtPhrase ? (' Token ' + num + '.' + amtPhrase) : '')));
-          } else if (kind === 'processing') {
-            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, true);
-            msg = /^gu/i.test(picked.lang)
-              ? ('ટોકન ' + num + ', તમારો નંબર ચાલુ થઈ ગયો છે.' + amtPhrase)
-              : (/^hi/i.test(picked.lang)
-                ? ('टोकन ' + num + ', आपका नंबर चालू हो गया है।' + amtPhrase)
-                : ('Token ' + num + ', your grinding has started.' + amtPhrase));
-          } else if (kind === 'completed') {
-            const amtPhrase = buildAmountSpeechPhrase(orderObj, picked.lang, false);
-            msg = /^gu/i.test(picked.lang)
-              ? ('ટોકન ' + num + ', તમારો લોટ તૈયાર થઈ ગયો છે!' + amtPhrase + ' કૃપા કરીને લઈ જાઓ.')
-              : (/^hi/i.test(picked.lang)
-                ? ('टोकन ' + num + ', आपका आटा तैयार हो गया है!' + amtPhrase + ' कृपया ले जाइए।')
-                : ('Token ' + num + ', your flour is ready!' + amtPhrase + ' Please collect it.'));
-          }
+          const msg = buildSpeechMessage(orderObj, num, kind, picked.mode);
           if (!msg) return;
-          window.speechSynthesis.cancel();
+
+          const ss = window.speechSynthesis;
+          // Only cancel if something is actively speaking/queued (avoids Android drop bug)
+          if (ss.speaking || ss.pending) {
+            try { ss.cancel(); } catch (_) {}
+          }
+          try { if (ss.paused) ss.resume(); } catch (_) {}
+
           const u = new SpeechSynthesisUtterance(msg);
           if (picked.voice) u.voice = picked.voice;
           u.lang = picked.lang;
-          u.rate = 0.94;
+          u.rate = picked.mode === 'en' ? 0.96 : 0.92;
           u.pitch = 1.0;
           u.volume = 1.0;
-          window.speechSynthesis.speak(u);
+          u.onerror = () => {
+            // If Gujarati or Hindi voice failed (e.g. offline/missing pack), retry once with safer fallback
+            if (!retryExcludeMode && picked.mode === 'gu') {
+              speakCustomerAlert(orderObj || num, kind, 'gu');
+            } else if (retryExcludeMode === 'gu' && picked.mode === 'hi') {
+              speakCustomerAlert(orderObj || num, kind, 'gu+hi');
+            } else if (!retryExcludeMode && picked.mode === 'hi') {
+              speakCustomerAlert(orderObj || num, kind, 'gu+hi');
+            }
+          };
+          ss.speak(u);
         } catch (_) {}
       }
 
@@ -755,11 +800,14 @@
         speakCustomerAlert(order, isReady ? 'completed' : 'processing');
 
         if (isReady) {
-          // One gentle repeat chime + voice after 3.2s so customer doesn't miss it
+          // Wait 7s so full message + rupee amount finishes speaking cleanly before repeating once
           setTimeout(() => {
+            try {
+              if (window.speechSynthesis && window.speechSynthesis.speaking) return;
+            } catch (_) {}
             playAlertChime(true);
             speakCustomerAlert(order, 'completed');
-          }, 3200);
+          }, 7000);
         }
 
         // Optional browser notification if already granted
@@ -830,6 +878,7 @@
                       ? '✅ સ્ક્રીન ચાલુ રહેશે — નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ રકમ સાથે ફોન બોલશે! (પેજ ખુલ્લું રાખજો)'
                       : 'એકવાર દબાવો: વારો આવતા અને લોટ તૈયાર થતા જ આ ફોન રકમ સાથે બોલીને જણાવશે.') +
              '    </div>' +
+             '    <div class="text-[11px] font-semibold text-[var(--primary)]" data-alert-voice-label>' + escapeHtml(getVoiceBadgeText()) + '</div>' +
              '  </div>')
           : '';
 
