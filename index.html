@@ -735,54 +735,48 @@
           </button>
         </form>
 
-        <div id="quick-track-tokens" class="flex flex-wrap items-center justify-center gap-2 pt-1"></div>
+        <div id="quick-track-tokens" class="hidden"></div>
         <div id="tracked-order-result" class="max-w-2xl mx-auto"></div>
       </section>
 
-      <!-- Live Queue Token Board -->
+      <!-- Live Queue Summary (Counts Only — Token numbers hidden until searched) -->
       <section class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-2">
             <span class="live-dot pulse-success"></span>
-            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">દુકાનનું લાઈવ ટોકન બોર્ડ</h2>
+            <h2 class="text-base sm:text-lg font-extrabold text-[var(--foreground)]">દુકાનની લાઈવ કતાર</h2>
           </div>
           <span id="live-last-updated" class="text-xs text-[var(--muted-foreground)] tabular-nums">છેલ્લું અપડેટ: હમણાં</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
-              <div class="flex items-center gap-2 font-bold text-sm text-[var(--primary)]">
-                <svg class="spin-slow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-                પ્રોસેસિંગમાં (દળણાઈ ચાલુ)
-              </div>
-              <span id="board-count-processing" class="px-2 py-0.5 rounded-full text-xs font-bold soft-primary tabular-nums">0</span>
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 text-center space-y-1">
+            <div class="inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm text-[var(--primary)]">
+              <svg class="spin-slow shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+              <span>પ્રોસેસિંગમાં</span>
             </div>
-            <div id="board-col-processing" class="space-y-2.5"></div>
+            <div id="board-count-processing" class="text-2xl sm:text-3xl font-extrabold text-[var(--primary)] tabular-nums">0</div>
           </div>
 
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
-              <div class="flex items-center gap-2 font-bold text-sm text-[var(--warning)]">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                વેઇટિંગમાં (કતાર)
-              </div>
-              <span id="board-count-waiting" class="px-2 py-0.5 rounded-full text-xs font-bold soft-warning tabular-nums">0</span>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 text-center space-y-1">
+            <div class="inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm text-[var(--warning)]">
+              <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>વેઇટિંગમાં</span>
             </div>
-            <div id="board-col-waiting" class="space-y-2.5"></div>
+            <div id="board-count-waiting" class="text-2xl sm:text-3xl font-extrabold text-[var(--warning)] tabular-nums">0</div>
           </div>
 
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between pb-2.5 border-b border-[var(--card-border)]">
-              <div class="flex items-center gap-2 font-bold text-sm text-[var(--success)]">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                તૈયાર / કમ્પ્લીટ
-              </div>
-              <span id="board-count-completed" class="px-2 py-0.5 rounded-full text-xs font-bold soft-success tabular-nums">0</span>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:p-4 text-center space-y-1">
+            <div class="inline-flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm text-[var(--success)]">
+              <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>તૈયાર</span>
             </div>
-            <div id="board-col-completed" class="space-y-2.5"></div>
+            <div id="board-count-completed" class="text-2xl sm:text-3xl font-extrabold text-[var(--success)] tabular-nums">0</div>
           </div>
         </div>
+        <p class="text-center text-xs text-[var(--muted-foreground)] px-2">
+          🔒 પ્રાઇવસી માટે લાઈવ ટોકન નંબર અહીં છુપાવેલા છે — ફક્ત તમારો ટોકન નંબર અથવા 10 અંકનો મોબાઇલ નંબર ઉપર નાખીને સ્ટેટસ જુઓ.
+        </p>
       </section>
 
       <!-- Top 10 Customers Leaderboard (Preview) -->
@@ -2579,12 +2573,7 @@
         const activeOrders = getLivePublicList().filter(b => b.status !== 'delivered').sort((a, b) => a.billNumber - b.billNumber);
 
         const quickEl = document.getElementById('quick-track-tokens');
-        quickEl.innerHTML = activeOrders.length
-          ? '<span class="text-xs text-[var(--muted-foreground)]">લાઈવ ટોકન:</span>' + activeOrders.map(b => {
-              const active = String(b.billNumber) === String(trackedQuery).trim().replace(/^#/, '');
-              return '<button type="button" class="filter-chip tabular-nums ' + (active ? 'active' : '') + '" data-quick-track="' + b.billNumber + '">#' + b.billNumber + ' · ' + STATUS_META[b.status || 'waiting'].label + '</button>';
-            }).join('')
-          : '';
+        if (quickEl) quickEl.innerHTML = '';
 
         const q = String(trackedQuery || '').trim().replace(/^#/, '').toLowerCase();
         document.getElementById('track-query-input').value = trackedQuery || '';
@@ -2623,7 +2612,7 @@
             (b.customerName || '').toLowerCase().includes(q)
           );
           if (matches.length === 0) {
-            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1"><div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div><div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર તપાસો અથવા નીચે લાઈવ ટોકન બોર્ડમાંથી પસંદ કરો.</div></div>';
+            resultEl.innerHTML = '<div class="mt-2 rounded-xl surface-muted border border-dashed border-[var(--border)] p-5 text-center space-y-1"><div class="font-bold text-sm">"' + escapeHtml(trackedQuery) + '" થી કોઈ ઓર્ડર મળ્યો નથી</div><div class="text-xs text-[var(--muted-foreground)]">સાચો ટોકન નંબર અથવા પૂરો 10 અંકનો મોબાઇલ નંબર નાખો.</div></div>';
           } else {
             const bill = matches.sort((a, b) => b.billNumber - a.billNumber)[0];
             resultEl.innerHTML = buildTrackedOrderCard(bill, false);
@@ -2638,10 +2627,6 @@
         document.getElementById('board-count-processing').textContent = String(proc.length);
         document.getElementById('board-count-waiting').textContent = String(wait.length);
         document.getElementById('board-count-completed').textContent = String(comp.length);
-
-        document.getElementById('board-col-processing').innerHTML = renderPublicColumn(proc, 'અત્યારે કોઈ ઓર્ડર પ્રોસેસિંગમાં નથી');
-        document.getElementById('board-col-waiting').innerHTML = renderPublicColumn(wait, 'અત્યારે કતાર ખાલી છે');
-        document.getElementById('board-col-completed').innerHTML = renderPublicColumn(comp, 'હમણાં કોઈ ઓર્ડર પિકઅપ માટે તૈયાર નથી');
 
         const topEl = document.getElementById('preview-top10-list');
         if (topEl) {
