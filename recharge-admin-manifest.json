@@ -1,27 +1,39 @@
 {
-  "id": "./recharge-admin.html",
-  "name": "બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ — દુકાનદાર એડમિન",
+  "id": "/bismillah-flour-mill/recharge-admin.html?app=recharge-admin-v2",
+  "name": "બિસ્મિલ્લાહ રિચાર્જ એડમિન",
   "short_name": "રિચાર્જ એડમિન",
   "description": "દુકાનદાર માટે લાઇવ મોબાઇલ રિચાર્જ રિક્વેસ્ટ, UPI વેરિફિકેશન અને પ્લાન મેનેજમેન્ટ એપ.",
   "lang": "gu",
-  "start_url": "./recharge-admin.html",
+  "start_url": "./recharge-admin.html?app=recharge-admin-v2",
   "scope": "./recharge-admin.html",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f4f5f0",
-  "theme_color": "#0f5132",
+  "background_color": "#eef2ff",
+  "theme_color": "#4338ca",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./recharge-admin-icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./recharge-admin-icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./recharge-admin-icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./recharge-admin-icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

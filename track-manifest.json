@@ -1,10 +1,11 @@
 {
+  "id": "/bismillah-flour-mill/track.html",
   "name": "બિસ્મિલ્લાહ ફ્લોર મિલ — લાઈવ ટ્રેકિંગ",
   "short_name": "લાઈવ ટ્રેકિંગ",
   "description": "બિસ્મિલ્લાહ ફ્લોર મિલ પર તમારા ઓર્ડરનું લાઈવ સ્ટેટસ જુઓ.",
   "lang": "gu",
   "start_url": "./track.html",
-  "scope": "./",
+  "scope": "./track.html",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f5f4ef",

@@ -1,10 +1,11 @@
 {
+  "id": "/bismillah-flour-mill/index.html",
   "name": "બિસ્મિલ્લાહ ફ્લોર મિલ — બિલિંગ અને લાઈવ ટ્રેકિંગ",
   "short_name": "બિસ્મિલ્લાહ મિલ",
   "description": "બિસ્મિલ્લાહ ફ્લોર મિલ માટે ઓટોમેટિક બિલિંગ, ગ્રાહક ઉધાર ખાતું અને લાઈવ ઓર્ડર ટ્રેકિંગ એપ.",
   "lang": "gu",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#f6f5f0",
