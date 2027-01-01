@@ -239,6 +239,7 @@
                 <span>જો નામ લખ્યું હોય તો આ ગ્રાહકને "ગ્રાહક વિગત" માં સેવ કરો</span>
                 <span id="next-cust-code-walkin" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums soft-primary">કોડ: 101</span>
               </label>
+              <div id="walkin-dup-warn" class="hidden rounded-xl p-2.5 text-xs font-semibold border space-y-1.5" style="background:color-mix(in srgb,var(--warning) 12%,var(--card));border-color:color-mix(in srgb,var(--warning) 45%,transparent);"></div>
             </div>
 
             <div id="selected-customer-info" class="hidden rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -877,6 +878,7 @@
             <span class="text-[var(--muted-foreground)]">ટાઈમ સ્લોટ બુકિંગ અને લાઈવ ઓર્ડર બોર્ડ પર પ્રાથમિકતા બેજ દેખાશે</span>
           </span>
         </label>
+        <div id="cust-dup-warn" class="hidden rounded-xl p-2.5 text-xs font-semibold border leading-relaxed" style="background:color-mix(in srgb,var(--warning) 12%,var(--card));border-color:color-mix(in srgb,var(--warning) 45%,transparent);"></div>
         <div class="flex items-center justify-end gap-2 pt-2">
           <button type="button" class="app-btn-secondary" data-close-modal="customer-modal">રદ કરો</button>
           <button type="submit" class="app-btn-primary">ગ્રાહક સેવ કરો</button>
@@ -2091,9 +2093,11 @@
         const buildOpt = (entry) => {
           const { c, bal } = entry;
           const cCode = normalizeCustomerCode(c.customerCode);
+          const addr = String(c.address || '').trim();
+          const addrTxt = addr ? ' • ' + (addr.length > 22 ? addr.slice(0, 22) + '…' : addr) : '';
           const tareTxt = round3(c.tareWeight) > 0 ? ' • ડબ્બો ' + formatKg(c.tareWeight) + ' કિલો' : '';
           const statusTxt = bal > 0.01 ? ' — બાકી ' + formatINR(bal) : '';
-          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml((cCode ? cCode + ' — ' : '') + c.name + (c.phone ? ' (' + c.phone + ')' : '') + tareTxt + statusTxt) + '</option>';
+          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml((cCode ? cCode + ' — ' : '') + c.name + addrTxt + (c.phone ? ' (' + c.phone + ')' : '') + tareTxt + statusTxt) + '</option>';
         };
 
         let html = '<option value="">— રોકડ / નવો ગ્રાહક —</option>';
@@ -2177,6 +2181,7 @@
           if (q) {
             const matched =
               matchQuery(c.name) ||
+              matchQuery(c.address) ||
               (c.phone && String(c.phone).replace(/\D/g, '').includes(qDigits || qClean)) ||
               (cCode && qClean && cCode.includes(qClean)) ||
               (qDigits && toks.some(t => String(t).includes(qDigits))) ||
@@ -2184,12 +2189,14 @@
             if (!matched) return;
           }
           const isSel = sel && sel.value === c.id;
+          const addr = String(c.address || '').trim();
+          const addrHint = addr ? ' <span class="opacity-70 font-normal">(' + escapeHtml(addr.length > 16 ? addr.slice(0, 16) + '…' : addr) + ')</span>' : '';
           const tokHint = toks.length > 0
             ? ' <span class="opacity-75 tabular-nums">#' + toks.slice(0, 2).join(', #') + (toks.length > 2 ? '…' : '') + '</span>'
             : '';
           items.push(
             '<button type="button" data-pick-cust-id="' + escapeHtml(c.id) + '" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs font-bold border transition" style="background:var(--card);border-color:' + (isSel ? 'var(--error)' : 'color-mix(in srgb,var(--error) 28%,transparent)') + ';' + (isSel ? 'box-shadow:0 0 0 2px color-mix(in srgb,var(--error) 25%,transparent);' : '') + '">' +
-            '<span class="truncate text-[var(--foreground)]">' + (cCode ? '<span class="opacity-70 tabular-nums">' + escapeHtml(cCode) + ' · </span>' : '') + escapeHtml(c.name) + tokHint + '</span>' +
+            '<span class="truncate text-[var(--foreground)]">' + (cCode ? '<span class="opacity-70 tabular-nums">' + escapeHtml(cCode) + ' · </span>' : '') + escapeHtml(c.name) + addrHint + tokHint + '</span>' +
             '<span class="shrink-0 tabular-nums text-[var(--error)]">બાકી ' + formatINR(bal) + '</span>' +
             '</button>'
           );
@@ -2247,7 +2254,11 @@
           walkin.classList.add('hidden');
           banner.classList.remove('hidden');
           const cCode = normalizeCustomerCode(c.customerCode);
-          document.getElementById('sel-cust-title').textContent = (cCode ? '[' + cCode + '] ' : '') + c.name;
+          const normN = String(c.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+          const sameNameCount = normN ? state.customers.filter(x => x && String(x.name || '').trim().replace(/\s+/g, ' ').toLowerCase() === normN).length : 0;
+          const titleEl = document.getElementById('sel-cust-title');
+          titleEl.innerHTML = escapeHtml((cCode ? '[' + cCode + '] ' : '') + c.name) +
+            (sameNameCount > 1 ? ' <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold soft-warning align-middle">⚠️ એક જ નામના ' + sameNameCount + ' ગ્રાહક</span>' : '');
           const tareInfo = round3(c.tareWeight) > 0 ? ('ડબ્બાનું વજન: ' + formatKg(c.tareWeight) + ' કિલો (આપોઆપ બાદ)') : '';
           document.getElementById('sel-cust-meta').textContent = [c.phone ? 'મો: ' + c.phone : '', tareInfo, c.address, c.note].filter(Boolean).join(' • ') || 'નિયમિત ગ્રાહક';
           const pill = document.getElementById('sel-cust-balance-pill');
@@ -2561,6 +2572,8 @@
         document.getElementById('walkin-name').value = '';
         document.getElementById('walkin-phone').value = '';
         document.getElementById('walkin-save-customer').checked = false;
+        const _wDup = document.getElementById('walkin-dup-warn');
+        if (_wDup) { _wDup.innerHTML = ''; _wDup.classList.add('hidden'); }
         document.getElementById('bill-extra-charge').value = '';
         document.getElementById('bill-discount').value = '';
         document.getElementById('bill-paid-amount').value = '';
@@ -3170,6 +3183,8 @@
 
       function openCustomerModal(custId) {
         document.getElementById('customer-form').reset();
+        const _cDup = document.getElementById('cust-dup-warn');
+        if (_cDup) { _cDup.innerHTML = ''; _cDup.classList.add('hidden'); }
         const codeEl = document.getElementById('cust-form-code');
         if (custId) {
           const c = getCustomerById(custId);
@@ -4245,6 +4260,115 @@
           }
         });
 
+        function normCustName(raw) {
+          return String(raw || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+        function normCustPhone10(raw) {
+          if (window.CustomerQR && window.CustomerQR.normalizePhone10) return window.CustomerQR.normalizePhone10(raw);
+          const d = String(raw || '').replace(/\D+/g, '');
+          return d.length >= 10 ? d.slice(-10) : '';
+        }
+        function describeCustShort(c) {
+          const code = normalizeCustomerCode(c && c.customerCode);
+          const parts = [];
+          if (code) parts.push('કોડ ' + code);
+          if (c && c.phone) parts.push(c.phone);
+          if (c && c.address) parts.push(c.address);
+          return '"' + (c ? c.name : '') + '"' + (parts.length ? ' (' + parts.join(' • ') + ')' : '');
+        }
+        function findDupCustomers(name, phone, excludeId) {
+          const nKey = normCustName(name);
+          const pKey = normCustPhone10(phone);
+          const samePhone = pKey
+            ? state.customers.filter(c => c && c.id !== excludeId && normCustPhone10(c.phone) === pKey)
+            : [];
+          const sameName = nKey
+            ? state.customers.filter(c => c && c.id !== excludeId && normCustName(c.name) === nKey && !samePhone.some(sp => sp.id === c.id))
+            : [];
+          return { samePhone, sameName };
+        }
+        function updateCustModalDupWarn() {
+          const box = document.getElementById('cust-dup-warn');
+          if (!box) return;
+          const id = document.getElementById('cust-form-id').value;
+          const name = document.getElementById('cust-form-name').value;
+          const phone = document.getElementById('cust-form-phone').value;
+          const { samePhone, sameName } = findDupCustomers(name, phone, id);
+          if (!samePhone.length && !sameName.length) {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+          }
+          const lines = [];
+          if (samePhone.length) {
+            lines.push('🚨 <strong>આ મોબાઇલ નંબર પહેલેથી છે:</strong> ' + samePhone.map(c => escapeHtml(describeCustShort(c))).join(', '));
+          }
+          if (sameName.length) {
+            lines.push('⚠️ <strong>આ જ નામના ગ્રાહક પહેલેથી છે:</strong> ' + sameName.slice(0, 3).map(c => escapeHtml(describeCustShort(c))).join(', ') + (sameName.length > 3 ? ' (+' + (sameName.length - 3) + ')' : '') + ' — અલગ ઓળખ માટે નામ સાથે અટક કે મહોલ્લો લખો.');
+          }
+          box.innerHTML = lines.join('<br/>');
+          box.classList.remove('hidden');
+        }
+        function updateWalkinDupWarn() {
+          const box = document.getElementById('walkin-dup-warn');
+          if (!box) return;
+          if (document.getElementById('bill-customer-select').value) {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+          }
+          const name = document.getElementById('walkin-name').value;
+          const phone = document.getElementById('walkin-phone').value;
+          const { samePhone, sameName } = findDupCustomers(name, phone, '');
+          const hits = samePhone.concat(sameName).slice(0, 3);
+          if (!hits.length) {
+            box.innerHTML = '';
+            box.classList.add('hidden');
+            return;
+          }
+          const hdr = samePhone.length
+            ? '🚨 <strong>આ મોબાઇલ નંબરના ગ્રાહક પહેલેથી છે!</strong>'
+            : '⚠️ <strong>આ જ નામના ગ્રાહક પહેલેથી છે — સાચા ગ્રાહક પસંદ કરો:</strong>';
+          box.innerHTML = '<div>' + hdr + '</div>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+            hits.map(c =>
+              '<button type="button" class="app-btn-secondary text-[11px] font-bold" style="min-height:32px;padding:0.2rem 0.6rem;background:var(--card);" data-walkin-pick-cust="' + escapeHtml(c.id) + '">→ ' + escapeHtml(describeCustShort(c)) + '</button>'
+            ).join('') +
+            '</div>';
+          box.classList.remove('hidden');
+        }
+
+        const cNameInp = document.getElementById('cust-form-name');
+        const cPhoneInp = document.getElementById('cust-form-phone');
+        if (cNameInp) cNameInp.addEventListener('input', updateCustModalDupWarn);
+        if (cPhoneInp) cPhoneInp.addEventListener('input', updateCustModalDupWarn);
+
+        const wNameInp = document.getElementById('walkin-name');
+        const wPhoneInp = document.getElementById('walkin-phone');
+        if (wNameInp) wNameInp.addEventListener('input', updateWalkinDupWarn);
+        if (wPhoneInp) wPhoneInp.addEventListener('input', updateWalkinDupWarn);
+        const wDupBox = document.getElementById('walkin-dup-warn');
+        if (wDupBox) {
+          wDupBox.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-walkin-pick-cust]');
+            if (!btn) return;
+            const cid = btn.getAttribute('data-walkin-pick-cust');
+            const cust = getCustomerById(cid);
+            if (!cust) return;
+            billCustomerFilter = 'all';
+            renderCustomerDropdown(cid);
+            paidManuallyEdited = false;
+            if (draftRows.length > 0) {
+              draftRows[0].tareQty = round3(cust.tareWeight) > 0 ? String(round3(cust.tareWeight)) : '';
+            }
+            wDupBox.classList.add('hidden');
+            updateSelectedCustomerUI();
+            renderBillItems();
+            updateBillSummary();
+            showToast('✅ ' + cust.name + ' પસંદ થઈ ગયા!');
+          });
+        }
+
         document.getElementById('customer-form').addEventListener('submit', (e) => {
           e.preventDefault();
           const id = document.getElementById('cust-form-id').value;
@@ -4268,27 +4392,50 @@
             return;
           }
 
-          let savedId = id;
-          if (id) {
-            const ex = existingCust;
-            if (ex) { ex.customerCode = customerCode; ex.name = name; ex.phone = phone; ex.address = address; ex.tareWeight = tareWeight; ex.openingBalance = opening; ex.note = note; ex.isPrime = isPrime; }
-            showToast('ગ્રાહકની માહિતી અપડેટ થઈ ગઈ (કોડ ' + customerCode + ')');
-          } else {
-            savedId = uid('cust');
-            state.customers.unshift({ id: savedId, customerCode, name, phone, address, tareWeight, openingBalance: opening, note, isPrime, createdAt: getTodayISO() });
-            if (adminTab === 'billing' && draftRows.length > 0 && tareWeight > 0) {
-              draftRows[0].tareQty = String(tareWeight);
+          const doSaveCustomer = () => {
+            let savedId = id;
+            if (id) {
+              const ex = existingCust;
+              if (ex) { ex.customerCode = customerCode; ex.name = name; ex.phone = phone; ex.address = address; ex.tareWeight = tareWeight; ex.openingBalance = opening; ex.note = note; ex.isPrime = isPrime; }
+              showToast('ગ્રાહકની માહિતી અપડેટ થઈ ગઈ (કોડ ' + customerCode + ')');
+            } else {
+              savedId = uid('cust');
+              state.customers.unshift({ id: savedId, customerCode, name, phone, address, tareWeight, openingBalance: opening, note, isPrime, createdAt: getTodayISO() });
+              if (adminTab === 'billing' && draftRows.length > 0 && tareWeight > 0) {
+                draftRows[0].tareQty = String(tareWeight);
+              }
+              showToast('નવો ગ્રાહક "' + name + '" ઉમેરાઈ ગયો! (કોડ ' + customerCode + ')');
             }
-            showToast('નવો ગ્રાહક "' + name + '" ઉમેરાઈ ગયો! (કોડ ' + customerCode + ')');
+            saveState(true);
+            if (isCloudAdmin()) {
+              const custObj = getCustomerById(savedId);
+              if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'ગ્રાહક Cloud સેવ ભૂલ');
+              cloudSafeRun(window.MillCloud.syncPrimePhoneHashes(state.customers), 'Prime લિસ્ટ સિંક ભૂલ');
+            }
+            closeModal('customer-modal'); renderHeader(); renderCustomers();
+            if (adminTab === 'billing') { renderCustomerDropdown(savedId); renderBillItems(); updateBillSummary(); }
+          };
+
+          const { samePhone, sameName } = findDupCustomers(name, phone, id);
+          if (samePhone.length > 0) {
+            askConfirm(
+              '⚠️ એક જ મોબાઇલ નંબર મળ્યો!',
+              'આ મોબાઇલ નંબર પહેલેથી ' + describeCustShort(samePhone[0]) + ' ના ખાતામાં છે. છતાં શું તમે બીજું અલગ ખાતું બનાવવા માંગો છો?',
+              doSaveCustomer,
+              'હા, છતાં સેવ કરો'
+            );
+            return;
           }
-          saveState(true);
-          if (isCloudAdmin()) {
-            const custObj = getCustomerById(savedId);
-            if (custObj) cloudSafeRun(window.MillCloud.saveCustomer(custObj, window.MillCloud.computeTopCustomers(state.bills, state.customers)), 'ગ્રાહક Cloud સેવ ભૂલ');
-            cloudSafeRun(window.MillCloud.syncPrimePhoneHashes(state.customers), 'Prime લિસ્ટ સિંક ભૂલ');
+          if (sameName.length > 0) {
+            askConfirm(
+              '⚠️ એક જ નામના ગ્રાહક પહેલેથી છે!',
+              describeCustShort(sameName[0]) + ' પહેલેથી લિસ્ટમાં છે. અલગ ઓળખ માટે નામ સાથે અટક કે મહોલ્લો લખો. છતાં સેવ કરવું છે?',
+              doSaveCustomer,
+              'હા, સેવ કરો'
+            );
+            return;
           }
-          closeModal('customer-modal'); renderHeader(); renderCustomers();
-          if (adminTab === 'billing') { renderCustomerDropdown(savedId); renderBillItems(); updateBillSummary(); }
+          doSaveCustomer();
         });
 
         document.getElementById('payment-form').addEventListener('submit', (e) => {

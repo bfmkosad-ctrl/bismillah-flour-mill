@@ -132,6 +132,8 @@
             </div>
           </div>
           <div id="my-qr-err" class="hidden text-xs font-bold text-[var(--error)]"></div>
+          <div id="my-qr-name-hint" class="hidden text-[11px] font-semibold rounded-lg px-2.5 py-1.5 border" style="background:color-mix(in srgb,var(--warning) 12%,var(--card));border-color:color-mix(in srgb,var(--warning) 40%,transparent);"></div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">💡 એક જ નામના બે ગ્રાહક હોય તો નામ સાથે અટક/મહોલ્લો લખો — QR કાર્ડ અને મોબાઇલ નંબરથી જ સાચી ઓળખ થશે.</div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="submit" class="app-btn-primary text-sm px-5">🪪 મારો QR કાર્ડ બનાવો</button>
             <button id="btn-my-qr-cancel" type="button" class="app-btn-secondary text-xs hidden" style="min-height:42px;padding:0.45rem 0.9rem;">રદ કરો</button>
@@ -882,6 +884,18 @@
              '  </div>')
           : '';
 
+        const normPubName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const myPubName = normPubName(order.shortName);
+        const sameNameOrders = (myPubName && myPubName !== 'ગ્રાહક' && myPubName !== 'રોકડ ગ્રાહક')
+          ? publicOrders.filter((x) => normPubName(x && x.shortName) === myPubName)
+          : [];
+        const sameNameCount = sameNameOrders.length;
+        const sameNameWarnHtml = sameNameCount > 1
+          ? ('  <div class="rounded-xl p-2.5 text-xs font-bold border leading-snug" style="background:color-mix(in srgb,var(--warning) 14%,var(--card));border-color:color-mix(in srgb,var(--warning) 45%,transparent);">' +
+             '    ⚠️ ધ્યાન રાખો: કતારમાં <strong>"' + escapeHtml(order.shortName) + '"</strong> જેવા જ નામના <strong>' + sameNameCount + ' ઓર્ડર</strong> ચાલુ છે! સાચો ટોકન <strong>#' + escapeHtml(order.billNumber) + '</strong> અને વજન/વિગત ખાસ જોઈને જ લોટ લેજો.' +
+             '  </div>')
+          : '';
+
         const amountRowHtml = amt
           ? ('    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-1 border-t border-[var(--card-border)]">' +
              '      <span class="text-xs font-bold text-[var(--muted-foreground)]">બિલ રકમ: <strong class="text-sm font-extrabold text-[var(--foreground)] tabular-nums">₹' + escapeHtml(formatAmtNum(amt.total)) + '</strong></span>' +
@@ -894,6 +908,7 @@
         return (
           '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
                (banner ? '<div class="rounded-xl p-3 text-sm font-extrabold text-center ' + (banner.kind === 'completed' ? 'soft-success' : 'soft-primary') + '">' + escapeHtml(banner.text) + '</div>' : '') +
+               sameNameWarnHtml +
           '  <div class="flex flex-wrap items-start justify-between gap-3">' +
           '    <div>' +
           '      <div class="text-xs font-semibold text-[var(--muted-foreground)]">ટોકન નંબર</div>' +
@@ -942,6 +957,17 @@
         );
       }
 
+      window.bfmCountSameActiveName = function (rawName) {
+        const clean = String(rawName || '').trim().replace(/\s+/g, ' ');
+        if (!clean || clean.length < 2) return 0;
+        const firstWord = clean.split(' ')[0].toLowerCase();
+        if (!firstWord || firstWord.length < 2) return 0;
+        return publicOrders.filter((o) => {
+          const sn = String((o && o.shortName) || '').trim().replace(/\s+/g, ' ').toLowerCase();
+          return sn && (sn === clean.toLowerCase() || sn.split(' ')[0] === firstWord);
+        }).length;
+      };
+
       function renderBoard() {
         checkWatchedOrderAlerts();
         document.getElementById('live-last-updated').textContent = 'છેલ્લું અપડેટ: ' + formatTimeGU(new Date().toISOString());
@@ -972,7 +998,21 @@
             } else {
               const found = lookupState.results[0];
               const liveMatch = active.find((b) => String(b.billNumber) === String(found.billNumber));
-              resultEl.innerHTML = buildOrderCard(liveMatch || found);
+              let multiBanner = '';
+              if (lookupState.results.length > 1) {
+                multiBanner =
+                  '<div class="mt-2 rounded-xl p-3 text-xs font-bold border space-y-2" style="background:color-mix(in srgb,var(--warning) 12%,var(--card));border-color:color-mix(in srgb,var(--warning) 45%,transparent);">' +
+                  '  <div>⚠️ આ મોબાઇલ નંબર પર <strong>' + lookupState.results.length + ' ઓર્ડર</strong> મળ્યા છે — સાચો ટોકન નંબર પસંદ કરો:</div>' +
+                  '  <div class="flex flex-wrap gap-1.5">' +
+                       lookupState.results.slice(0, 6).map((r) => {
+                         const liveR = active.find((b) => String(b.billNumber) === String(r.billNumber)) || r;
+                         const isCur = String(liveR.billNumber) === String((liveMatch || found).billNumber);
+                         return '<button type="button" class="filter-chip tabular-nums' + (isCur ? ' active' : '') + '" data-quick-track="' + escapeHtml(liveR.billNumber) + '">#' + escapeHtml(liveR.billNumber) + ' • ' + formatNum(liveR.totalQty || 0) + ' કિલો</button>';
+                       }).join('') +
+                  '  </div>' +
+                  '</div>';
+              }
+              resultEl.innerHTML = multiBanner + buildOrderCard(liveMatch || found);
             }
           } else if (cloudReady) {
             lookupState = { query: curQ, loading: true, results: null };
@@ -1650,6 +1690,21 @@
         displayBox.classList.add('hidden');
         form.classList.remove('hidden');
         if (phoneInp) phoneInp.focus();
+      }
+
+      const nameHintEl = document.getElementById('my-qr-name-hint');
+      if (nameInp && nameHintEl) {
+        nameInp.addEventListener('input', () => {
+          const val = String(nameInp.value || '').trim();
+          const cnt = (typeof window.bfmCountSameActiveName === 'function') ? window.bfmCountSameActiveName(val) : 0;
+          if (cnt >= 1) {
+            nameHintEl.textContent = '⚠️ ધ્યાન રાખો: કતારમાં "' + val.split(/\s+/)[0] + '" જેવા જ નામના ' + cnt + ' ઓર્ડર ચાલુ છે — અલગ ઓળખ માટે નામ સાથે અટક કે મહોલ્લો લખો.';
+            nameHintEl.classList.remove('hidden');
+          } else {
+            nameHintEl.textContent = '';
+            nameHintEl.classList.add('hidden');
+          }
+        });
       }
 
       form.addEventListener('submit', (e) => {
