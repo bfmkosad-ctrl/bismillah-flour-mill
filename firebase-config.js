@@ -12,5 +12,5 @@ window.FIREBASE_CONFIG = {
   measurementId: "G-6X998ZKBEJ"
 };
 
-// Optional extra security: add your admin Gmail inside the array below
-window.ADMIN_EMAILS = [];
+// Admin Gmail allowlist (case-insensitive check enforced in both apps)
+window.ADMIN_EMAILS = ["bfmkosad@gmail.com"];
