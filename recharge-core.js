@@ -26,6 +26,7 @@
   const DEFAULT_CONFIG = {
     shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
     upiId: '',
+    upiEnabled: true,
     shopOpen: true,
     soundOn: true,
     upiDiscount: {
@@ -398,6 +399,7 @@
     return {
       shopName: String(d.shopName || DEFAULT_CONFIG.shopName).trim() || DEFAULT_CONFIG.shopName,
       upiId: String(d.upiId || '').trim(),
+      upiEnabled: d.upiEnabled !== false,
       shopOpen: d.shopOpen !== false,
       soundOn: d.soundOn !== false,
       upiDiscount,
@@ -585,6 +587,7 @@
     await db.collection('publicShop').doc('recharge').set({
       shopName: clean.shopName,
       upiId: clean.upiId,
+      upiEnabled: clean.upiEnabled,
       shopOpen: clean.shopOpen,
       soundOn: clean.soundOn,
       upiDiscount: clean.upiDiscount,
@@ -606,6 +609,18 @@
     return openFlag;
   }
 
+  async function setUpiEnabled(isEnabled) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const flag = Boolean(isEnabled);
+    await db.collection('publicShop').doc('recharge').set(
+      { upiEnabled: flag, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    return flag;
+  }
+
   async function submitRequest(payload) {
     if (!db) throw new Error('Firebase not ready');
     const phone = String(payload.phone || '').replace(/\D/g, '');
@@ -617,7 +632,7 @@
     const customerName = '';
     const rawDesc = String(payload.planDesc || '').trim();
 
-    // Always re-read live shop config from server to block requests when closed and prevent stale discounts
+    // Always re-read live shop config from server to block requests when closed/UPI disabled and prevent stale discounts
     let discInfo = { originalAmount: amount, discount: 0, payableAmount: amount };
     try {
       const snap = await db.collection('publicShop').doc('recharge').get({ source: 'server' }).catch(() =>
@@ -629,11 +644,16 @@
         closedErr.code = 'SHOP_CLOSED';
         throw closedErr;
       }
+      if (payMethod === 'upi' && (liveCfg.upiEnabled === false || !liveCfg.upiId || !liveCfg.upiId.includes('@'))) {
+        const upiErr = new Error('UPI_DISABLED');
+        upiErr.code = 'UPI_DISABLED';
+        throw upiErr;
+      }
       if (payMethod === 'upi') {
         discInfo = calcUpiDiscount(liveCfg, amount, 'upi');
       }
     } catch (e) {
-      if (e && e.code === 'SHOP_CLOSED') throw e;
+      if (e && (e.code === 'SHOP_CLOSED' || e.code === 'UPI_DISABLED')) throw e;
       if (payMethod === 'upi' && payload.discountConfig) {
         discInfo = calcUpiDiscount(normalizeConfig({ upiDiscount: payload.discountConfig }), amount, 'upi');
       }
@@ -800,6 +820,7 @@
     watchConfig,
     saveConfig,
     setShopOpen,
+    setUpiEnabled,
     submitRequest,
     submitPaymentClaim,
     watchOrderStatus,

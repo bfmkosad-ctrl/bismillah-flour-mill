@@ -575,7 +575,8 @@
           ).join('');
         }
 
-        const hasUpi = Boolean(config.upiId && config.upiId.includes('@'));
+        const upiConfigured = Boolean(config.upiId && config.upiId.includes('@'));
+        const hasUpi = upiConfigured && config.upiEnabled !== false;
         if (!hasUpi && selectedPay === 'upi') selectedPay = 'cash';
         if (selectedPay !== 'upi' && selectedPay !== 'cash') selectedPay = hasUpi ? 'upi' : 'cash';
 
@@ -593,7 +594,13 @@
         if (hasUpi) methods.push({ id: 'upi', icon: '📲', title: t('payUpi'), sub: upiSubText, highlight: Boolean(upiDiscBadge) });
         methods.push({ id: 'cash', icon: '💵', title: t('payCash'), sub: t('payCashSub'), highlight: false });
 
-        $('pay-grid').innerHTML = methods.map((m) =>
+        const upiOffNotice = (!hasUpi && upiConfigured)
+          ? ('<div style="background:var(--warn-soft);color:var(--warn);border:1px solid #fde68a;border-radius:11px;padding:8px 11px;font-size:0.78rem;font-weight:700;text-align:center;">' +
+              (lang === 'gu' ? 'ℹ️ હાલ UPI પેમેન્ટ બંધ છે — ફક્ત રોકડા (કાઉન્ટર કોડ) ઉપલબ્ધ છે.' : 'ℹ️ अभी UPI पेमेंट बंद है — सिर्फ़ कैश (काउंटर कोड) उपलब्ध है।') +
+            '</div>')
+          : '';
+
+        $('pay-grid').innerHTML = upiOffNotice + methods.map((m) =>
           '<button type="button" class="pay-btn ' + (selectedPay === m.id ? 'active' : '') + '" data-pay="' + m.id + '">' +
           '<div class="pay-title">' + m.icon + ' ' + esc(m.title) + '</div>' +
           '<div class="pay-sub" style="' + (m.highlight ? 'color:var(--ok);font-weight:800;' : '') + '">' + esc(m.sub) + '</div></button>'
@@ -610,7 +617,7 @@
         const submitBtn = $('btn-submit');
         if (!box || !submitBtn) return;
 
-        const hasUpi = Boolean(config.upiId && config.upiId.includes('@'));
+        const hasUpi = Boolean(config.upiEnabled !== false && config.upiId && config.upiId.includes('@'));
         const isUpi = selectedPay === 'upi' && hasUpi;
         box.classList.toggle('hidden', !isUpi);
 
@@ -763,7 +770,7 @@
 
         const discAmt = Math.max(0, Number(activeOrder.discount) || 0);
         const payAmt = Math.max(1, Number(activeOrder.payableAmount) || Number(activeOrder.amount) || 0);
-        const showUpi = activeOrder.payMethod === 'upi' && config.upiId && config.upiId.includes('@') && !isDone && !isCancel;
+        const showUpi = activeOrder.payMethod === 'upi' && config.upiEnabled !== false && config.upiId && config.upiId.includes('@') && !isDone && !isCancel;
         const upiUri = showUpi ? window.RechargeCore.buildUpiUri(config.upiId, config.shopName, payAmt, activeOrder.token) : '';
         const qrSvg = showUpi && upiUri ? window.RechargeCore.QR.toSvg(upiUri, 180) : '';
         const claimed = claimedMap[activeOrder.token];
@@ -1214,6 +1221,13 @@
             config.shopOpen = false;
             renderActiveCard();
             toast(lang === 'gu' ? '🔴 હાલ દુકાન બંધ છે!' : '🔴 अभी दुकान बंद है!');
+            return;
+          }
+          if (err && err.code === 'UPI_DISABLED') {
+            config.upiEnabled = false;
+            selectedPay = 'cash';
+            render();
+            toast(lang === 'gu' ? '🚫 હાલ UPI પેમેન્ટ બંધ છે — રોકડા પસંદ કરો!' : '🚫 अभी UPI पेमेंट बंद है — कैश चुनें!');
             return;
           }
           errEl.textContent = (err && err.code === 'permission-denied') ? t('errPerm') : t('errNet');

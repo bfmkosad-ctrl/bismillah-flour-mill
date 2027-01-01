@@ -200,6 +200,7 @@
               <button type="button" data-lang="hi">हिंदी</button>
             </div>
             <button id="btn-shop-toggle" type="button" class="ghost-btn" style="background:#16a34a;border-color:#bbf7d0;">🟢 દુકાન ચાલુ</button>
+            <button id="btn-upi-toggle" type="button" class="ghost-btn" style="background:#1d4ed8;border-color:#bfdbfe;">💸 UPI ચાલુ</button>
             <button type="button" data-install-app class="ghost-btn install-btn">📲 એપ ઇન્સ્ટોલ</button>
             <button id="btn-share-admin-hdr" type="button" class="ghost-btn">📤 એપ શેર</button>
             <button id="btn-chime-test" type="button" class="ghost-btn">🔔</button>
@@ -216,6 +217,10 @@
       <div id="shop-closed-banner" class="err-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <span id="shop-closed-text"></span>
         <button id="btn-reopen-shop" type="button" class="btn btn-ok" style="padding:6px 12px;font-size:0.78rem;"></button>
+      </div>
+      <div id="upi-off-banner" class="warn-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="upi-off-text" style="font-size:0.8rem;font-weight:700;"></span>
+        <button id="btn-reopen-upi" type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;"></button>
       </div>
       <div id="notif-enable-bar" class="warn-box hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <span id="notif-enable-text" style="font-size:0.8rem;font-weight:700;"></span>
@@ -279,6 +284,7 @@
           </div>
           <p id="set-upi-tip" style="margin:0;font-size:0.78rem;color:var(--muted);"></p>
           <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:0.86rem;font-weight:600;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-upi-on" type="checkbox" style="width:16px;height:16px;accent-color:#1d4ed8;" /> <span id="set-l-upi-on">📲 ગ્રાહકો માટે UPI પેમેન્ટ ચાલુ રાખો</span></label>
             <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="set-sound" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" /> <span id="set-l-sound"></span></label>
           </div>
           <div><button id="btn-save-cfg" type="button" class="btn btn-primary"></button></div>
@@ -703,12 +709,33 @@
         }
       }
 
+      function syncUpiToggleUI() {
+        const upiOn = config.upiEnabled !== false;
+        const btn = $('btn-upi-toggle');
+        if (btn) {
+          btn.textContent = upiOn
+            ? (lang === 'gu' ? '💸 UPI ચાલુ' : '💸 UPI चालू')
+            : (lang === 'gu' ? '🚫 UPI બંધ' : '🚫 UPI बंद');
+          btn.style.background = upiOn ? '#1d4ed8' : '#64748b';
+          btn.style.borderColor = upiOn ? '#bfdbfe' : '#cbd5e1';
+        }
+        const banner = $('upi-off-banner');
+        if (banner) {
+          banner.classList.toggle('hidden', upiOn);
+          $('upi-off-text').textContent = lang === 'gu'
+            ? '🚫 હાલ UPI પેમેન્ટ બંધ છે — ગ્રાહક ફક્ત રોકડા (કાઉન્ટર કોડ) થી જ રિક્વેસ્ટ મોકલી શકશે.'
+            : '🚫 अभी UPI पेमेंट बंद है — कस्टमर सिर्फ़ कैश (काउंटर कोड) से ही रिक्वेस्ट भेज सकेंगे।';
+          $('btn-reopen-upi').textContent = lang === 'gu' ? '💸 UPI ચાલુ કરો' : '💸 UPI चालू करें';
+        }
+      }
+
       function renderStatic() {
         document.documentElement.lang = lang;
         $('hdr-title').textContent = config.shopName;
         $('hdr-sub').textContent = t('sub');
         $('btn-logout').textContent = t('logout');
         syncShopToggleUI();
+        syncUpiToggleUI();
         $('tab-q-lbl').textContent = t('tabQ');
         $('tab-s-lbl').textContent = t('tabS');
         $('tab-l-lbl').textContent = t('tabL');
@@ -974,6 +1001,10 @@
       function renderSettingsForm() {
         $('set-name').value = config.shopName;
         $('set-upi').value = config.upiId || '';
+        if ($('set-upi-on')) $('set-upi-on').checked = config.upiEnabled !== false;
+        if ($('set-l-upi-on')) $('set-l-upi-on').textContent = lang === 'gu'
+          ? '📲 ગ્રાહકો માટે UPI પેમેન્ટ ચાલુ રાખો'
+          : '📲 कस्टमर के लिए UPI पेमेंट चालू रखें';
         $('set-sound').checked = config.soundOn !== false;
         const d = config.upiDiscount || { enabled: false, type: 'flat', value: 5, minAmount: 100, maxDiscount: 20 };
         $('set-disc-on').checked = d.enabled === true;
@@ -1106,8 +1137,31 @@
         }
       }
 
+      async function toggleUpiEnabled(nextEnabled) {
+        const btn = $('btn-upi-toggle');
+        const reBtn = $('btn-reopen-upi');
+        if (btn) btn.disabled = true;
+        if (reBtn) reBtn.disabled = true;
+        try {
+          const savedFlag = await window.RechargeCore.setUpiEnabled(nextEnabled);
+          config.upiEnabled = savedFlag;
+          syncUpiToggleUI();
+          if (activeTab === 'settings' && $('set-upi-on')) $('set-upi-on').checked = savedFlag;
+          toast(savedFlag
+            ? (lang === 'gu' ? '🟢 UPI પેમેન્ટ ચાલુ થઈ ગયું!' : '🟢 UPI पेमेंट चालू हो गया!')
+            : (lang === 'gu' ? '⚪ UPI પેમેન્ટ બંધ કર્યું — હવે ફક્ત રોકડા (કોડ)!' : '⚪ UPI पेमेंट बंद — अब सिर्फ़ कैश (कोड)!'));
+        } catch (err) {
+          toast(t('rulesWarn'));
+        } finally {
+          if (btn) btn.disabled = false;
+          if (reBtn) reBtn.disabled = false;
+        }
+      }
+
       $('btn-shop-toggle').addEventListener('click', () => toggleShopOpen(config.shopOpen === false));
       $('btn-reopen-shop').addEventListener('click', () => toggleShopOpen(true));
+      $('btn-upi-toggle').addEventListener('click', () => toggleUpiEnabled(config.upiEnabled === false));
+      $('btn-reopen-upi').addEventListener('click', () => toggleUpiEnabled(true));
       document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
       $('btn-enable-notif').addEventListener('click', enableAlertsAndTest);
       $('btn-alert-stop').addEventListener('click', stopLoudAlarm);
@@ -1240,6 +1294,7 @@
       async function persistAllSettings() {
         config.shopName = ($('set-name').value || '').trim() || config.shopName;
         config.upiId = ($('set-upi').value || '').trim();
+        config.upiEnabled = $('set-upi-on') ? $('set-upi-on').checked : (config.upiEnabled !== false);
         config.soundOn = $('set-sound').checked;
         config.upiDiscount = readDiscDraft();
         try {
