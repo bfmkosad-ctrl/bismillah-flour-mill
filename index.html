@@ -230,6 +230,9 @@
                 <button id="btn-bill-code-go" type="button" class="app-btn-secondary text-sm min-h-[48px] px-3.5 shrink-0">→ વજન લખો</button>
               </div>
               <div id="bill-code-hint" class="text-xs mt-1 font-semibold hidden"></div>
+              <div id="qr-save-cust-wrap" class="hidden" style="margin-top:8px;">
+                <button id="btn-qr-save-customer-only" type="button" class="app-btn-primary text-xs w-full sm:w-auto px-3.5" style="min-height:40px;background-color:var(--success);color:#fff;">➕ ફક્ત ગ્રાહક સેવ કરો (વજન વગર)</button>
+              </div>
             </div>
 
             <div class="space-y-1.5">
@@ -2326,6 +2329,8 @@
         } else {
           const c = getCustomerById(cid);
           if (!c) return;
+          const _qrWrap = document.getElementById('qr-save-cust-wrap');
+          if (_qrWrap) _qrWrap.classList.add('hidden');
           const s = getCustomerStats(cid);
           walkin.classList.add('hidden');
           banner.classList.remove('hidden');
@@ -2632,6 +2637,8 @@
         document.getElementById('walkin-save-customer').checked = false;
         const _wDup = document.getElementById('walkin-dup-warn');
         if (_wDup) { _wDup.innerHTML = ''; _wDup.classList.add('hidden'); }
+        const _qrWrap = document.getElementById('qr-save-cust-wrap');
+        if (_qrWrap) _qrWrap.classList.add('hidden');
         const _bcs = document.getElementById('bill-cust-search');
         if (_bcs) _bcs.value = '';
         const _bcsClr = document.getElementById('btn-bill-cust-search-clear');
@@ -5768,7 +5775,11 @@
         const codeInp = document.getElementById('bill-customer-code');
         const hint = document.getElementById('bill-code-hint');
 
+        const qrSaveWrap = document.getElementById('qr-save-cust-wrap');
+        const qrSaveBtn = document.getElementById('btn-qr-save-customer-only');
+
         if (matched) {
+          if (qrSaveWrap) qrSaveWrap.classList.add('hidden');
           const matchedCode = normalizeCustomerCode(matched.customerCode);
           if (billCustomerFilter !== 'all') {
             billCustomerFilter = 'all';
@@ -5802,14 +5813,96 @@
           if (wn && parsed.name) wn.value = parsed.name;
           if (wSave) wSave.checked = true;
           updateSelectedCustomerUI();
+          if (qrSaveWrap) qrSaveWrap.classList.remove('hidden');
+          if (qrSaveBtn) {
+            qrSaveBtn.textContent = parsed.name
+              ? ('➕ ફક્ત ગ્રાહક સેવ કરો — ' + parsed.name)
+              : '➕ ફક્ત ગ્રાહક સેવ કરો (વજન વગર)';
+          }
           if (hint) {
-            hint.textContent = '🆕 નવો ગ્રાહક (' + CQR.formatPhonePretty(parsed.phone || parsed.code) + ') — ' + (parsed.name ? 'વજન લખો!' : 'નામ & વજન લખો!') + ' (સેવ કરશો એટલે આપોઆપ ઉમેરાશે)';
+            hint.textContent = '🆕 નવો ગ્રાહક (' + CQR.formatPhonePretty(parsed.phone || parsed.code) + ') — ' + (parsed.name ? 'વજન લખો!' : 'નામ & વજન લખો!') + ' (અથવા નીચેના બટનથી વજન વગર સેવ કરો)';
             hint.className = 'text-xs mt-1 font-bold text-[var(--primary)]';
           }
-          showToast('🆕 નવો ગ્રાહક મળ્યો — ' + (parsed.name ? 'હવે વજન લખો!' : 'નામ અને વજન લખો!'));
+          showToast('🆕 નવો ગ્રાહક મળ્યો — વજન લખો અથવા "ફક્ત ગ્રાહક સેવ કરો" દબાવો!');
           focusBillingWeightOrName(!parsed.name);
         }
         return true;
+      }
+
+      function saveWalkinCustomerOnly() {
+        const wn = document.getElementById('walkin-name');
+        const wp = document.getElementById('walkin-phone');
+        const wSave = document.getElementById('walkin-save-customer');
+        const codeInp = document.getElementById('bill-customer-code');
+        const hint = document.getElementById('bill-code-hint');
+        const qrSaveWrap = document.getElementById('qr-save-cust-wrap');
+
+        const custName = wn ? wn.value.trim() : '';
+        const custPhone = wp ? wp.value.trim() : '';
+        if (!custName) {
+          showToast('કૃપા કરીને પહેલા ગ્રાહકનું નામ લખો');
+          if (wn) wn.focus();
+          return;
+        }
+
+        const normPhone = (raw) => {
+          if (window.CustomerQR && window.CustomerQR.normalizePhone10) {
+            return window.CustomerQR.normalizePhone10(raw);
+          }
+          const d = String(raw || '').replace(/\D/g, '');
+          return d.length >= 10 ? d.slice(-10) : '';
+        };
+        const p10 = normPhone(custPhone);
+        const dup = p10
+          ? (state.customers || []).find(c => normPhone(c && c.phone) === p10) || null
+          : null;
+
+        if (dup) {
+          if (qrSaveWrap) qrSaveWrap.classList.add('hidden');
+          const dupCode = normalizeCustomerCode(dup.customerCode);
+          if (billCustomerFilter !== 'all') billCustomerFilter = 'all';
+          renderCustomerDropdown(dup.id);
+          if (codeInp) codeInp.value = dupCode;
+          updateSelectedCustomerUI();
+          if (hint) {
+            hint.textContent = 'ℹ️ આ નંબરના ગ્રાહક પહેલેથી સેવ છે: ' + dup.name + (dupCode ? (' (કોડ ' + dupCode + ')') : '');
+            hint.className = 'text-xs mt-1 font-bold text-[var(--primary)]';
+          }
+          showToast('ℹ️ પહેલેથી સેવ છે: ' + dup.name);
+          return;
+        }
+
+        const customer = {
+          id: uid('cust'),
+          customerCode: getNextCustomerCode(),
+          name: custName,
+          phone: p10 || custPhone,
+          address: '',
+          openingBalance: 0,
+          note: '',
+          createdAt: getTodayISO()
+        };
+        state.customers.unshift(customer);
+        saveState(true);
+        if (typeof isCloudAdmin === 'function' && isCloudAdmin() && window.MillCloud && window.MillCloud.saveCustomer) {
+          const topList = window.MillCloud.computeTopCustomers ? window.MillCloud.computeTopCustomers(state.bills, state.customers) : [];
+          cloudSafeRun(window.MillCloud.saveCustomer(customer, topList), 'ગ્રાહક Cloud સેવ ભૂલ');
+        }
+
+        if (qrSaveWrap) qrSaveWrap.classList.add('hidden');
+        if (wn) wn.value = '';
+        if (wp) wp.value = '';
+        if (wSave) wSave.checked = false;
+        if (billCustomerFilter !== 'all') billCustomerFilter = 'all';
+        renderCustomerDropdown(customer.id);
+        if (codeInp) codeInp.value = customer.customerCode;
+        updateSelectedCustomerUI();
+        renderHeader();
+        if (hint) {
+          hint.textContent = '✅ ગ્રાહક સેવ થઈ ગયો: ' + customer.name + ' (કોડ ' + customer.customerCode + ')';
+          hint.className = 'text-xs mt-1 font-bold text-[var(--success)]';
+        }
+        showToast('✅ ' + customer.name + ' (કોડ ' + customer.customerCode + ') સેવ થઈ ગયા!');
       }
 
       async function detectQrFromSource(source, detObj) {
@@ -5951,6 +6044,8 @@
       (function initCustomerQrUI() {
         const scanBtn = document.getElementById('btn-scan-customer-qr');
         if (scanBtn) scanBtn.addEventListener('click', () => { qrScanMode = 'billing'; openQrScanner(); });
+        const qrSaveOnlyBtn = document.getElementById('btn-qr-save-customer-only');
+        if (qrSaveOnlyBtn) qrSaveOnlyBtn.addEventListener('click', saveWalkinCustomerOnly);
 
         const fileInp = document.getElementById('qr-scanner-file');
         if (fileInp) {
