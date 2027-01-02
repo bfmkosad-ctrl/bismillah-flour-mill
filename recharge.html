@@ -331,6 +331,16 @@
       </div>
     </main>
 
+    <section id="token-lookup-card" class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;">
+      <div id="lookup-title" style="font-size:0.88rem;font-weight:800;">🔍 ટોકન નંબરથી રિક્વેસ્ટ જુઓ</div>
+      <div id="lookup-hint" style="font-size:0.74rem;color:var(--muted);font-weight:600;line-height:1.4;"></div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="inp-token-lookup" class="text-input" type="text" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="R-12345" style="flex:1;min-width:0;font-weight:800;letter-spacing:1px;text-transform:uppercase;font-variant-numeric:tabular-nums;" />
+        <button id="btn-token-lookup" type="button" class="btn-primary" style="width:auto;min-height:44px;padding:10px 16px;font-size:0.88rem;white-space:nowrap;flex-shrink:0;"></button>
+      </div>
+      <div id="token-lookup-err" class="err-box hidden" style="padding:8px 10px;font-size:0.78rem;"></div>
+    </section>
+
     <section id="share-card" class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;">
       <div style="font-size:0.86rem;font-weight:800;" id="shr-title">🔗 એપની લિંક બીજા ફોનમાં શેર કરો</div>
       <div id="shr-url" style="font-family:monospace;font-size:0.74rem;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px;word-break:break-all;"></div>
@@ -550,6 +560,14 @@
           s2: 'प्रोसेस',
           s3: 'हो गया',
           toastSent: 'रिक्वेस्ट भेज दी गई!',
+          lookupTitle: '🔍 टोकन नंबर से रिक्वेस्ट देखें',
+          lookupHint: 'दुकानदार से मिला टोकन नंबर (जैसे R-12345 या सिर्फ़ 12345) लिखें:',
+          lookupBtn: 'देखें →',
+          lookupChecking: 'चेक हो रहा है...',
+          lookupErrFmt: 'कृपया सही टोकन नंबर डालें (जैसे R-12345)।',
+          lookupErrNotFound: 'यह टोकन नहीं मिला। नंबर फिर चेक करें या दुकानदार से पूछें।',
+          lookupErrOffline: 'टोकन देखने के लिए इंटरनेट चालू होना ज़रूरी है।',
+          lookupErrNet: 'चेक नहीं हो सका — इंटरनेट चेक करके फिर कोशिश करें।',
           footer: 'आपका मोबाइल नंबर पब्लिक में कहीं नहीं दिखता • 100% सुरक्षित'
         },
         gu: {
@@ -590,6 +608,14 @@
           s2: 'પ્રોસેસ',
           s3: 'પૂર્ણ',
           toastSent: 'રિક્વેસ્ટ મોકલાઈ ગઈ!',
+          lookupTitle: '🔍 ટોકન નંબરથી રિક્વેસ્ટ જુઓ',
+          lookupHint: 'દુકાનદાર પાસેથી મળેલો ટોકન નંબર (જેમ કે R-12345 અથવા ફક્ત 12345) લખો:',
+          lookupBtn: 'જુઓ →',
+          lookupChecking: 'ચેક થાય છે...',
+          lookupErrFmt: 'કૃપા કરીને સાચો ટોકન નંબર લખો (જેમ કે R-12345).',
+          lookupErrNotFound: 'આ ટોકન મળ્યો નથી. નંબર ફરી ચેક કરો અથવા દુકાનદારને પૂછો.',
+          lookupErrOffline: 'ટોકન જોવા માટે ઇન્ટરનેટ ચાલુ હોવું જરૂરી છે.',
+          lookupErrNet: 'ચેક થઈ શક્યું નથી — ઇન્ટરનેટ ચેક કરી ફરી પ્રયાસ કરો.',
           footer: 'તમારો મોબાઇલ નંબર પબ્લિકમાં દેખાતો નથી • 100% સુરક્ષિત'
         }
       };
@@ -742,6 +768,11 @@
         $('cash-pin-hint').textContent = t('pinHint');
         $('sum-lbl').textContent = t('sumLbl');
         $('btn-submit').textContent = t('submitBtn');
+        if ($('lookup-title')) $('lookup-title').textContent = t('lookupTitle');
+        if ($('lookup-hint')) $('lookup-hint').textContent = t('lookupHint');
+        if ($('btn-token-lookup') && !$('btn-token-lookup').disabled) {
+          $('btn-token-lookup').textContent = t('lookupBtn');
+        }
         const step4El = $('step4-wrap');
         const oqrBtn = $('btn-make-offline-qr');
         const submitEl = $('btn-submit');
@@ -831,6 +862,7 @@
         const card = $('active-card');
         const oqrCard = $('offline-qr-card');
         const lrBar = $('last-redeem-bar');
+        const lookupCard = $('token-lookup-card');
         const lastRedeem = loadLastRedeem();
 
         if (activeOfflineQr && activeOfflineQr.payload) {
@@ -838,6 +870,7 @@
           if (closedCard) closedCard.classList.add('hidden');
           $('form-card').classList.add('hidden');
           if (lrBar) lrBar.classList.add('hidden');
+          if (lookupCard) lookupCard.classList.add('hidden');
           if (oqrCard) {
             const p = activeOfflineQr.phone;
             const prettyP = p.slice(0, 5) + ' ' + p.slice(5);
@@ -865,6 +898,7 @@
           const showClosed = !isOpen && !offlineMode;
           if (closedCard) closedCard.classList.toggle('hidden', !showClosed);
           $('form-card').classList.toggle('hidden', showClosed);
+          if (lookupCard) lookupCard.classList.toggle('hidden', offlineMode);
           if (lrBar) {
             if (lastRedeem && !offlineMode) {
               const isLRRedeem = lastRedeem.operator === 'Redeem';
@@ -885,6 +919,7 @@
           return;
         }
         if (lrBar) lrBar.classList.add('hidden');
+        if (lookupCard) lookupCard.classList.add('hidden');
         card.classList.remove('hidden');
         if (closedCard) closedCard.classList.add('hidden');
         $('form-card').classList.add('hidden');
@@ -1034,6 +1069,9 @@
             return;
           }
           activeOrder.status = doc.status;
+          if (doc.operator) activeOrder.operator = doc.operator;
+          if (doc.amount !== undefined && doc.amount !== null) activeOrder.amount = doc.amount;
+          if (doc.createdAt && !activeOrder.createdAt) activeOrder.createdAt = doc.createdAt;
           if (doc.redeemCode) activeOrder.redeemCode = doc.redeemCode;
           if (doc.redeemSentAt) activeOrder.redeemSentAt = doc.redeemSentAt;
           if (doc.redeemExpiresAt) activeOrder.redeemExpiresAt = doc.redeemExpiresAt;
@@ -1584,6 +1622,94 @@
           }).catch(() => {});
         }
       });
+
+      /* ---------------- Token Number Lookup (exact-token GET, privacy-safe) ---------------- */
+      function normalizeLookupToken(raw) {
+        let s = String(raw || '').toUpperCase().replace(/\s+/g, '');
+        if (!s) return '';
+        if (/^\d{3,10}$/.test(s)) s = 'R-' + s;
+        else if (/^R\d{3,10}$/.test(s)) s = 'R-' + s.slice(1);
+        return /^R-[A-Z0-9]{3,12}$/.test(s) ? s : '';
+      }
+
+      async function runTokenLookup() {
+        const inp = $('inp-token-lookup');
+        const btn = $('btn-token-lookup');
+        const errBox = $('token-lookup-err');
+        if (!inp || !btn || !errBox) return;
+
+        const cleanToken = normalizeLookupToken(inp.value);
+        if (!cleanToken) {
+          errBox.textContent = t('lookupErrFmt');
+          errBox.classList.remove('hidden');
+          inp.focus();
+          return;
+        }
+        if (offlineMode || !navigator.onLine || !window.RechargeCore || !window.RechargeCore.fetchOrderStatus) {
+          errBox.textContent = t('lookupErrOffline');
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        errBox.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = t('lookupChecking');
+        try {
+          const ok = await window.RechargeCore.init();
+          if (!ok) {
+            errBox.textContent = t('lookupErrOffline');
+            errBox.classList.remove('hidden');
+            return;
+          }
+          const doc = await window.RechargeCore.fetchOrderStatus(cleanToken);
+          if (!doc) {
+            errBox.textContent = t('lookupErrNotFound');
+            errBox.classList.remove('hidden');
+            return;
+          }
+          const ord = {
+            token: doc.token || cleanToken,
+            operator: doc.operator || 'Jio',
+            amount: doc.amount || 0,
+            planDesc: '',
+            status: doc.status || 'pending',
+            createdAt: doc.createdAt || '',
+            updatedAt: doc.updatedAt || '',
+            redeemCode: doc.redeemCode || '',
+            redeemSentAt: doc.redeemSentAt || '',
+            redeemExpiresAt: doc.redeemExpiresAt || '',
+            redeemUnlockHash: doc.redeemUnlockHash || ''
+          };
+          redeemUnlockDraft = '';
+          redeemUnlockErr = '';
+          inp.value = '';
+          saveActive(ord);
+          renderActiveCard();
+          attachStatusListener(ord.token);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          errBox.textContent = (err && err.code === 'permission-denied') ? t('errPerm') : t('lookupErrNet');
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = t('lookupBtn');
+        }
+      }
+
+      if ($('btn-token-lookup')) {
+        $('btn-token-lookup').addEventListener('click', runTokenLookup);
+      }
+      if ($('inp-token-lookup')) {
+        $('inp-token-lookup').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runTokenLookup();
+          }
+        });
+        $('inp-token-lookup').addEventListener('input', () => {
+          if ($('token-lookup-err')) $('token-lookup-err').classList.add('hidden');
+        });
+      }
 
       syncInstallButton();
       syncShareUI();

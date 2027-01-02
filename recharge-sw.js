@@ -2,7 +2,7 @@
    Uses scope './recharge.html' so it does not affect index.html, track.html, or recharge-admin.html.
    Pre-caches recharge.html so the customer app opens and creates Offline QR requests even with zero internet. */
 
-const CACHE_NAME = 'bismillah-recharge-cust-v2';
+const CACHE_NAME = 'bismillah-recharge-cust-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

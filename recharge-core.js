@@ -630,6 +630,13 @@
     );
   }
 
+  async function fetchOrderStatus(token) {
+    if (!db || !token) throw new Error('Firebase not ready');
+    const cleanToken = String(token).trim();
+    const snap = await db.collection('publicRechargeStatus').doc(cleanToken).get();
+    return snap.exists ? snap.data() : null;
+  }
+
   function watchAdminData(callbacks) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) return () => {};
     return db.collection('publicRecharges').orderBy('createdAt', 'desc').limit(150).onSnapshot(
@@ -910,6 +917,7 @@
     buildOfflineQrPayload,
     parseOfflineQrPayload,
     watchOrderStatus,
+    fetchOrderStatus,
     watchAdminData,
     updateStatus,
     sendRedeemCode,
