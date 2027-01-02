@@ -46,7 +46,7 @@
       </div>
 
       <!-- Shop Opening / Closing Time Strip -->
-      <div id="shop-hours-bar" class="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"></div>
+      <div id="shop-hours-bar" class="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2"></div>
     </header>
 
     <!-- Search Customer's Own Order -->
@@ -424,9 +424,9 @@
           const dotColor = st.isOpen ? 'var(--success)' : 'var(--error)';
           const shiftExtra = (st.activeShiftLabel && !st.isManual) ? ' (' + st.activeShiftLabel + ')' : '';
           const reasonHtml = (st.manualStatus === 'closed' && st.manualReason)
-            ? '<div class="w-full rounded-xl soft-error px-3 py-1.5 text-xs font-bold">કારણ: ' + escapeHtml(st.manualReason) + '</div>'
+            ? '<div class="w-full rounded-xl soft-error font-bold" style="padding:8px 12px;font-size:15px;line-height:1.4;">કારણ: ' + escapeHtml(st.manualReason) + '</div>'
             : (st.manualStatus === 'open' && st.manualReason)
-              ? '<div class="w-full rounded-xl soft-success px-3 py-1.5 text-xs font-bold">' + escapeHtml(st.manualReason) + '</div>'
+              ? '<div class="w-full rounded-xl soft-success font-bold" style="padding:8px 12px;font-size:15px;line-height:1.4;">' + escapeHtml(st.manualReason) + '</div>'
               : '';
           const weekRowsHtml = st.weekRows.map((r) =>
             '<div class="weekly-row ' + (r.isToday ? 'is-today' : '') + '">' +
@@ -436,19 +436,19 @@
           ).join('');
 
           hoursBar.innerHTML =
-            '<div class="w-full space-y-2">' +
+            '<div class="w-full" style="display:flex;flex-direction:column;gap:10px;">' +
             '  <div class="flex flex-wrap items-center justify-between gap-2.5">' +
-            '    <div class="flex flex-wrap items-center gap-2.5">' +
-            '      <span class="px-3.5 py-1.5 rounded-full text-sm sm:text-base font-extrabold inline-flex items-center gap-2 shadow-sm ' + badgeCls + '">' +
-            '        <span class="live-dot" style="background-color:' + dotColor + ';width:10px;height:10px;flex-shrink:0;"></span>' +
+            '    <div class="flex flex-wrap items-center" style="gap:10px 14px;">' +
+            '      <span class="rounded-full font-extrabold inline-flex items-center shadow-sm ' + badgeCls + '" style="font-size:clamp(17px,4.8vw,21px);line-height:1.25;padding:7px 15px;gap:9px;">' +
+            '        <span class="live-dot" style="background-color:' + dotColor + ';width:12px;height:12px;flex-shrink:0;"></span>' +
                      escapeHtml(st.label + shiftExtra) +
             '      </span>' +
-            '      <span class="text-sm sm:text-base font-extrabold text-[var(--foreground)] tabular-nums">🕒 આજે (' + escapeHtml(st.todayName) + '): ' + escapeHtml(st.todayText) + '</span>' +
+            '      <span class="font-extrabold text-[var(--foreground)] tabular-nums" style="font-size:clamp(16px,4.5vw,20px);line-height:1.35;">🕒 આજે (' + escapeHtml(st.todayName) + '): ' + escapeHtml(st.todayText) + '</span>' +
             '    </div>' +
-            '    <button type="button" id="btn-toggle-week-hours" class="app-btn-ghost text-xs sm:text-sm min-h-[32px] py-1 px-2.5">' + (weekPanelOpen ? 'અઠવાડિયાનો સમય ▴' : 'અઠવાડિયાનો સમય ▾') + '</button>' +
+            '    <button type="button" id="btn-toggle-week-hours" class="app-btn-secondary font-bold" style="font-size:14px;min-height:38px;padding:6px 12px;">' + (weekPanelOpen ? 'અઠવાડિયાનો સમય ▴' : 'અઠવાડિયાનો સમય ▾') + '</button>' +
             '  </div>' +
                  reasonHtml +
-                 (shopInfo.hoursNote ? '<div class="text-xs sm:text-sm text-[var(--muted-foreground)] font-semibold">' + escapeHtml(shopInfo.hoursNote) + '</div>' : '') +
+                 (shopInfo.hoursNote ? '<div class="text-[var(--muted-foreground)] font-semibold" style="font-size:14.5px;line-height:1.45;">' + escapeHtml(shopInfo.hoursNote) + '</div>' : '') +
             '  <div id="week-hours-panel" class="' + (weekPanelOpen ? '' : 'hidden ') + 'pt-2 border-t border-[var(--card-border)]">' + weekRowsHtml + '</div>' +
             '</div>';
 

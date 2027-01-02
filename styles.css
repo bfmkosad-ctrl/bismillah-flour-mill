@@ -609,7 +609,8 @@ table { border-spacing: 0; }
   gap: 0.35rem 0.75rem;
   padding: 0.48rem 0.65rem;
   border-radius: 0.6rem;
-  font-size: 0.82rem;
+  font-size: 15px;
+  line-height: 1.4;
   border: 1px solid transparent;
 }
 .weekly-row.is-today {
