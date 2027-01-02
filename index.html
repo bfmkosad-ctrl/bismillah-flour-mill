@@ -151,18 +151,25 @@
       <!-- TAB 1: NEW BILL + LIVE TOKEN -->
       <section id="view-billing" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div id="auto-queue-bar" class="lg:col-span-12 aq-bar idle"></div>
-        <div id="front-ready-deliver-card" class="lg:col-span-12 bg-[var(--card)] border rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-sm" style="border-color:color-mix(in srgb,var(--success) 38%,var(--border));">
+        <div id="front-ready-deliver-card" class="lg:col-span-12 bg-[var(--card)] border rounded-2xl shadow-sm" style="border-color:color-mix(in srgb,var(--success) 38%,var(--border));padding:10px 12px;">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="font-extrabold text-sm sm:text-base text-[var(--foreground)]">📦 તૈયાર ઓર્ડર — 1-Click ડિલિવર</span>
-              <span id="front-ready-count" class="px-2 py-0.5 rounded-full text-xs font-extrabold soft-success tabular-nums">0</span>
-            </div>
+            <button id="btn-front-ready-toggle" type="button" class="flex items-center gap-2 min-w-0 text-left cursor-pointer" style="background:transparent;border:0;padding:4px 2px;min-height:36px;" aria-expanded="false" aria-controls="front-ready-deliver-body">
+              <span class="font-extrabold text-sm text-[var(--foreground)] whitespace-nowrap">📦 તૈયાર ઓર્ડર</span>
+              <span id="front-ready-count" class="px-2 py-0.5 rounded-full text-xs font-extrabold soft-success tabular-nums shrink-0">0</span>
+              <span id="front-ready-chevron" class="px-2 py-0.5 rounded-lg text-xs font-bold" style="background:color-mix(in srgb,var(--foreground) 6%,transparent);color:var(--muted-foreground);white-space:nowrap;">▾ ખોલો</span>
+            </button>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button id="btn-front-scan-deliver-qr" type="button" class="hidden app-btn-primary text-xs min-h-[36px] px-3 whitespace-nowrap" style="background:var(--primary);color:#fff;">📷 QR ડિલિવર</button>
-              <button id="btn-front-open-tracker" type="button" class="app-btn-ghost text-xs min-h-[36px] px-2.5 whitespace-nowrap">બધા ઓર્ડર →</button>
+              <button id="btn-front-scan-deliver-qr" type="button" class="hidden app-btn-primary text-xs px-3 whitespace-nowrap" style="min-height:34px;background:var(--primary);color:#fff;">📷 QR ડિલિવર</button>
+              <button id="btn-front-open-tracker" type="button" class="app-btn-ghost text-xs px-2 whitespace-nowrap" style="min-height:34px;">બધા →</button>
             </div>
           </div>
-          <div id="front-ready-deliver-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+          <div id="front-ready-deliver-body" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--card-border);">
+            <div class="flex items-center gap-1.5" style="margin-bottom:8px;">
+              <input id="front-ready-search" type="search" inputmode="search" autocomplete="off" class="app-input text-xs font-semibold flex-1" style="min-height:36px;padding:0.35rem 0.65rem;" placeholder="🔍 ટોકન # કે નામ શોધો..." />
+              <button id="btn-front-ready-search-clear" type="button" class="app-btn-secondary text-xs hidden shrink-0" style="min-height:36px;padding:0 0.65rem;" aria-label="સાફ કરો">✕</button>
+            </div>
+            <div id="front-ready-deliver-list" class="grid grid-cols-1 md:grid-cols-2 gap-2" style="max-height:220px;overflow-y:auto;padding-right:2px;"></div>
+          </div>
         </div>
         <div id="edit-bill-banner" class="hidden lg:col-span-12 rounded-2xl soft-warning border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5" style="border-color:color-mix(in srgb,var(--warning) 45%,transparent);">
           <div class="min-w-0">
@@ -2884,38 +2891,75 @@
         return Boolean(state && state.shop && state.shop.qrDeliverEnabled === true);
       }
 
+      let frontReadyOpen = false;
+      let frontReadyQuery = '';
+
       function renderFrontReadyDeliver() {
         const listEl = document.getElementById('front-ready-deliver-list');
         const cntEl = document.getElementById('front-ready-count');
+        const bodyEl = document.getElementById('front-ready-deliver-body');
+        const toggleBtn = document.getElementById('btn-front-ready-toggle');
+        const chevEl = document.getElementById('front-ready-chevron');
+        const clearBtn = document.getElementById('btn-front-ready-search-clear');
         syncQrDeliverUI();
         if (!listEl || !cntEl) return;
+
         const readyBills = (state.bills || [])
           .filter(b => b && b.status === 'completed')
           .sort((a, b) => Number(a.billNumber) - Number(b.billNumber));
         cntEl.textContent = String(readyBills.length);
+
         if (!readyBills.length) {
-          listEl.innerHTML = '<div class="md:col-span-2 text-xs text-[var(--muted-foreground)] font-medium py-1">હમણાં કોઈ તૈયાર ઓર્ડર બાકી નથી — ઓર્ડર તૈયાર થતાં જ અહીં 1-Click બટન આવી જશે.</div>';
+          frontReadyOpen = false;
+          frontReadyQuery = '';
+          const sInp = document.getElementById('front-ready-search');
+          if (sInp && sInp.value) sInp.value = '';
+        }
+
+        if (bodyEl) bodyEl.classList.toggle('hidden', !frontReadyOpen);
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', frontReadyOpen ? 'true' : 'false');
+        if (chevEl) {
+          chevEl.textContent = !readyBills.length
+            ? 'કોઈ બાકી નથી'
+            : (frontReadyOpen ? '▴ બંધ' : '▾ ખોલો');
+        }
+        if (clearBtn) clearBtn.classList.toggle('hidden', !frontReadyQuery);
+        if (!frontReadyOpen) return;
+
+        const q = String(frontReadyQuery || '').trim().replace(/^#/, '').toLowerCase();
+        const filtered = q
+          ? readyBills.filter(b =>
+              String(b.billNumber).includes(q) ||
+              String(b.customerName || '').toLowerCase().includes(q) ||
+              String(b.customerPhone || '').toLowerCase().includes(q)
+            )
+          : readyBills;
+
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="md:col-span-2 text-xs text-[var(--muted-foreground)] font-medium py-1">' +
+            (q ? ('"' + escapeHtml(frontReadyQuery) + '" માટે કોઈ તૈયાર ઓર્ડર મળ્યો નથી.') : 'હમણાં કોઈ તૈયાર ઓર્ડર બાકી નથી.') +
+            '</div>';
           return;
         }
-        listEl.innerHTML = readyBills.map((b) => {
+        listEl.innerHTML = filtered.map((b) => {
           const paySt = getBillPayStatus(b);
           const isDue = paySt.due > 0.01;
           return (
-            '<div class="rounded-xl border p-2.5 flex flex-col gap-2" style="background:color-mix(in srgb,var(--success) 5%,var(--content));border-color:color-mix(in srgb,var(--success) 32%,var(--card-border));">' +
+            '<div class="rounded-xl border flex flex-col" style="padding:8px 10px;gap:6px;background:color-mix(in srgb,var(--success) 5%,var(--content));border-color:color-mix(in srgb,var(--success) 32%,var(--card-border));">' +
             '  <div class="flex items-center justify-between gap-2 min-w-0">' +
-            '    <div class="flex items-center gap-2 min-w-0">' +
-            '      <span class="px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] font-extrabold text-sm tabular-nums shrink-0">#' + b.billNumber + '</span>' +
-            '      <span class="font-bold text-sm truncate">' + escapeHtml(b.customerName || 'ગ્રાહક') + '</span>' +
+            '    <div class="flex items-center gap-1.5 min-w-0">' +
+            '      <span class="px-1.5 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] font-extrabold text-xs tabular-nums shrink-0">#' + b.billNumber + '</span>' +
+            '      <span class="font-bold text-xs truncate">' + escapeHtml(b.customerName || 'ગ્રાહક') + '</span>' +
             '    </div>' +
             '    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 tabular-nums ' + paySt.cls + '">' +
                    (isDue ? ('બાકી ' + formatINR(paySt.due)) : ('જમા ' + formatINR(b.currentTotal))) +
             '    </span>' +
             '  </div>' +
-            '  <div class="flex flex-wrap items-center gap-1.5">' +
+            '  <div class="flex items-center gap-1.5">' +
                  (isDue
-                   ? '<button type="button" class="app-btn-primary text-xs min-h-[36px] py-1 px-3 flex-1" style="background-color:var(--success);color:#fff;" data-quick-deliver-paid="' + b.id + '">✅ ' + formatINR(paySt.due) + ' મળ્યા & આપ્યું</button>' +
-                     '<button type="button" class="app-btn-secondary text-xs min-h-[36px] py-1 px-2.5 shrink-0" data-open-deliver-modal="' + b.id + '">💵 ઓછા / બાકી</button>'
-                   : '<button type="button" class="app-btn-primary text-xs min-h-[36px] py-1 px-3 flex-1" style="background-color:var(--success);color:#fff;" data-quick-deliver-already="' + b.id + '">✅ આપી દીધું</button>') +
+                   ? '<button type="button" class="app-btn-primary text-xs py-1 px-2.5 flex-1" style="min-height:32px;background-color:var(--success);color:#fff;" data-quick-deliver-paid="' + b.id + '">✅ ' + formatINR(paySt.due) + ' મળ્યા & આપ્યું</button>' +
+                     '<button type="button" class="app-btn-secondary text-xs py-1 px-2 shrink-0" style="min-height:32px;" data-open-deliver-modal="' + b.id + '">💵 ઓછા</button>'
+                   : '<button type="button" class="app-btn-primary text-xs py-1 px-2.5 flex-1" style="min-height:32px;background-color:var(--success);color:#fff;" data-quick-deliver-already="' + b.id + '">✅ આપી દીધું</button>') +
             '  </div>' +
             '</div>'
           );
@@ -4353,6 +4397,35 @@
         if (frontQrDelBtn) frontQrDelBtn.addEventListener('click', () => { qrScanMode = 'deliver'; openQrScanner(); });
         const frontOpenTrkBtn = document.getElementById('btn-front-open-tracker');
         if (frontOpenTrkBtn) frontOpenTrkBtn.addEventListener('click', () => switchAdminTab('tracker'));
+        const frontReadyToggleBtn = document.getElementById('btn-front-ready-toggle');
+        if (frontReadyToggleBtn) {
+          frontReadyToggleBtn.addEventListener('click', () => {
+            const hasReady = (state.bills || []).some(b => b && b.status === 'completed');
+            if (!hasReady) { showToast('હમણાં કોઈ તૈયાર ઓર્ડર બાકી નથી'); return; }
+            frontReadyOpen = !frontReadyOpen;
+            renderFrontReadyDeliver();
+            if (frontReadyOpen) {
+              const sInp = document.getElementById('front-ready-search');
+              if (sInp) setTimeout(() => { try { sInp.focus(); } catch (_) {} }, 60);
+            }
+          });
+        }
+        const frontReadySearchInp = document.getElementById('front-ready-search');
+        if (frontReadySearchInp) {
+          frontReadySearchInp.addEventListener('input', () => {
+            frontReadyQuery = frontReadySearchInp.value;
+            renderFrontReadyDeliver();
+          });
+        }
+        const frontReadySearchClear = document.getElementById('btn-front-ready-search-clear');
+        if (frontReadySearchClear) {
+          frontReadySearchClear.addEventListener('click', () => {
+            frontReadyQuery = '';
+            const sInp = document.getElementById('front-ready-search');
+            if (sInp) { sInp.value = ''; sInp.focus(); }
+            renderFrontReadyDeliver();
+          });
+        }
         const frontReadyListEl = document.getElementById('front-ready-deliver-list');
         if (frontReadyListEl) {
           frontReadyListEl.addEventListener('click', (e) => {
