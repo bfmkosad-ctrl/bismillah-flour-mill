@@ -269,7 +269,8 @@
             <button type="button" data-lang="hi">हिंदी</button>
             <button type="button" data-lang="gu">ગુજ</button>
           </div>
-          <button id="btn-install" type="button" class="hdr-btn">📲</button>
+          <button id="btn-share-hdr" type="button" class="hdr-btn" aria-label="Share">📤</button>
+          <button id="btn-install" type="button" class="hdr-btn" aria-label="Install">📲</button>
         </div>
       </div>
 
@@ -300,8 +301,7 @@
       <!-- Calculator Panel -->
       <div id="calc-panel" class="card hidden" style="display:flex;flex-direction:column;gap:12px;">
         <div class="calc-hdr">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <span id="sel-emoji" style="font-size:2rem;line-height:1;flex-shrink:0;"></span>
+          <div style="display:flex;align-items:center;min-width:0;flex:1;">
             <div style="min-width:0;">
               <div id="sel-name" style="font-size:clamp(1.38rem,5.2vw,1.75rem);font-weight:900;line-height:1.2;word-break:break-word;"></div>
               <div id="sel-rates" class="rate-pills tabular"></div>
@@ -493,10 +493,7 @@
               <button id="btn-scan-new-code" type="button" class="btn btn-accent" style="padding:10px 12px;flex-shrink:0;">📷</button>
             </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-            <div id="emoji-picker" class="strip" style="flex:1;"></div>
-            <button id="btn-add-item" type="submit" class="btn btn-primary" style="padding:9px 16px;flex-shrink:0;"></button>
-          </div>
+          <button id="btn-add-item" type="submit" class="btn btn-primary" style="width:100%;padding:10px 16px;"></button>
         </form>
 
         <!-- Edit Existing Items -->
@@ -504,6 +501,15 @@
           <input id="ed-search" type="search" class="inp" style="padding:8px 10px;font-size:0.86rem;" />
           <div id="rate-edit-list" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
+      </div>
+    </section>
+
+    <section id="share-card" class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;">
+      <div id="shr-title" style="font-size:0.88rem;font-weight:900;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button id="btn-share-native" type="button" class="btn btn-primary" style="flex:1;min-width:96px;padding:9px 10px;font-size:0.82rem;"></button>
+        <button id="btn-share-copy" type="button" class="btn btn-outline" style="flex:1;min-width:96px;padding:9px 10px;font-size:0.82rem;"></button>
+        <a id="btn-share-wa" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;min-width:100px;padding:9px 10px;font-size:0.82rem;text-decoration:none;background:#16a34a;">💬 WhatsApp</a>
       </div>
     </section>
 
@@ -568,7 +574,6 @@
       const STORE_CACHE = 'kirana_app_cache_v1';
       const STORE_LANG = 'kirana_app_lang_v1';
       const STORE_BILL = 'kirana_app_bill_v1';
-      const EMOJIS = ['🛍️', '🍚', '🌾', '🫘', '🧂', '🍯', '🍵', '🛢️', '🌶️', '🥜', '🌰', '🍪', '🧼', '📦', '🧃', '🥛'];
 
       const T = {
         hi: {
@@ -789,7 +794,6 @@
       let syncState = 'connecting'; // 'connecting' | 'live' | 'local'
       let cloudSaveTimer = null;
       let newItemType = 'weight';
-      let newEmoji = '🛍️';
       let pendingUnknownBarcode = '';
       let toastTimer = null;
 
@@ -957,6 +961,7 @@
         $('pane-rates').classList.toggle('hidden', activeTab !== 'rates');
         $('lbl-scan-btn').textContent = t('scanLbl');
         $('lbl-bill-scan').textContent = t('scanLbl');
+        if (typeof syncShareUI === 'function') syncShareUI();
       }
 
       function renderCalcPanel() {
@@ -965,7 +970,6 @@
         if (!it) { panel.classList.add('hidden'); return; }
         panel.classList.remove('hidden');
 
-        $('sel-emoji').textContent = it.emoji || (it.type === 'pack' ? '📦' : '🛍️');
         $('sel-name').textContent = itemName(it);
 
         const isPack = it.type === 'pack';
@@ -1087,12 +1091,9 @@
           const isPack = it.type === 'pack';
           const s = getSlabRates(it);
           return '<button type="button" class="item-card ' + (it.id === selectedItemId ? 'active' : '') + '" data-item="' + esc(it.id) + '">' +
-            '<div class="item-card-top">' +
-              '<span style="font-size:1.35rem;line-height:1;">' + esc(it.emoji || (isPack ? '📦' : '🛍️')) + '</span>' +
-              '<span class="item-card-rate tabular">' + (isPack ? ('₹' + fmtMoney(it.rate)) : ('1kg ₹' + fmtMoney(s.r1000))) + '</span>' +
-            '</div>' +
             '<div class="item-card-name">' + esc(itemName(it)) + '</div>' +
-            '<div class="item-card-sub tabular">' + (isPack ? (t('perPiece') + (it.barcode ? ' • ' + esc(it.barcode.slice(-6)) : '')) : ('500g ₹' + fmtMoney(s.r500) + ' • 250g ₹' + fmtMoney(s.r250))) + '</div>' +
+            '<div class="item-card-rate tabular" style="font-size:0.9rem;">' + (isPack ? ('₹' + fmtMoney(it.rate) + ' ' + esc(t('perPiece'))) : ('1kg ₹' + fmtMoney(s.r1000))) + '</div>' +
+            '<div class="item-card-sub tabular">' + (isPack ? (it.barcode ? esc(it.barcode.slice(-6)) : '') : ('500g ₹' + fmtMoney(s.r500) + ' • 250g ₹' + fmtMoney(s.r250))) + '</div>' +
           '</button>';
         }).join('');
       }
@@ -1106,7 +1107,7 @@
         } else {
           bill.push({
             type: 'pack', itemId: it.id || '', barcode: it.barcode || '',
-            emoji: it.emoji || '📦', nameHi: it.nameHi, nameGu: it.nameGu || it.nameHi,
+            emoji: '', nameHi: it.nameHi, nameGu: it.nameGu || it.nameHi,
             rate: Number(it.rate) || 0, qty: qAdd, amount: Math.round(qAdd * (Number(it.rate) || 0) * 100) / 100
           });
         }
@@ -1144,12 +1145,9 @@
             ? (r.qty + ' × ₹' + fmtMoney(r.rate) + t('perPiece'))
             : (fmtWeight(r.grams) + ' • ' + (r.slabLabel ? (r.slabLabel + ' ₹' + fmtMoney(r.slabRate)) : ('₹' + fmtMoney(r.rate))));
           return '<div class="bill-row">' +
-            '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
-              '<span style="font-size:1.25rem;flex-shrink:0;">' + esc(r.emoji || '🛍️') + '</span>' +
-              '<div style="min-width:0;">' +
-                '<div style="font-size:0.9rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(nm) + '</div>' +
-                '<div class="muted tabular" style="font-size:0.74rem;">' + esc(sub) + '</div>' +
-              '</div>' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font-size:0.95rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(nm) + '</div>' +
+              '<div class="muted tabular" style="font-size:0.74rem;">' + esc(sub) + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
               (r.type === 'pack'
@@ -1184,10 +1182,10 @@
       function buildRatesText() {
         const lines = [shopName + ' — ' + t('edTitle')];
         items.forEach((it) => {
-          if (it.type === 'pack') lines.push((it.emoji || '📦') + ' ' + itemName(it) + ': ₹' + fmtMoney(it.rate) + t('perPiece') + (it.barcode ? ' [' + it.barcode + ']' : ''));
+          if (it.type === 'pack') lines.push(itemName(it) + ': ₹' + fmtMoney(it.rate) + t('perPiece') + (it.barcode ? ' [' + it.barcode + ']' : ''));
           else {
             const s = getSlabRates(it);
-            lines.push((it.emoji || '') + ' ' + itemName(it) + ': 1kg ₹' + fmtMoney(s.r1000) + ' | 500g ₹' + fmtMoney(s.r500) + ' | 250g ₹' + fmtMoney(s.r250));
+            lines.push(itemName(it) + ': 1kg ₹' + fmtMoney(s.r1000) + ' | 500g ₹' + fmtMoney(s.r500) + ' | 250g ₹' + fmtMoney(s.r250));
           }
         });
         return lines.join('\n');
@@ -1208,8 +1206,8 @@
         if (!isAdmin) {
           $('ro-list').innerHTML = items.map((it) => {
             const s = getSlabRates(it);
-            return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:0.8rem;padding:5px 0;border-bottom:1px dashed var(--border2);">' +
-              '<span style="font-weight:800;">' + esc(it.emoji || '') + ' ' + esc(itemName(it)) + '</span>' +
+            return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:0.84rem;padding:5px 0;border-bottom:1px dashed var(--border2);">' +
+              '<span style="font-weight:800;">' + esc(itemName(it)) + '</span>' +
               '<span class="tabular" style="color:var(--primary-dark);font-weight:800;white-space:nowrap;">' +
                 (it.type === 'pack' ? ('₹' + fmtMoney(it.rate) + t('perPiece')) : ('1kg ₹' + fmtMoney(s.r1000) + ' • 500g ₹' + fmtMoney(s.r500) + ' • 250g ₹' + fmtMoney(s.r250))) +
               '</span></div>';
@@ -1245,10 +1243,6 @@
         if (curCat) $('new-cat').value = curCat;
         else if (newItemType === 'pack') $('new-cat').value = 'pack';
 
-        $('emoji-picker').innerHTML = EMOJIS.map((em) =>
-          '<button type="button" data-em="' + em + '" class="chip" style="padding:5px 8px;font-size:1rem;' + (em === newEmoji ? 'border-color:var(--primary);background:var(--primary-soft);' : '') + '">' + em + '</button>'
-        ).join('');
-
         const q = edSearchQ.trim().toLowerCase();
         const list = items.filter((it) => {
           if (!q) return true;
@@ -1260,10 +1254,7 @@
           const s = getSlabRates(it);
           return '<div class="edit-card">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-              '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
-                '<span style="font-size:1.15rem;">' + esc(it.emoji || '🛍️') + '</span>' +
-                '<span style="font-weight:900;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(itemName(it)) + '</span>' +
-              '</div>' +
+              '<span style="font-weight:900;font-size:0.96rem;min-width:0;word-break:break-word;">' + esc(itemName(it)) + '</span>' +
               '<div style="display:flex;gap:5px;flex-shrink:0;">' +
                 '<button type="button" class="qty-btn" style="color:var(--danger);border-color:#fecaca;" data-del-item="' + esc(it.id) + '">✕</button>' +
               '</div>' +
@@ -1525,8 +1516,6 @@
         }
         const db = e.target.closest('[data-del-bill]');
         if (db) { bill.splice(Number(db.dataset.delBill), 1); saveBill(); renderChrome(); renderBill(); return; }
-        const em = e.target.closest('[data-em]');
-        if (em) { newEmoji = em.dataset.em; renderRatesTab(); return; }
         const delBtn = e.target.closest('[data-del-item]');
         if (delBtn) {
           const id = delBtn.dataset.delItem;
@@ -1571,7 +1560,7 @@
           const p = calcPriceFromGrams(val, it);
           grams = Math.round(val); amount = p.roundedRs; slabLabel = p.slabLabel; slabRate = p.slabRate;
         }
-        bill.push({ type: 'weight', emoji: it.emoji, nameHi: it.nameHi, nameGu: it.nameGu, rate: it.rate, slabLabel, slabRate, grams, amount });
+        bill.push({ type: 'weight', emoji: '', nameHi: it.nameHi, nameGu: it.nameGu, rate: it.rate, slabLabel, slabRate, grams, amount });
         saveBill(); renderChrome(); renderBill();
         toast(t('toastAdded') + ' (' + fmtWeight(grams) + ' • ₹' + fmtMoney(amount) + ')');
       });
@@ -1605,7 +1594,7 @@
         const price = Math.round((Number($('scan-new-price').value) || 0) * 100) / 100;
         if (!name || !(price > 0) || !pendingUnknownBarcode) return;
         const newObj = {
-          id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: '📦',
+          id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: '',
           nameHi: name, nameGu: name, cat: 'pack', rate: price, rate500: 0, rate250: 0, barcode: pendingUnknownBarcode
         };
         if (isAdmin) {
@@ -1644,8 +1633,8 @@
         if (v) { shopName = v; renderChrome(); scheduleCloudSave(false); }
       });
 
-      $('new-type-wt').addEventListener('click', () => { newItemType = 'weight'; newEmoji = '🛍️'; renderRatesTab(); });
-      $('new-type-pk').addEventListener('click', () => { newItemType = 'pack'; newEmoji = '📦'; renderRatesTab(); });
+      $('new-type-wt').addEventListener('click', () => { newItemType = 'weight'; renderRatesTab(); });
+      $('new-type-pk').addEventListener('click', () => { newItemType = 'pack'; renderRatesTab(); });
 
       $('add-item-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1656,7 +1645,7 @@
           const rate = Number($('new-pk-rate').value);
           if (!(rate > 0)) return;
           item = window.KiranaCore.normalizeItem({
-            id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: newEmoji,
+            id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: '',
             nameHi: name, nameGu: name, cat: $('new-cat').value || 'pack',
             rate, barcode: $('new-barcode').value
           }, items.length);
@@ -1664,7 +1653,7 @@
           const rate = Number($('new-rate').value);
           if (!(rate > 0)) return;
           item = window.KiranaCore.normalizeItem({
-            id: 'w_' + Date.now(), type: 'weight', fav: false, emoji: newEmoji,
+            id: 'w_' + Date.now(), type: 'weight', fav: false, emoji: '',
             nameHi: name, nameGu: name, cat: $('new-cat').value || 'grain',
             rate, rate500: Number($('new-rate500').value) || 0, rate250: Number($('new-rate250').value) || 0
           }, items.length);
@@ -1695,6 +1684,43 @@
         scheduleCloudSave(false);
         renderCalcPanel(); renderItemPicker();
       });
+
+      /* ---------------- Share App Link ---------------- */
+      const APP_SHARE_URL = new URL('./kirana.html', location.href).href;
+
+      function syncShareUI() {
+        const msg = shopName + ' — ' + (lang === 'gu'
+          ? 'આ લિંકથી કિરાણા હિસાબ એપ ખોલો અને ઇન્સ્ટોલ કરો:'
+          : 'इस लिंक से किराना हिसाब ऐप खोलें और इंस्टॉल करें:');
+        if ($('btn-share-hdr')) {
+          $('btn-share-hdr').title = lang === 'gu' ? 'શેર કરો' : 'शेयर करें';
+          $('btn-share-hdr').setAttribute('aria-label', $('btn-share-hdr').title);
+        }
+        if ($('shr-title')) $('shr-title').textContent = lang === 'gu' ? '🔗 એપની લિંક બીજા ફોનમાં શેર કરો' : '🔗 ऐप का लिंक दूसरे फ़ोन में शेयर करें';
+        if ($('btn-share-native')) $('btn-share-native').textContent = lang === 'gu' ? '📤 શેર કરો' : '📤 शेयर करें';
+        if ($('btn-share-copy')) $('btn-share-copy').textContent = lang === 'gu' ? '📋 લિંક કોપી' : '📋 लिंक कॉपी';
+        if ($('btn-share-wa')) $('btn-share-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg + '\n' + APP_SHARE_URL);
+      }
+
+      async function shareKiranaApp() {
+        const msg = shopName + ' — ' + (lang === 'gu'
+          ? 'આ લિંકથી કિરાણા હિસાબ એપ ખોલો અને ઇન્સ્ટોલ કરો:'
+          : 'इस लिंक से किराना हिसाब ऐप खोलें और इंस्टॉल करें:');
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: shopName, text: msg, url: APP_SHARE_URL });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        copyText(APP_SHARE_URL);
+      }
+
+      if ($('btn-share-hdr')) $('btn-share-hdr').addEventListener('click', shareKiranaApp);
+      if ($('btn-share-native')) $('btn-share-native').addEventListener('click', shareKiranaApp);
+      if ($('btn-share-copy')) $('btn-share-copy').addEventListener('click', () => copyText(APP_SHARE_URL));
+      syncShareUI();
 
       /* ---------------- PWA Install ---------------- */
       let deferredPrompt = null;
