@@ -2354,24 +2354,6 @@
         html += '    <div class="weight-col-main"><label class="block text-sm font-bold text-[var(--foreground)] mb-1">કુલ વજન (<span data-unit-label="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="દા.ત. 11.2" value="' + escapeHtml(row.qty) + '" data-field="qty" data-row-id="' + row.rowId + '" /></div>';
         html += '    <div><label class="block text-sm font-bold text-[var(--muted-foreground)] mb-1">ડબ્બો બાદ (<span data-unit-label-tare="' + row.rowId + '">' + escapeHtml(row.unit || 'કિલો') + '</span>)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="app-input app-input-lg tabular-nums" placeholder="0" value="' + escapeHtml(row.tareQty) + '" data-field="tareQty" data-row-id="' + row.rowId + '" /></div>';
         html += '    <div><div class="text-sm font-bold text-[var(--muted-foreground)] mb-1">ચોખ્ખું વજન (બિલ)</div><div class="net-weight-box tabular-nums ' + (tareBad ? 'soft-error' : 'bg-[var(--card)] text-[var(--foreground)]') + '" data-net-box="' + row.rowId + '"><span data-net-label="' + row.rowId + '">' + formatKg(netVal) + ' ' + escapeHtml(row.unit || 'કિલો') + '</span>' + (tareVal > 0 ? '<span class="text-xs text-[var(--muted-foreground)]">-' + formatKg(tareVal) + '</span>' : '') + '</div></div>';
-        html += '  </div>';
-        html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ઝડપી વજન:</span>';
-        [1, 2, 5, 10, 20, 40, 50].forEach(w => {
-          html += '<button type="button" class="qty-chip tabular-nums" data-quick-qty="' + w + '" data-row-id="' + row.rowId + '">' + w + '</button>';
-        });
-        html += '  </div>';
-        html += '  <div class="flex flex-wrap items-center gap-1.5"><span class="text-xs text-[var(--muted-foreground)] mr-1">ડબ્બો બાદ:</span>';
-        html += '    <button type="button" class="qty-chip tabular-nums" data-quick-tare="0" data-row-id="' + row.rowId + '">0</button>';
-        if (savedTare > 0) {
-          [1, 2, 3].forEach(cnt => {
-            const wt = round3(savedTare * cnt);
-            html += '<button type="button" class="qty-chip tabular-nums" data-quick-tare="' + wt + '" data-row-id="' + row.rowId + '">' + cnt + ' ડબ્બો (' + formatKg(wt) + ')</button>';
-          });
-        } else {
-          [0.5, 1, 1.5, 2].forEach(tw => {
-            html += '<button type="button" class="qty-chip tabular-nums" data-quick-tare="' + tw + '" data-row-id="' + row.rowId + '">' + formatKg(tw) + '</button>';
-          });
-        }
         html += '  </div></div>';
         return html;
       }

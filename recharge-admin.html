@@ -456,6 +456,41 @@
       let config = window.RechargeCore.normalizeConfig(null);
       let requests = [];
       let redeemDrafts = {};
+      let redeemPinVisible = {};
+
+      function getAdminRedeemTimerMeta(r) {
+        const visibleMs = (window.RechargeCore && window.RechargeCore.REDEEM_VISIBLE_MS) || (30 * 60 * 1000);
+        const expMs = r && r.redeemExpiresAt
+          ? Date.parse(r.redeemExpiresAt)
+          : (((r && r.redeemSentAt) ? Date.parse(r.redeemSentAt) : ((r && r.updatedAt) ? Date.parse(r.updatedAt) : NaN)) + visibleMs);
+        const rem = Number.isFinite(expMs) ? (expMs - Date.now()) : 0;
+        const fmt = (window.RechargeCore && window.RechargeCore.formatMmSs) ? window.RechargeCore.formatMmSs(Math.max(0, rem)) : '00:00';
+        if (rem > 0) {
+          return {
+            expired: false,
+            remainingMs: rem,
+            text: '⏱️ ' + fmt + (lang === 'gu' ? ' બાકી' : ' बाकी'),
+            style: rem <= 5 * 60 * 1000 ? 'background:#fee2e2;color:#991b1b;border-color:#fca5a5;' : 'background:#fef3c7;color:#92400e;border-color:#fcd34d;'
+          };
+        }
+        return {
+          expired: true,
+          remainingMs: 0,
+          text: lang === 'gu' ? '🔒 30 મિનિટ પૂરી (હાઇડ)' : '🔒 30 मिनट पूरे (हाइड)',
+          style: 'background:#fee2e2;color:#991b1b;border-color:#fca5a5;'
+        };
+      }
+
+      function updateRedeemTimersTick() {
+        document.querySelectorAll('[data-redeem-timer-tok]').forEach((el) => {
+          const tok = el.getAttribute('data-redeem-timer-tok');
+          const r = requests.find((x) => x.token === tok);
+          if (!r || !r.redeemCode) return;
+          const m = getAdminRedeemTimerMeta(r);
+          el.textContent = m.text;
+          el.setAttribute('style', 'font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid;font-variant-numeric:tabular-nums;' + m.style);
+        });
+      }
       let adminUnsub = null;
       let cfgUnsub = null;
       let seenReqIds = new Set();
@@ -847,16 +882,37 @@
           const redeemWaUrl = r.redeemCode
             ? ('https://wa.me/91' + encodeURIComponent(rPhone) + '?text=' + encodeURIComponent((lang === 'gu' ? 'તમારો Google Play રિડીમ કોડ (₹' + r.amount + '):\n' : 'आपका Google Play रिडीम कोड (₹' + r.amount + '):\n') + r.redeemCode))
             : '#';
+          const redeemTimer = (isRedeem && r.redeemCode) ? getAdminRedeemTimerMeta(r) : null;
+          const redeemPinShown = Boolean(redeemPinVisible[r.token]);
+          const redeemUnlockVal = r.redeemUnlockPin ? String(r.redeemUnlockPin) : '';
           const redeemPanel = isRedeem
             ? (r.redeemCode
-                ? '<div style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:9px 11px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
-                    '<div style="min-width:0;">' +
-                      '<div style="font-size:0.7rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '✅ મોકલેલો રિડીમ કોડ' : '✅ भेजा गया रिडीम कोड') + '</div>' +
-                      '<div style="font-family:monospace;font-size:1rem;font-weight:900;color:#065f46;word-break:break-all;letter-spacing:1px;">' + esc(r.redeemCode) + '</div>' +
+                ? '<div style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:8px;">' +
+                    '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">' +
+                      '<div style="min-width:0;">' +
+                        '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+                          '<span style="font-size:0.7rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '✅ મોકલેલો રિડીમ કોડ' : '✅ भेजा गया रिडीम कोड') + '</span>' +
+                          '<span data-redeem-timer-tok="' + esc(r.token) + '" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid;font-variant-numeric:tabular-nums;' + redeemTimer.style + '">' + esc(redeemTimer.text) + '</span>' +
+                        '</div>' +
+                        '<div style="font-family:monospace;font-size:1rem;font-weight:900;color:#065f46;word-break:break-all;letter-spacing:1px;margin-top:2px;">' + esc(r.redeemCode) + '</div>' +
+                      '</div>' +
+                      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" data-copy="' + esc(r.redeemCode) + '">' + esc(t('copy')) + '</button>' +
+                        (rPhone.length === 10 ? '<a class="btn btn-ok" href="' + esc(redeemWaUrl) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') +
+                      '</div>' +
                     '</div>' +
-                    '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                      '<button type="button" class="btn btn-outline" data-copy="' + esc(r.redeemCode) + '">' + esc(t('copy')) + '</button>' +
-                      (rPhone.length === 10 ? '<a class="btn btn-ok" href="' + esc(redeemWaUrl) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') +
+                    '<div style="border-top:1px dashed #6ee7b7;padding-top:7px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">' +
+                      (redeemUnlockVal
+                        ? '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                            '<span style="font-size:0.71rem;font-weight:800;color:#92400e;">' + (lang === 'gu' ? '🔑 રિડીમ કાઉન્ટર કોડ:' : '🔑 रिडीम काउंटर कोड:') + '</span>' +
+                            '<span style="font-family:monospace;font-size:0.95rem;font-weight:900;letter-spacing:3px;background:#fff;border:1px solid #fcd34d;color:#92400e;border-radius:7px;padding:2px 8px;">' + (redeemPinShown ? esc(redeemUnlockVal) : '••••') + '</span>' +
+                            '<button type="button" class="btn btn-outline" style="min-height:30px;padding:3px 8px;font-size:0.72rem;" data-toggle-redeem-pin="' + esc(r.token) + '">' + (redeemPinShown ? (lang === 'gu' ? '🙈 છુપાવો' : '🙈 छुपाएँ') : (lang === 'gu' ? '👁️ બતાવો' : '👁️ दिखाएँ')) + '</button>' +
+                          '</div>'
+                        : '<span style="font-size:0.71rem;font-weight:800;color:#92400e;">' + (lang === 'gu' ? '🔑 આ જૂના ઓર્ડર માટે કાઉન્ટર કોડ નથી:' : '🔑 इस पुराने ऑर्डर का काउंटर कोड नहीं है:') + '</span>') +
+                      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="min-height:30px;padding:3px 8px;font-size:0.72rem;" data-rotate-redeem-pin="' + esc(r.token) + '">' + (redeemUnlockVal ? (lang === 'gu' ? '🔄 નવો કોડ' : '🔄 नया कोड') : (lang === 'gu' ? '🔑 કોડ બનાવો' : '🔑 कोड बनाएँ')) + '</button>' +
+                        '<button type="button" class="btn btn-outline" style="min-height:30px;padding:3px 8px;font-size:0.72rem;border-color:#d97706;color:#92400e;" data-extend-redeem-timer="' + esc(r.token) + '">' + (lang === 'gu' ? '⏱️ +30 મિનિટ' : '⏱️ +30 मिनट') + '</button>' +
+                      '</div>' +
                     '</div>' +
                   '</div>'
                 : (canAct
@@ -1068,12 +1124,54 @@
           stopLoudAlarm();
           sendRedeemBtn.disabled = true;
           try {
-            await window.RechargeCore.sendRedeemCode(tok, cleanPreview);
+            const res = await window.RechargeCore.sendRedeemCode(tok, cleanPreview);
             delete redeemDrafts[tok];
-            toast(lang === 'gu' ? '✅ રિડીમ કોડ ગ્રાહકને મોકલાઈ ગયો!' : '✅ रिडीम कोड कस्टमर को भेज दिया गया!');
+            redeemPinVisible[tok] = false;
+            toast(lang === 'gu'
+              ? ('✅ રિડીમ કોડ મોકલાયો! (30 મિનિટ ટાઈમર ચાલુ • કાઉન્ટર કોડ: ' + (res && res.unlockPin ? res.unlockPin : '') + ')')
+              : ('✅ रिडीम कोड भेजा गया! (30 मिनट टाइमर चालू • काउंटर कोड: ' + (res && res.unlockPin ? res.unlockPin : '') + ')'));
           } catch (err) {
             toast(t('rulesWarn'));
             sendRedeemBtn.disabled = false;
+          }
+          return;
+        }
+
+        const toggleRPinBtn = e.target.closest('[data-toggle-redeem-pin]');
+        if (toggleRPinBtn) {
+          const tok = toggleRPinBtn.dataset.toggleRedeemPin;
+          redeemPinVisible[tok] = !redeemPinVisible[tok];
+          renderRequests();
+          return;
+        }
+
+        const rotateRPinBtn = e.target.closest('[data-rotate-redeem-pin]');
+        if (rotateRPinBtn) {
+          const tok = rotateRPinBtn.dataset.rotateRedeemPin;
+          rotateRPinBtn.disabled = true;
+          try {
+            const res = await window.RechargeCore.rotateRedeemUnlockPin(tok);
+            redeemPinVisible[tok] = true;
+            toast(lang === 'gu' ? ('🔑 નવો રિડીમ કાઉન્ટર કોડ: ' + res.unlockPin) : ('🔑 नया रिडीम काउंटर कोड: ' + res.unlockPin));
+          } catch (err) {
+            toast(t('rulesWarn'));
+          } finally {
+            rotateRPinBtn.disabled = false;
+          }
+          return;
+        }
+
+        const extendRTimerBtn = e.target.closest('[data-extend-redeem-timer]');
+        if (extendRTimerBtn) {
+          const tok = extendRTimerBtn.dataset.extendRedeemTimer;
+          extendRTimerBtn.disabled = true;
+          try {
+            await window.RechargeCore.extendRedeemTimer(tok);
+            toast(lang === 'gu' ? '⏱️ રિડીમ કોડ ફરીથી 30 મિનિટ માટે ચાલુ થયો!' : '⏱️ रिडीम कोड फिर से 30 मिनट के लिए चालू हो गया!');
+          } catch (err) {
+            toast(t('rulesWarn'));
+          } finally {
+            extendRTimerBtn.disabled = false;
           }
           return;
         }
@@ -1252,7 +1350,7 @@
           lastPublishedBucket = 0;
           await syncCashPinTick(true);
           if (pinTimer) clearInterval(pinTimer);
-          pinTimer = setInterval(() => { syncCashPinTick(false); }, 1000);
+          pinTimer = setInterval(() => { syncCashPinTick(false); updateRedeemTimersTick(); }, 1000);
         } catch (err) {
           currentPinValue = '';
           pinRevealed = false;

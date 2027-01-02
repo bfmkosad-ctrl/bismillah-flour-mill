@@ -110,6 +110,16 @@
       letter-spacing: 1.5px; color: #065f46; background: #ffffff; border: 1.5px solid #a7f3d0;
       border-radius: 10px; padding: 10px 14px; word-break: break-all; user-select: all; width: 100%;
     }
+    .redeem-timer-pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 800;
+      padding: 4px 10px; border-radius: 99px; background: #fef3c7; color: #92400e;
+      border: 1px solid #fcd34d; font-variant-numeric: tabular-nums;
+    }
+    .redeem-timer-pill.urgent { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .redeem-locked-box {
+      margin-top: 12px; padding: 14px; border-radius: 14px; text-align: center;
+      background: #fffbeb; border: 2px dashed #d97706; display: flex; flex-direction: column; gap: 8px; align-items: center;
+    }
 
     .cat-bar { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 2px; margin-bottom: 10px; }
     .cat-btn {
@@ -431,6 +441,9 @@
       let customAmt = '';
       let activeOrder = null;
       let statusUnsub = null;
+      let redeemUnlockDraft = '';
+      let redeemUnlockErr = '';
+      let redeemTickTimer = null;
 
       try {
         const saved = localStorage.getItem(ACTIVE_KEY);
@@ -590,13 +603,33 @@
                   : (lang === 'gu' ? 'રિક્વેસ્ટ મોકલાઈ — દુકાનદાર કોડ મોકલશે' : 'रिक्वेस्ट भेजी गई — दुकानदार कोड भेजेंगे'))
           : (isDone ? t('stDone') : isCancel ? t('stCancelled') : isProc ? t('stProcessing') : t('stPending'));
 
-        const redeemHtml = (isRedeemOrder && activeOrder.redeemCode)
-          ? '<div class="redeem-box">' +
-              '<div style="font-size:0.8rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '🎁 તમારો Google Play રિડીમ કોડ' : '🎁 आपका Google Play रिडीम कोड') + '</div>' +
-              '<div class="redeem-code">' + esc(activeOrder.redeemCode) + '</div>' +
-              '<button type="button" class="btn-primary" style="background:#0f9d58;" data-copy-redeem="' + esc(activeOrder.redeemCode) + '">' + (lang === 'gu' ? '📋 કોડ કોપી કરો' : '📋 कोड कॉपी करें') + '</button>' +
-              '<div style="font-size:0.74rem;color:#065f46;font-weight:700;">' + (lang === 'gu' ? 'Play Store → Payments & Subscriptions → Redeem code માં પેસ્ટ કરો.' : 'Play Store → Payments & Subscriptions → Redeem code में पेस्ट करें।') + '</div>' +
-            '</div>'
+        const redeemInfo = (isRedeemOrder && activeOrder.redeemCode)
+          ? getRedeemVisibilityState(activeOrder)
+          : null;
+        const redeemHtml = (isRedeemOrder && activeOrder.redeemCode && redeemInfo)
+          ? (redeemInfo.visible
+              ? '<div class="redeem-box">' +
+                  '<div style="font-size:0.8rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '🎁 તમારો Google Play રિડીમ કોડ' : '🎁 आपका Google Play रिडीम कोड') + '</div>' +
+                  '<div id="redeem-countdown" class="redeem-timer-pill' + (redeemInfo.remainingMs <= 5 * 60 * 1000 ? ' urgent' : '') + '">' +
+                    (redeemInfo.unlockedByPin
+                      ? ('🔓 ' + formatRedeemTimer(redeemInfo.remainingMs) + (lang === 'gu' ? ' બાકી (ફરીથી ખોલ્યું)' : ' बाकी (दोबारा खोला गया)'))
+                      : ('⏱️ ' + formatRedeemTimer(redeemInfo.remainingMs) + (lang === 'gu' ? ' બાકી — જલ્દી રિડીમ કરો' : ' बाकी — जल्दी रिडीम करें'))) +
+                  '</div>' +
+                  '<div class="redeem-code">' + esc(activeOrder.redeemCode) + '</div>' +
+                  '<button type="button" class="btn-primary" style="background:#0f9d58;" data-copy-redeem="' + esc(activeOrder.redeemCode) + '">' + (lang === 'gu' ? '📋 કોડ કોપી કરો' : '📋 कोड कॉपी करें') + '</button>' +
+                  '<div style="font-size:0.74rem;color:#065f46;font-weight:700;">' + (lang === 'gu' ? 'Play Store → Payments & Subscriptions → Redeem code માં પેસ્ટ કરો.' : 'Play Store → Payments & Subscriptions → Redeem code में पेस्ट करें।') + '</div>' +
+                  '<div style="font-size:0.7rem;color:#92400e;font-weight:700;">' + (lang === 'gu' ? '⚠️ સમય પૂરો થતાં સુરક્ષા માટે આ કોડ આપોઆપ છુપાઈ જશે.' : '⚠️ समय पूरा होने पर सुरक्षा के लिए यह कोड अपने आप छुप जाएगा।') + '</div>' +
+                '</div>'
+              : '<div class="redeem-locked-box">' +
+                  '<div style="font-size:0.88rem;font-weight:900;color:#92400e;">' + (lang === 'gu' ? '🔒 30 મિનિટ પૂરી — કોડ છુપાઈ ગયો છે' : '🔒 30 मिनट पूरे — कोड छुप गया है') + '</div>' +
+                  '<div style="font-size:0.76rem;color:#78350f;font-weight:600;line-height:1.45;">' + (lang === 'gu' ? 'ફરીથી કોડ જોવા માટે દુકાનદાર પાસેથી 4 અંકનો <strong>"રિડીમ કાઉન્ટર કોડ"</strong> મેળવીને નીચે નાખો:' : 'दोबारा कोड देखने के लिए दुकानदार से 4 अंकों का <strong>"रिडीम काउंटर कोड"</strong> लेकर नीचे डालें:') + '</div>' +
+                  '<div style="display:flex;gap:8px;width:100%;max-width:290px;justify-content:center;">' +
+                    '<input type="tel" inputmode="numeric" maxlength="4" class="input" data-redeem-unlock-inp="' + esc(activeOrder.token) + '" value="' + esc(redeemUnlockDraft) + '" placeholder="1234" style="width:120px;text-align:center;font-size:1.15rem;font-weight:900;letter-spacing:4px;background:#fff;border-color:#d97706;" />' +
+                    '<button type="button" class="btn-primary" style="background:#d97706;white-space:nowrap;width:auto;padding:10px 14px;" data-redeem-unlock-btn="' + esc(activeOrder.token) + '">' + (lang === 'gu' ? '🔓 બતાવો' : '🔓 दिखाएँ') + '</button>' +
+                  '</div>' +
+                  (redeemUnlockErr ? '<div style="font-size:0.74rem;color:#b91c1c;font-weight:800;">' + esc(redeemUnlockErr) + '</div>' : '') +
+                  (!activeOrder.redeemUnlockHash ? '<div style="font-size:0.72rem;color:#92400e;font-weight:700;">' + (lang === 'gu' ? 'દુકાનદારને નવો કાઉન્ટર કોડ બનાવવા કહો.' : 'दुकानदार से नया काउंटर कोड बनाने को कहें।') + '</div>' : '') +
+                '</div>')
           : '';
 
         card.innerHTML =
@@ -618,6 +651,67 @@
               '<div class="step-pill ' + (isProc || isDone ? 'on' : '') + '">2. ' + esc(t('s2')) + (isDone ? ' ✓' : '') + '</div>' +
               '<div class="step-pill ' + (isDone ? 'done' : '') + '">3. ' + esc(t('s3')) + (isDone ? ' ✓' : '') + '</div>' +
             '</div>' : '');
+        ensureRedeemTicker();
+      }
+
+      function formatRedeemTimer(ms) {
+        if (window.RechargeCore && window.RechargeCore.formatMmSs) return window.RechargeCore.formatMmSs(ms);
+        const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+        return String(Math.floor(totalSec / 60)).padStart(2, '0') + ':' + String(totalSec % 60).padStart(2, '0');
+      }
+
+      function getRedeemUnlockMap() {
+        try { return JSON.parse(sessionStorage.getItem('bfm_rc_unlocked_v1') || '{}') || {}; } catch (_) { return {}; }
+      }
+      function setRedeemUnlockedUntil(token, untilMs) {
+        try {
+          const map = getRedeemUnlockMap();
+          if (untilMs > Date.now()) map[token] = untilMs;
+          else delete map[token];
+          sessionStorage.setItem('bfm_rc_unlocked_v1', JSON.stringify(map));
+        } catch (_) {}
+      }
+
+      function getRedeemVisibilityState(order) {
+        const visibleMs = (window.RechargeCore && window.RechargeCore.REDEEM_VISIBLE_MS) || (30 * 60 * 1000);
+        const now = Date.now();
+        const uMap = getRedeemUnlockMap();
+        const unlockedUntil = Number(uMap[order.token] || 0);
+        if (unlockedUntil > now) {
+          return { visible: true, remainingMs: unlockedUntil - now, unlockedByPin: true };
+        }
+        const expMs = order.redeemExpiresAt
+          ? Date.parse(order.redeemExpiresAt)
+          : ((order.redeemSentAt ? Date.parse(order.redeemSentAt) : (order.updatedAt ? Date.parse(order.updatedAt) : NaN)) + visibleMs);
+        if (Number.isFinite(expMs) && expMs > now) {
+          return { visible: true, remainingMs: expMs - now, unlockedByPin: false };
+        }
+        return { visible: false, remainingMs: 0, unlockedByPin: false };
+      }
+
+      function ensureRedeemTicker() {
+        if (redeemTickTimer) { clearInterval(redeemTickTimer); redeemTickTimer = null; }
+        if (!activeOrder || activeOrder.operator !== 'Redeem' || !activeOrder.redeemCode) return;
+        const initInfo = getRedeemVisibilityState(activeOrder);
+        if (!initInfo.visible) return;
+        redeemTickTimer = setInterval(() => {
+          if (!activeOrder || activeOrder.operator !== 'Redeem' || !activeOrder.redeemCode) {
+            clearInterval(redeemTickTimer); redeemTickTimer = null; return;
+          }
+          const stInfo = getRedeemVisibilityState(activeOrder);
+          if (!stInfo.visible) {
+            clearInterval(redeemTickTimer); redeemTickTimer = null;
+            renderActiveCard();
+            return;
+          }
+          const pill = document.getElementById('redeem-countdown');
+          if (pill) {
+            pill.classList.toggle('urgent', stInfo.remainingMs <= 5 * 60 * 1000);
+            pill.textContent = stInfo.unlockedByPin
+              ? ('🔓 ' + formatRedeemTimer(stInfo.remainingMs) + (lang === 'gu' ? ' બાકી (ફરીથી ખોલ્યું)' : ' बाकी (दोबारा खोला गया)'))
+              : ('⏱️ ' + formatRedeemTimer(stInfo.remainingMs) + (lang === 'gu' ? ' બાકી — જલ્દી રિડીમ કરો' : ' बाकी — जल्दी रिडीम करें'));
+          }
+        }, 1000);
       }
 
       function attachStatusListener(token) {
@@ -627,6 +721,10 @@
           if (doc && activeOrder && activeOrder.token === token) {
             activeOrder.status = doc.status;
             if (doc.redeemCode) activeOrder.redeemCode = doc.redeemCode;
+            if (doc.redeemSentAt) activeOrder.redeemSentAt = doc.redeemSentAt;
+            if (doc.redeemExpiresAt) activeOrder.redeemExpiresAt = doc.redeemExpiresAt;
+            if (doc.redeemUnlockHash) activeOrder.redeemUnlockHash = doc.redeemUnlockHash;
+            if (doc.updatedAt) activeOrder.updatedAt = doc.updatedAt;
             saveActive(activeOrder);
             renderActiveCard();
           }
@@ -654,6 +752,41 @@
           }
           return;
         }
+        const unlockBtn = e.target.closest('[data-redeem-unlock-btn]');
+        if (unlockBtn) {
+          const tok = unlockBtn.dataset.redeemUnlockBtn || '';
+          const inp = document.querySelector('[data-redeem-unlock-inp="' + tok + '"]');
+          const pin = (inp ? inp.value : redeemUnlockDraft).replace(/\D+/g, '').slice(0, 4);
+          redeemUnlockDraft = pin;
+          if (!activeOrder || activeOrder.token !== tok) return;
+          if (!activeOrder.redeemUnlockHash) {
+            redeemUnlockErr = lang === 'gu' ? 'દુકાનદારને નવો કાઉન્ટર કોડ બનાવવા કહો.' : 'दुकानदार से नया काउंटर कोड बनाने को कहें।';
+            renderActiveCard();
+            return;
+          }
+          if (pin.length !== 4) {
+            redeemUnlockErr = lang === 'gu' ? '4 અંકનો સાચો કાઉન્ટર કોડ નાખો.' : '4 अंकों का सही काउंटर कोड डालें।';
+            renderActiveCard();
+            return;
+          }
+          unlockBtn.disabled = true;
+          window.RechargeCore.verifyRedeemUnlockPin(tok, pin, activeOrder.redeemUnlockHash).then((ok) => {
+            if (ok) {
+              const winMs = (window.RechargeCore && window.RechargeCore.REDEEM_UNLOCK_WINDOW_MS) || (10 * 60 * 1000);
+              setRedeemUnlockedUntil(tok, Date.now() + winMs);
+              redeemUnlockDraft = '';
+              redeemUnlockErr = '';
+              toast(lang === 'gu' ? '🔓 કોડ 10 મિનિટ માટે ફરી ખુલ્યો!' : '🔓 कोड 10 मिनट के लिए दोबारा खुल गया!');
+            } else {
+              redeemUnlockErr = lang === 'gu' ? '❌ ખોટો કાઉન્ટર કોડ — દુકાનદાર પાસેથી સાચો કોડ લો.' : '❌ गलत काउंटर कोड — दुकानदार से सही कोड लें।';
+            }
+            renderActiveCard();
+          }).catch(() => {
+            redeemUnlockErr = lang === 'gu' ? 'કોડ ચકાસવામાં ભૂલ આવી — ફરી પ્રયાસ કરો.' : 'कोड जांचने में दिक्कत आई — फिर से प्रयास करें।';
+            renderActiveCard();
+          });
+          return;
+        }
         const lb = e.target.closest('[data-lang]');
         if (lb) {
           lang = lb.dataset.lang;
@@ -679,12 +812,32 @@
 
         if (e.target.id === 'btn-new-req') {
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+          if (redeemTickTimer) { clearInterval(redeemTickTimer); redeemTickTimer = null; }
+          redeemUnlockDraft = '';
+          redeemUnlockErr = '';
           saveActive(null);
           $('inp-phone').value = '';
           $('inp-cash-pin').value = '';
           render();
           return;
         }
+      });
+
+      document.addEventListener('input', (e) => {
+        const ui = e.target.closest('[data-redeem-unlock-inp]');
+        if (!ui) return;
+        const clean = ui.value.replace(/\D/g, '').slice(0, 4);
+        if (ui.value !== clean) ui.value = clean;
+        redeemUnlockDraft = clean;
+        redeemUnlockErr = '';
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const ui = e.target.closest('[data-redeem-unlock-inp]');
+        if (!ui) return;
+        e.preventDefault();
+        const btn = document.querySelector('[data-redeem-unlock-btn="' + ui.dataset.redeemUnlockInp + '"]');
+        if (btn) btn.click();
       });
 
       $('inp-phone').addEventListener('input', () => {

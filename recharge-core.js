@@ -654,6 +654,54 @@
     await batch.commit();
   }
 
+  const REDEEM_VISIBLE_MS = 30 * 60 * 1000;
+  const REDEEM_UNLOCK_WINDOW_MS = 10 * 60 * 1000;
+
+  function generateRedeemUnlockPin() {
+    try {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return String(1000 + (buf[0] % 9000));
+    } catch (_) {
+      return String(1000 + Math.floor(Math.random() * 9000));
+    }
+  }
+
+  function formatMmSs(ms) {
+    const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  async function hashRedeemUnlockPin(token, rawPin) {
+    const cleanTok = String(token || '').trim();
+    const cleanPin = String(rawPin || '').replace(/\D+/g, '').slice(0, 8);
+    if (!cleanTok || cleanPin.length !== 4) return '';
+    const input = 'bfm-redeem-unlock-v1|' + cleanTok + '|' + cleanPin;
+    try {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const bytes = new TextEncoder().encode(input);
+        const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (_) {}
+    // Fallback deterministic hash for rare older HTTP WebViews without subtle crypto
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return 'fb_' + (h >>> 0).toString(16);
+  }
+
+  async function verifyRedeemUnlockPin(token, enteredPin, expectedHash) {
+    const want = String(expectedHash || '').trim();
+    if (!want) return false;
+    const got = await hashRedeemUnlockPin(token, enteredPin);
+    return Boolean(got && got === want);
+  }
+
   async function sendRedeemCode(token, rawCode) {
     if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
       throw new Error('Admin login required');
@@ -663,20 +711,82 @@
     if (!cleanCode || cleanCode.length < 4) {
       throw new Error('INVALID_REDEEM_CODE');
     }
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + REDEEM_VISIBLE_MS).toISOString();
+    const unlockPin = generateRedeemUnlockPin();
+    const unlockHash = await hashRedeemUnlockPin(cleanToken, unlockPin);
+
     const batch = db.batch();
     batch.update(db.collection('publicRecharges').doc(cleanToken), {
       redeemCode: cleanCode,
+      redeemSentAt: nowIso,
+      redeemExpiresAt: expiresIso,
+      redeemUnlockPin: unlockPin,
+      redeemUnlockHash: unlockHash,
       status: 'done',
       updatedAt: nowIso
     });
     batch.update(db.collection('publicRechargeStatus').doc(cleanToken), {
       redeemCode: cleanCode,
+      redeemSentAt: nowIso,
+      redeemExpiresAt: expiresIso,
+      redeemUnlockHash: unlockHash,
       status: 'done',
       updatedAt: nowIso
     });
     await batch.commit();
-    return cleanCode;
+    return { code: cleanCode, unlockPin, redeemSentAt: nowIso, redeemExpiresAt: expiresIso };
+  }
+
+  async function rotateRedeemUnlockPin(token) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const cleanToken = String(token || '').trim();
+    const nowIso = new Date().toISOString();
+    const unlockPin = generateRedeemUnlockPin();
+    const unlockHash = await hashRedeemUnlockPin(cleanToken, unlockPin);
+    const batch = db.batch();
+    batch.update(db.collection('publicRecharges').doc(cleanToken), {
+      redeemUnlockPin: unlockPin,
+      redeemUnlockHash: unlockHash,
+      updatedAt: nowIso
+    });
+    batch.update(db.collection('publicRechargeStatus').doc(cleanToken), {
+      redeemUnlockHash: unlockHash,
+      updatedAt: nowIso
+    });
+    await batch.commit();
+    return { unlockPin, unlockHash };
+  }
+
+  async function extendRedeemTimer(token) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const cleanToken = String(token || '').trim();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresIso = new Date(nowMs + REDEEM_VISIBLE_MS).toISOString();
+    const unlockPin = generateRedeemUnlockPin();
+    const unlockHash = await hashRedeemUnlockPin(cleanToken, unlockPin);
+    const batch = db.batch();
+    batch.update(db.collection('publicRecharges').doc(cleanToken), {
+      redeemSentAt: nowIso,
+      redeemExpiresAt: expiresIso,
+      redeemUnlockPin: unlockPin,
+      redeemUnlockHash: unlockHash,
+      updatedAt: nowIso
+    });
+    batch.update(db.collection('publicRechargeStatus').doc(cleanToken), {
+      redeemSentAt: nowIso,
+      redeemExpiresAt: expiresIso,
+      redeemUnlockHash: unlockHash,
+      updatedAt: nowIso
+    });
+    await batch.commit();
+    return { unlockPin, redeemExpiresAt: expiresIso };
   }
 
   async function deleteRequest(token) {
@@ -739,6 +849,13 @@
     watchAdminData,
     updateStatus,
     sendRedeemCode,
+    rotateRedeemUnlockPin,
+    extendRedeemTimer,
+    verifyRedeemUnlockPin,
+    hashRedeemUnlockPin,
+    formatMmSs,
+    REDEEM_VISIBLE_MS,
+    REDEEM_UNLOCK_WINDOW_MS,
     deleteRequest,
     onAuthChanged,
     signIn,
