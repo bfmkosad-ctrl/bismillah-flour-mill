@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>किराना हिसाब — भाव, बारकोड & ऑटो सिंक</title>
+  <meta name="description" content="दुकान के लिए 1kg/500g/250g अलग भाव कैलकुलेटर, पैक आइटम बारकोड स्कैनर, पर्ची और ऑटोमैटिक क्लाउड सिंक।" />
+  <meta name="theme-color" content="#047857" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="किराना हिसाब" />
+  <link rel="manifest" href="./kirana-manifest.json?v=1" />
+  <link rel="icon" type="image/png" href="./kirana-favicon.png?v=1" />
+  <link rel="apple-touch-icon" href="./kirana-icon-192.png?v=1" />
+  <style>
+    :root {
+      --bg: #ecfdf5;
+      --card: #ffffff;
+      --surface: #f0fdf4;
+      --surface2: #f8fafc;
+      --border: #d1fae5;
+      --border2: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #047857;
+      --primary-dark: #065f46;
+      --primary-soft: #d1fae5;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --radius: 16px;
+      --shadow: 0 4px 18px rgba(4, 120, 87, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", "Noto Sans Gujarati", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.4;
+    }
+    .hidden { display: none !important; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 10px 12px 92px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow);
+    }
+    button { font-family: inherit; cursor: pointer; }
+    input, select { font-family: inherit; }
+
+    /* Header */
+    .hdr {
+      background: linear-gradient(135deg, #047857 0%, #065f46 65%, #b45309 100%);
+      color: #fff; border-radius: 18px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 6px 20px rgba(4, 120, 87, 0.22);
+    }
+    .hdr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hdr-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hdr-logo { width: 42px; height: 42px; border-radius: 11px; border: 2px solid rgba(255,255,255,0.45); flex-shrink: 0; background: #fff; object-fit: cover; }
+    .hdr-title { margin: 0; font-size: 1.1rem; font-weight: 900; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.18); color: #fff; margin-top: 3px;
+    }
+    .sync-pill.live { background: rgba(22, 163, 74, 0.85); }
+    .sync-pill.warn { background: rgba(217, 119, 6, 0.92); }
+    .hdr-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .lang-sw {
+      display: inline-flex; background: rgba(255,255,255,0.18);
+      border-radius: 10px; padding: 2px; gap: 2px;
+    }
+    .lang-sw button {
+      border: none; background: transparent; color: #fff; font-size: 0.74rem; font-weight: 800;
+      padding: 5px 8px; border-radius: 8px;
+    }
+    .lang-sw button.active { background: #fff; color: var(--primary-dark); }
+    .hdr-btn {
+      border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.16);
+      color: #fff; border-radius: 10px; padding: 6px 9px; font-size: 0.76rem; font-weight: 800;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: rgba(0,0,0,0.18); padding: 4px; border-radius: 12px;
+    }
+    .tab-btn {
+      border: none; background: transparent; color: rgba(255,255,255,0.92);
+      font-size: 0.82rem; font-weight: 800; padding: 8px 6px; border-radius: 9px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .tab-btn.active { background: #fff; color: var(--primary-dark); box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    .badge {
+      background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 900;
+      padding: 1px 6px; border-radius: 99px; min-width: 18px; text-align: center;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      border: none; border-radius: 12px; padding: 11px 14px; font-size: 0.9rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border2); }
+    .btn-soft { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid #a7f3d0; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .inp {
+      width: 100%; border: 1.5px solid var(--border2); border-radius: 11px;
+      padding: 9px 11px; font-size: 0.95rem; font-weight: 700; color: var(--text);
+      background: #fff; outline: none; min-width: 0;
+    }
+    .inp:focus { border-color: var(--primary); }
+
+    /* Search & Scan bar */
+    .scan-bar { display: flex; gap: 8px; align-items: center; }
+    .search-box {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
+      background: var(--surface2); border: 1.5px solid var(--border2); border-radius: 12px; padding: 8px 11px;
+    }
+    .search-box:focus-within { border-color: var(--primary); background: #fff; }
+    .search-box input { border: none; background: transparent; outline: none; width: 100%; font-size: 0.9rem; font-weight: 700; color: var(--text); }
+    .scan-btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 12px;
+      padding: 10px 13px; font-size: 0.88rem; font-weight: 900; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 3px 10px rgba(217,119,6,0.28);
+    }
+
+    /* Strips & Grids */
+    .strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .strip::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1.5px solid var(--border2); background: #fff; color: var(--muted);
+      border-radius: 99px; padding: 6px 12px; font-size: 0.78rem; font-weight: 800;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .fav-chip {
+      border: 1.5px solid #a7f3d0; background: var(--surface); color: var(--primary-dark);
+      border-radius: 12px; padding: 7px 11px; font-size: 0.82rem; font-weight: 800;
+      white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .fav-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .items-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (min-width: 560px) { .items-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .item-card {
+      text-align: left; border: 1.5px solid var(--border); background: var(--surface2);
+      border-radius: 13px; padding: 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    }
+    .item-card.active { border-color: var(--primary); background: var(--primary-soft); }
+    .item-card-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .item-card-name { font-size: 0.9rem; font-weight: 900; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-card-rate { font-size: 0.78rem; font-weight: 900; color: var(--primary-dark); }
+    .item-card-sub { font-size: 0.7rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Calculator panel */
+    .calc-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .rate-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .rate-pill {
+      font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 7px;
+      background: var(--surface); border: 1px solid #a7f3d0; color: var(--primary-dark);
+    }
+    .mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface2); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+    .mode-btn { border: none; background: transparent; color: var(--muted); font-size: 0.84rem; font-weight: 900; padding: 9px 6px; border-radius: 9px; }
+    .mode-btn.active { background: var(--primary); color: #fff; }
+    .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    @media (min-width: 560px) { .presets { grid-template-columns: repeat(6, 1fr); } }
+    .preset-btn {
+      border: 1.5px solid var(--border2); background: var(--surface2); color: var(--text);
+      border-radius: 11px; padding: 10px 6px; font-size: 0.9rem; font-weight: 900;
+    }
+    .preset-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .res-box {
+      background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+      border: 2px solid #86efac; border-radius: 16px; padding: 14px 12px;
+      text-align: center; display: flex; flex-direction: column; gap: 4px;
+    }
+    .res-main { font-size: 2.15rem; font-weight: 900; color: var(--primary-dark); line-height: 1.1; }
+    .res-guide { font-size: 0.8rem; font-weight: 800; color: #92400e; background: var(--accent-soft); display: inline-block; margin: 4px auto 0; padding: 3px 10px; border-radius: 99px; }
+    .res-sub { font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+    .chart-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+    @media (min-width: 520px) { .chart-grid { grid-template-columns: 1fr 1fr; } }
+    .chart-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
+    .chart-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 3px 0; border-bottom: 1px dashed #cbd5e1; }
+    .chart-row:last-child { border-bottom: none; }
+
+    /* Bill / Parchi */
+    .bill-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px;
+    }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--border2);
+      background: #fff; font-weight: 900; font-size: 0.95rem; color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .total-box {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface); border: 2px solid #6ee7b7; border-radius: 14px; padding: 12px 14px;
+    }
+    .total-val { font-size: 1.6rem; font-weight: 900; color: var(--primary-dark); }
+    .note-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); z-index: 120;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 420px; max-height: 92vh;
+      overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .scan-view {
+      position: relative; width: 100%; background: #000; border-radius: 14px; overflow: hidden;
+      min-height: 210px; display: flex; align-items: center; justify-content: center;
+    }
+    .scan-view video { width: 100%; max-height: 280px; object-fit: cover; display: block; }
+    .scan-line {
+      position: absolute; left: 10%; right: 10%; top: 50%; height: 2.5px;
+      background: #22c55e; box-shadow: 0 0 12px #22c55e; pointer-events: none;
+    }
+    .scan-status {
+      padding: 9px 11px; border-radius: 11px; font-size: 0.84rem; font-weight: 800; text-align: center;
+      background: var(--surface2); border: 1px solid var(--border2); color: var(--text);
+    }
+    .scan-status.ok { background: var(--ok-soft); border-color: #86efac; color: var(--ok); }
+    .scan-status.err { background: var(--danger-soft); border-color: #fca5a5; color: var(--danger); }
+
+    /* Rate editor */
+    .edit-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 13px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .tiny-lbl { display: block; font-size: 0.7rem; font-weight: 800; color: var(--muted); margin-bottom: 2px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(16px);
+      background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 12px;
+      font-size: 0.85rem; font-weight: 800; opacity: 0; pointer-events: none;
+      transition: all 0.2s ease; z-index: 200; max-width: 92vw; text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .err-box { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 0.76rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <header class="hdr">
+      <div class="hdr-top">
+        <div class="hdr-brand">
+          <img src="./kirana-icon-192.png?v=1" alt="" class="hdr-logo" />
+          <div style="min-width:0;">
+            <h1 id="hdr-title" class="hdr-title">किराना हिसाब</h1>
+            <div id="sync-pill" class="sync-pill">⏳ जुड़ रहा है...</div>
+          </div>
+        </div>
+        <div class="hdr-actions">
+          <div class="lang-sw">
+            <button type="button" data-lang="hi">हिंदी</button>
+            <button type="button" data-lang="gu">ગુજ</button>
+          </div>
+          <button id="btn-install" type="button" class="hdr-btn">📲</button>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Navigation">
+        <button type="button" class="tab-btn" data-tab="calc" id="tab-calc"></button>
+        <button type="button" class="tab-btn" data-tab="bill">
+          <span id="tab-bill-lbl"></span>
+          <span id="bill-badge" class="badge hidden tabular">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="rates" id="tab-rates"></button>
+      </nav>
+    </header>
+
+    <!-- ==================== TAB 1: CALCULATOR ==================== -->
+    <section id="pane-calc" style="display:flex;flex-direction:column;gap:12px;">
+
+      <!-- Fast Search + Camera Barcode Scan -->
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:11px 12px;">
+        <div class="scan-bar">
+          <div class="search-box">
+            <span>🔍</span>
+            <input id="inp-search" type="search" />
+          </div>
+          <button id="btn-open-scan" type="button" class="scan-btn">📷 <span id="lbl-scan-btn">स्कैन</span></button>
+        </div>
+        <div id="fav-strip" class="strip hidden"></div>
+      </div>
+
+      <!-- Calculator Panel -->
+      <div id="calc-panel" class="card hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="calc-hdr">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span id="sel-emoji" style="font-size:2rem;line-height:1;flex-shrink:0;"></span>
+            <div style="min-width:0;">
+              <div id="sel-name" style="font-size:1.1rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+              <div id="sel-rates" class="rate-pills tabular"></div>
+            </div>
+          </div>
+          <button id="btn-speak" type="button" class="btn btn-soft" style="padding:8px 11px;flex-shrink:0;" aria-label="Speak">🔊</button>
+        </div>
+
+        <!-- Weight mode controls -->
+        <div id="weight-controls" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="mode-sw">
+            <button id="mode-rs" type="button" class="mode-btn"></button>
+            <button id="mode-wt" type="button" class="mode-btn"></button>
+          </div>
+          <div id="preset-grid" class="presets"></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <label for="inp-custom" id="lbl-custom" class="muted" style="font-size:0.8rem;font-weight:800;white-space:nowrap;"></label>
+            <div class="search-box" style="padding:6px 10px;">
+              <span id="inp-prefix" style="font-weight:900;color:var(--muted);"></span>
+              <input id="inp-custom" type="number" inputmode="decimal" min="0" step="any" class="tabular" style="font-size:1.15rem;font-weight:900;" />
+              <span id="inp-suffix" style="font-size:0.78rem;font-weight:800;color:var(--muted);flex-shrink:0;"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pack / Piece mode controls -->
+        <div id="pack-controls" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div id="pack-qty-grid" class="presets"></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <label for="inp-pack-qty" id="lbl-pack-qty" class="muted" style="font-size:0.8rem;font-weight:800;white-space:nowrap;"></label>
+            <input id="inp-pack-qty" type="number" inputmode="numeric" min="1" step="1" class="inp tabular" style="font-size:1.1rem;font-weight:900;" />
+          </div>
+        </div>
+
+        <!-- Big Answer -->
+        <div class="res-box">
+          <div id="res-caption" class="muted" style="font-size:0.82rem;font-weight:800;"></div>
+          <div id="res-main" class="res-main tabular">—</div>
+          <div id="res-guide" class="res-guide hidden"></div>
+          <div id="res-sub" class="res-sub tabular"></div>
+          <label id="round5-wrap" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:4px;font-size:0.76rem;font-weight:700;color:var(--muted);cursor:pointer;">
+            <input id="chk-round5" type="checkbox" style="width:16px;height:16px;accent-color:var(--primary);" />
+            <span id="lbl-round5"></span>
+          </label>
+        </div>
+
+        <button id="btn-add-bill" type="button" class="btn btn-primary" style="width:100%;padding:13px;font-size:1rem;"></button>
+
+        <!-- Collapsible Quick Reference Chart -->
+        <details id="chart-details" style="border-top:1px solid var(--border);padding-top:8px;">
+          <summary id="chart-summary" style="font-size:0.82rem;font-weight:800;color:var(--primary-dark);cursor:pointer;"></summary>
+          <div class="chart-grid">
+            <div class="chart-box">
+              <div id="chart-wt-hdr" class="tiny-lbl" style="margin-bottom:4px;"></div>
+              <div id="chart-wt-body" class="tabular"></div>
+            </div>
+            <div class="chart-box">
+              <div id="chart-rs-hdr" class="tiny-lbl" style="margin-bottom:4px;"></div>
+              <div id="chart-rs-body" class="tabular"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Category Strip + Item Picker -->
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="cat-strip" class="strip"></div>
+        <div id="items-grid" class="items-grid"></div>
+        <div id="items-empty" class="hidden muted" style="text-align:center;padding:18px 0;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BILL / PARCHI ==================== -->
+    <section id="pane-bill" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <h2 id="bill-title" style="margin:0;font-size:1.02rem;font-weight:900;"></h2>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-bill-scan" type="button" class="btn btn-accent" style="padding:7px 11px;font-size:0.8rem;">📷 <span id="lbl-bill-scan">स्कैन</span></button>
+            <button id="btn-clear-bill" type="button" class="btn btn-danger" style="padding:7px 10px;font-size:0.78rem;"></button>
+          </div>
+        </div>
+
+        <div id="bill-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="bill-empty" class="hidden" style="text-align:center;padding:24px 8px;">
+          <div style="font-size:2.2rem;">🧾</div>
+          <div id="bill-empty-txt" class="muted" style="font-size:0.86rem;margin-top:6px;"></div>
+        </div>
+
+        <div id="bill-summary" class="hidden" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div class="total-box">
+            <span id="lbl-bill-total" style="font-size:0.95rem;font-weight:900;color:var(--primary-dark);"></span>
+            <span id="bill-total-val" class="total-val tabular">₹0</span>
+          </div>
+
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;">
+            <div id="lbl-change-title" class="tiny-lbl" style="font-size:0.76rem;"></div>
+            <div class="note-grid">
+              <button type="button" class="btn btn-outline note-btn tabular" data-note="50" style="padding:8px 4px;font-size:0.84rem;">₹50</button>
+              <button type="button" class="btn btn-outline note-btn tabular" data-note="100" style="padding:8px 4px;font-size:0.84rem;">₹100</button>
+              <button type="button" class="btn btn-outline note-btn tabular" data-note="200" style="padding:8px 4px;font-size:0.84rem;">₹200</button>
+              <button type="button" class="btn btn-outline note-btn tabular" data-note="500" style="padding:8px 4px;font-size:0.84rem;">₹500</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="inp-received" id="lbl-received" class="muted" style="font-size:0.78rem;font-weight:800;white-space:nowrap;"></label>
+              <input id="inp-received" type="number" inputmode="numeric" min="0" placeholder="0" class="inp tabular" />
+            </div>
+            <div id="change-result" style="text-align:center;padding:9px;border-radius:10px;background:#fff;border:1px solid var(--border);font-size:0.98rem;font-weight:900;" class="tabular"></div>
+          </div>
+
+          <div class="grid2">
+            <button id="btn-copy-bill" type="button" class="btn btn-soft"></button>
+            <a id="btn-wa-bill" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;background:#16a34a;">💬 WhatsApp</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CLOUD-SYNCED RATE LIST ==================== -->
+    <section id="pane-rates" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+
+      <!-- Sync Info + Admin Login (when signed out) -->
+      <div id="admin-login-card" class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:1.5rem;">☁️</span>
+          <div>
+            <h2 id="login-title" style="margin:0;font-size:1rem;font-weight:900;"></h2>
+            <div id="login-sub" class="muted"></div>
+          </div>
+        </div>
+        <div id="last-sync-info" class="muted"></div>
+        <form id="login-form" style="display:flex;flex-direction:column;gap:8px;">
+          <input id="inp-email" type="email" autocomplete="email" placeholder="bfmkosad@gmail.com" value="bfmkosad@gmail.com" class="inp" required />
+          <input id="inp-pass" type="password" autocomplete="current-password" placeholder="Password" class="inp" required />
+          <div id="login-err" class="err-box hidden"></div>
+          <button id="btn-login" type="submit" class="btn btn-primary" style="width:100%;"></button>
+        </form>
+      </div>
+
+      <!-- Read-only Rate Summary when logged out -->
+      <div id="readonly-rates-card" class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <h3 id="ro-title" style="margin:0;font-size:0.95rem;font-weight:900;"></h3>
+          <button id="btn-ro-copy" type="button" class="btn btn-soft" style="padding:6px 10px;font-size:0.76rem;"></button>
+        </div>
+        <div id="ro-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+
+      <!-- Admin Rate & Barcode Editor (when logged in) -->
+      <div id="admin-editor-card" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <h2 id="ed-title" style="margin:0;font-size:1rem;font-weight:900;"></h2>
+              <div id="ed-sync-state" class="muted" style="color:var(--ok);font-weight:800;"></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-sync-now" type="button" class="btn btn-soft" style="padding:7px 10px;font-size:0.76rem;"></button>
+              <button id="btn-share-rates" type="button" class="btn btn-outline" style="padding:7px 10px;font-size:0.76rem;"></button>
+              <button id="btn-logout" type="button" class="btn btn-danger" style="padding:7px 10px;font-size:0.76rem;"></button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label for="inp-shop-name" id="lbl-shop-name" class="muted" style="font-size:0.76rem;font-weight:800;white-space:nowrap;"></label>
+            <input id="inp-shop-name" type="text" maxlength="60" class="inp" style="padding:7px 10px;font-size:0.88rem;" />
+          </div>
+        </div>
+
+        <!-- Add Item Form -->
+        <form id="add-item-form" class="card" style="display:flex;flex-direction:column;gap:9px;">
+          <div id="add-title" style="font-size:0.9rem;font-weight:900;color:var(--primary-dark);"></div>
+          <div class="mode-sw">
+            <button type="button" id="new-type-wt" class="mode-btn active"></button>
+            <button type="button" id="new-type-pk" class="mode-btn"></button>
+          </div>
+          <div class="grid2">
+            <input id="new-name" type="text" required class="inp" />
+            <select id="new-cat" class="inp"></select>
+          </div>
+          <div id="new-wt-rates" class="grid3">
+            <label><span class="tiny-lbl">1kg ₹ *</span><input id="new-rate" type="number" inputmode="decimal" min="0.5" step="any" class="inp tabular" /></label>
+            <label><span class="tiny-lbl">500g ₹</span><input id="new-rate500" type="number" inputmode="decimal" min="0.5" step="any" class="inp tabular" /></label>
+            <label><span class="tiny-lbl">250g ₹</span><input id="new-rate250" type="number" inputmode="decimal" min="0.5" step="any" class="inp tabular" /></label>
+          </div>
+          <div id="new-pk-rates" class="hidden" style="display:flex;flex-direction:column;gap:7px;">
+            <label><span id="lbl-new-pk-rate" class="tiny-lbl"></span><input id="new-pk-rate" type="number" inputmode="decimal" min="0.5" step="any" class="inp tabular" /></label>
+            <div style="display:flex;gap:6px;align-items:flex-end;">
+              <label style="flex:1;min-width:0;"><span id="lbl-new-barcode" class="tiny-lbl"></span><input id="new-barcode" type="text" maxlength="64" class="inp tabular" placeholder="890..." /></label>
+              <button id="btn-scan-new-code" type="button" class="btn btn-accent" style="padding:10px 12px;flex-shrink:0;">📷</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div id="emoji-picker" class="strip" style="flex:1;"></div>
+            <button id="btn-add-item" type="submit" class="btn btn-primary" style="padding:9px 16px;flex-shrink:0;"></button>
+          </div>
+        </form>
+
+        <!-- Edit Existing Items -->
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="ed-search" type="search" class="inp" style="padding:8px 10px;font-size:0.86rem;" />
+            <button id="btn-reset-demo" type="button" class="btn btn-outline" style="padding:8px 10px;font-size:0.74rem;white-space:nowrap;"></button>
+          </div>
+          <div id="rate-edit-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="muted" style="text-align:center;font-size:0.72rem;padding-top:4px;" id="footer-note"></div>
+  </div>
+
+  <!-- Barcode Scanner Modal -->
+  <div id="scan-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 id="scan-title" style="margin:0;font-size:1.02rem;font-weight:900;">📷 बारकोड स्कैन करें</h2>
+        <button id="btn-scan-close" type="button" class="btn btn-outline" style="padding:5px 10px;">✕</button>
+      </div>
+      <div class="scan-view">
+        <video id="scan-video" playsinline muted></video>
+        <div id="scan-html5-box" class="hidden" style="width:100%;"></div>
+        <div id="scan-line" class="scan-line"></div>
+      </div>
+      <div id="scan-status" class="scan-status"></div>
+
+      <!-- Quick Add Unknown Scanned Barcode -->
+      <div id="scan-new-box" class="hidden" style="background:var(--surface);border:1.5px solid #86efac;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:8px;">
+        <div id="scan-new-title" style="font-size:0.86rem;font-weight:900;color:var(--primary-dark);"></div>
+        <div id="scan-new-code" style="font-family:monospace;font-size:0.84rem;font-weight:900;color:var(--muted);"></div>
+        <input id="scan-new-name" type="text" class="inp" />
+        <input id="scan-new-price" type="number" inputmode="decimal" min="0.5" step="any" class="inp tabular" />
+        <div class="grid2">
+          <button id="btn-scan-new-cancel" type="button" class="btn btn-outline"></button>
+          <button id="btn-scan-new-save" type="button" class="btn btn-primary"></button>
+        </div>
+        <div id="scan-new-hint" class="muted" style="font-size:0.72rem;"></div>
+      </div>
+
+      <!-- Manual Barcode Backup -->
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="inp-manual-code" type="text" maxlength="64" class="inp tabular" style="padding:8px 10px;font-size:0.86rem;" placeholder="8901234567890" />
+        <button id="btn-manual-lookup" type="button" class="btn btn-soft" style="padding:8px 12px;flex-shrink:0;"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Guide Modal -->
+  <div id="install-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 id="inst-title" style="margin:0;font-size:1.02rem;font-weight:900;"></h2>
+        <button id="inst-close" type="button" class="btn btn-outline" style="padding:5px 10px;">✕</button>
+      </div>
+      <div id="inst-body" style="font-size:0.88rem;line-height:1.55;display:flex;flex-direction:column;gap:6px;"></div>
+      <button id="inst-ok" type="button" class="btn btn-primary" style="width:100%;">OK</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./firebase-config.js"></script>
+  <script src="./kirana-core.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const STORE_CACHE = 'kirana_app_cache_v1';
+      const STORE_LANG = 'kirana_app_lang_v1';
+      const STORE_BILL = 'kirana_app_bill_v1';
+      const EMOJIS = ['🛍️', '🍚', '🌾', '🫘', '🧂', '🍯', '🍵', '🛢️', '🌶️', '🥜', '🌰', '🍪', '🧼', '📦', '🧃', '🥛'];
+
+      const T = {
+        hi: {
+          tabCalc: '🧮 हिसाब',
+          tabBill: '🧾 पर्ची',
+          tabRates: '🔐 भाव लिस्ट',
+          syncConnecting: '⏳ जुड़ रहा...',
+          syncLive: '🟢 लाइव सिंक',
+          syncLocal: '🟡 ऑफ़लाइन',
+          searchPh: 'सामान खोजें (चीनी, दाल, बिस्कुट...)',
+          scanLbl: 'स्कैन',
+          favHdr: '⭐ रोज़:',
+          modeRs: '₹ पैसे से वज़न',
+          modeWt: 'ग्राम से पैसे',
+          customRsLbl: 'दूसरी रकम:',
+          customWtLbl: 'दूसरा वज़न:',
+          packQtyLbl: 'कितने पीस:',
+          perPiece: '/पीस',
+          gramUnit: 'ग्राम',
+          kgUnit: 'किलो',
+          capRs: 'इतना तौलकर दें:',
+          capWt: 'ग्राहक से लें:',
+          capPack: 'कुल रकम:',
+          slabUsed: 'भाव:',
+          exactLbl: 'सही:',
+          round5: 'आसान तौल (5 ग्राम पर राउंड)',
+          addBill: '+ पर्ची में जोड़ें',
+          chartSummary: '📊 एक नज़र में रेट चार्ट देखें',
+          chartWtHdr: 'वज़न → पैसे',
+          chartRsHdr: 'पैसे → वज़न',
+          itemsEmpty: 'कोई सामान नहीं मिला।',
+          billTitle: 'आज की पर्ची',
+          clearBill: 'साफ़',
+          billEmpty: 'पर्ची खाली है। हिसाब से जोड़ें या ऊपर 📷 स्कैन दबाएँ।',
+          billTotal: 'कुल बिल',
+          changeTitle: 'छुट्टा / वापस देने का हिसाब',
+          receivedLbl: 'ग्राहक ने दिया ₹',
+          changePrompt: 'ऊपर नोट दबाएँ या मिली हुई रकम लिखें।',
+          returnTxt: 'वापस दें:',
+          exactPay: 'सही रकम मिली!',
+          shortTxt: 'और लेने हैं:',
+          copyBill: '📋 पर्ची कॉपी',
+          loginTitle: 'दुकान मालिक लॉगिन (ऑटो सिंक के लिए)',
+          loginSub: 'bfmkosad@gmail.com से लॉगिन करके भाव या बारकोड बदलते ही सभी फ़ोन में अपने आप अपडेट होगा।',
+          loginBtn: 'लॉगिन करें',
+          loginBadEmail: 'सिर्फ़ bfmkosad@gmail.com से लॉगिन अनुमत है।',
+          loginErr: 'ईमेल या पासवर्ड गलत है।',
+          roTitle: 'मौजूदा भाव लिस्ट (देखने के लिए)',
+          copyRates: '📤 लिस्ट कॉपी',
+          edTitle: 'भाव & बारकोड बदलें',
+          edSyncLive: '🟢 बदलाव करते ही दूसरे फ़ोन में अपने आप अपडेट होता है',
+          edSyncSaving: '⏳ सिंक हो रहा है...',
+          edSyncErr: '⚠️ सिंक नहीं हुआ — इंटरनेट चेक करें',
+          syncNow: '☁️ सिंक',
+          logout: 'लॉगआउट',
+          shopNameLbl: 'दुकान:',
+          addTitle: '+ नया सामान जोड़ें',
+          typeWt: '⚖️ खुला (वज़न)',
+          typePk: '📦 पैक (पीस/बारकोड)',
+          newNamePh: 'सामान का नाम',
+          newPkRateLbl: '₹ प्रति पीस *',
+          newBarcodeLbl: 'बारकोड (वैकल्पिक)',
+          addItemBtn: '+ जोड़ें',
+          edSearchPh: 'लिस्ट में खोजें...',
+          resetDemo: 'डेमो वापस',
+          scanTitle: '📷 पैक आइटम बारकोड स्कैन करें',
+          scanHint: 'कैमरे के सामने पैकेट का बारकोड रखें।',
+          scanCamErr: 'कैमरा नहीं खुला — परमिशन दें या नीचे कोड लिखें।',
+          scanLoading: 'स्कैनर तैयार हो रहा है...',
+          scanAdded: '✅ पर्ची में जुड़ गया:',
+          scanFoundWt: '✅ सामान मिल गया:',
+          scanNewTitle: 'नया बारकोड मिला!',
+          scanNewNamePh: 'सामान का नाम (जैसे: बिस्कुट ₹10)',
+          scanNewPricePh: 'कीमत ₹ (1 पीस)',
+          scanNewSaveAdmin: 'सेव & पर्ची में जोड़ें',
+          scanNewSaveTemp: 'सिर्फ़ पर्ची में जोड़ें',
+          scanNewAdminHint: 'यह क्लाउड में भी सेव हो जाएगा — अगली बार दोनों फ़ोन पर तुरंत स्कैन होगा।',
+          scanNewGuestHint: 'पक्का सेव करने के लिए "भाव लिस्ट" में मालिक लॉगिन करें।',
+          cancel: 'छोड़ें',
+          manualBtn: 'खोजें',
+          lastSyncLbl: 'आखिरी अपडेट:',
+          toastAdded: 'पर्ची में जुड़ गया!',
+          toastCopied: 'कॉपी हो गया!',
+          toastSynced: 'क्लाउड में सिंक हो गया ✓',
+          toastDeleted: 'सामान हट गया।',
+          footer: 'किराना हिसाब • फ़्लोर मिल व रिचार्ज से अलग ऐप • 100% सुरक्षित'
+        },
+        gu: {
+          tabCalc: '🧮 હિસાબ',
+          tabBill: '🧾 પરચી',
+          tabRates: '🔐 ભાવ લિસ્ટ',
+          syncConnecting: '⏳ જોડાય છે...',
+          syncLive: '🟢 લાઇવ સિંક',
+          syncLocal: '🟡 ઓફલાઇન',
+          searchPh: 'વસ્તુ શોધો (ખાંડ, દાળ, બિસ્કિટ...)',
+          scanLbl: 'સ્કેન',
+          favHdr: '⭐ રોજ:',
+          modeRs: '₹ પૈસાથી વજન',
+          modeWt: 'ગ્રામથી પૈસા',
+          customRsLbl: 'બીજી રકમ:',
+          customWtLbl: 'બીજું વજન:',
+          packQtyLbl: 'કેટલા નંગ:',
+          perPiece: '/નંગ',
+          gramUnit: 'ગ્રામ',
+          kgUnit: 'કિલો',
+          capRs: 'આટલું તોલીને આપો:',
+          capWt: 'ગ્રાહક પાસેથી લો:',
+          capPack: 'કુલ રકમ:',
+          slabUsed: 'ભાવ:',
+          exactLbl: 'સાચો:',
+          round5: 'સરળ તોલ (5 ગ્રામે રાઉન્ડ)',
+          addBill: '+ પરચીમાં ઉમેરો',
+          chartSummary: '📊 એક નજરમાં ભાવ ચાર્ટ જુઓ',
+          chartWtHdr: 'વજન → પૈસા',
+          chartRsHdr: 'પૈસા → વજન',
+          itemsEmpty: 'કોઈ વસ્તુ મળી નથી.',
+          billTitle: 'આજની પરચી',
+          clearBill: 'સાફ',
+          billEmpty: 'પરચી ખાલી છે. હિસાબમાંથી ઉમેરો અથવા ઉપર 📷 સ્કેન દબાવો.',
+          billTotal: 'કુલ બિલ',
+          changeTitle: 'છૂટા / પાછા આપવાનો હિસાબ',
+          receivedLbl: 'ગ્રાહકે આપ્યા ₹',
+          changePrompt: 'ઉપર નોટ દબાવો અથવા મળેલી રકમ લખો.',
+          returnTxt: 'પાછા આપો:',
+          exactPay: 'સાચી રકમ મળી!',
+          shortTxt: 'હજુ લેવાના:',
+          copyBill: '📋 પરચી કોપી',
+          loginTitle: 'દુકાન માલિક લોગિન (ઓટો સિંક માટે)',
+          loginSub: 'bfmkosad@gmail.com થી લોગિન કરીને ભાવ કે બારકોડ બદલતાં બધા ફોનમાં આપોઆપ અપડેટ થશે.',
+          loginBtn: 'લોગિન કરો',
+          loginBadEmail: 'ફક્ત bfmkosad@gmail.com થી લોગિન માન્ય છે.',
+          loginErr: 'ઈમેલ અથવા પાસવર્ડ ખોટો છે.',
+          roTitle: 'હાલની ભાવ લિસ્ટ (જોવા માટે)',
+          copyRates: '📤 લિસ્ટ કોપી',
+          edTitle: 'ભાવ & બારકોડ બદલો',
+          edSyncLive: '🟢 ફેરફાર કરતાં બીજા ફોનમાં આપોઆપ અપડેટ થાય છે',
+          edSyncSaving: '⏳ સિંક થાય છે...',
+          edSyncErr: '⚠️ સિંક થયું નથી — ઇન્ટરનેટ ચેક કરો',
+          syncNow: '☁️ સિંક',
+          logout: 'લોગઆઉટ',
+          shopNameLbl: 'દુકાન:',
+          addTitle: '+ નવી વસ્તુ ઉમેરો',
+          typeWt: '⚖️ ખુલ્લું (વજન)',
+          typePk: '📦 પેક (નંગ/બારકોડ)',
+          newNamePh: 'વસ્તુનું નામ',
+          newPkRateLbl: '₹ પ્રતિ નંગ *',
+          newBarcodeLbl: 'બારકોડ (મરજિયાત)',
+          addItemBtn: '+ ઉમેરો',
+          edSearchPh: 'લિસ્ટમાં શોધો...',
+          resetDemo: 'ડેમો પાછું',
+          scanTitle: '📷 પેક વસ્તુ બારકોડ સ્કેન કરો',
+          scanHint: 'કેમેરા સામે પેકેટનો બારકોડ રાખો.',
+          scanCamErr: 'કેમેરો ખુલ્યો નથી — પરમિશન આપો અથવા નીચે કોડ લખો.',
+          scanLoading: 'સ્કેનર તૈયાર થાય છે...',
+          scanAdded: '✅ પરચીમાં ઉમેરાયું:',
+          scanFoundWt: '✅ વસ્તુ મળી ગઈ:',
+          scanNewTitle: 'નવો બારકોડ મળ્યો!',
+          scanNewNamePh: 'વસ્તુનું નામ (જેમ કે: બિસ્કિટ ₹10)',
+          scanNewPricePh: 'કિંમત ₹ (1 નંગ)',
+          scanNewSaveAdmin: 'સેવ & પરચીમાં ઉમેરો',
+          scanNewSaveTemp: 'ફક્ત પરચીમાં ઉમેરો',
+          scanNewAdminHint: 'આ ક્લાઉડમાં સેવ થશે — આગલી વાર બંને ફોનમાં તરત સ્કેન થશે.',
+          scanNewGuestHint: 'કાયમ સેવ કરવા "ભાવ લિસ્ટ" માં માલિક લોગિન કરો.',
+          cancel: 'છોડો',
+          manualBtn: 'શોધો',
+          lastSyncLbl: 'છેલ્લો અપડેટ:',
+          toastAdded: 'પરચીમાં ઉમેરાયું!',
+          toastCopied: 'કોપી થઈ ગયું!',
+          toastSynced: 'ક્લાઉડમાં સિંક થઈ ગયું ✓',
+          toastDeleted: 'વસ્તુ હટી ગઈ.',
+          footer: 'કિરાણા હિસાબ • ફ્લોર મિલ અને રિચાર્જથી અલગ એપ • 100% સુરક્ષિત'
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const t = (k) => (T[lang] && T[lang][k]) || T.hi[k] || k;
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+      let lang = 'hi';
+      try { if (localStorage.getItem(STORE_LANG) === 'gu') lang = 'gu'; } catch (_) {}
+
+      function loadCachedShop() {
+        try {
+          const raw = localStorage.getItem(STORE_CACHE);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.items) && p.items.length) return window.KiranaCore.normalizeShopData(p);
+          }
+        } catch (_) {}
+        return { shopName: window.KiranaCore.DEFAULT_SHOP_NAME, items: JSON.parse(JSON.stringify(window.KiranaCore.DEFAULT_ITEMS)), updatedAt: '', fromCloud: false };
+      }
+      function saveCachedShop() {
+        try { localStorage.setItem(STORE_CACHE, JSON.stringify({ shopName, items, updatedAt: lastUpdatedAt })); } catch (_) {}
+      }
+      function loadBill() {
+        try {
+          const raw = localStorage.getItem(STORE_BILL);
+          if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) return a; }
+        } catch (_) {}
+        return [];
+      }
+      function saveBill() {
+        try { localStorage.setItem(STORE_BILL, JSON.stringify(bill)); } catch (_) {}
+      }
+
+      const initShop = loadCachedShop();
+      let shopName = initShop.shopName;
+      let items = initShop.items;
+      let lastUpdatedAt = initShop.updatedAt;
+      let bill = loadBill();
+      let activeTab = 'calc';
+      let activeCat = 'all';
+      let searchQ = '';
+      let edSearchQ = '';
+      let selectedItemId = items[0] ? items[0].id : null;
+      let calcMode = 'rs';
+      let inputVal = 20;
+      let packQty = 1;
+      let roundTo5 = false;
+      let receivedAmt = '';
+      let isAdmin = false;
+      let syncState = 'connecting'; // 'connecting' | 'live' | 'local'
+      let cloudSaveTimer = null;
+      let newItemType = 'weight';
+      let newEmoji = '🛍️';
+      let pendingUnknownBarcode = '';
+      let toastTimer = null;
+
+      function toast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+      function itemName(it) {
+        if (!it) return '';
+        return lang === 'gu' ? (it.nameGu || it.nameHi) : (it.nameHi || it.nameGu);
+      }
+      function fmtMoney(n) {
+        const v = Number(n) || 0;
+        const r = Math.round(v * 100) / 100;
+        return Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/\.00$/, '');
+      }
+      function getSlabRates(it) {
+        const r1000 = Number(it && it.rate) || 0;
+        const r500 = (it && Number(it.rate500) > 0) ? Number(it.rate500) : (r1000 / 2);
+        const r250 = (it && Number(it.rate250) > 0) ? Number(it.rate250) : (r500 / 2);
+        return { r1000, r500, r250 };
+      }
+      function calcGramsFromRs(rs, it) {
+        const s = getSlabRates(it);
+        if (!(rs > 0) || !(s.r1000 > 0)) return { exact: 0, display: 0, slabLabel: '1kg', slabRate: 0 };
+        let exact, slabLabel, slabRate;
+        if (rs >= s.r1000) { slabLabel = '1kg'; slabRate = s.r1000; exact = (rs / s.r1000) * 1000; }
+        else if (rs >= s.r500) { slabLabel = '500g'; slabRate = s.r500; exact = (rs / s.r500) * 500; }
+        else { slabLabel = '250g'; slabRate = s.r250; exact = (rs / s.r250) * 250; }
+        const display = roundTo5 ? Math.round(exact / 5) * 5 : Math.round(exact);
+        return { exact, display, slabLabel, slabRate };
+      }
+      function calcPriceFromGrams(grams, it) {
+        const s = getSlabRates(it);
+        if (!(grams > 0) || !(s.r1000 > 0)) return { exactRs: 0, roundedRs: 0, slabLabel: '1kg', slabRate: 0 };
+        let exactRs, slabLabel, slabRate;
+        if (grams >= 1000) { slabLabel = '1kg'; slabRate = s.r1000; exactRs = (grams / 1000) * s.r1000; }
+        else if (grams >= 500) { slabLabel = '500g'; slabRate = s.r500; exactRs = (grams / 500) * s.r500; }
+        else { slabLabel = '250g'; slabRate = s.r250; exactRs = (grams / 250) * s.r250; }
+        return { exactRs, roundedRs: Math.round(exactRs), slabLabel, slabRate };
+      }
+      function fmtWeight(grams) {
+        const g = Math.max(0, Math.round(grams));
+        if (g >= 1000) {
+          const kg = g / 1000;
+          const s = Number.isInteger(kg) ? String(kg) : kg.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+          return s + ' ' + t('kgUnit') + (g % 1000 !== 0 ? ' (' + g + 'g)' : '');
+        }
+        return g + ' ' + t('gramUnit');
+      }
+      function scaleGuide(grams) {
+        const g = Math.round(grams);
+        if (g <= 0) return '';
+        if (g === 1000) return lang === 'gu' ? '⚖️ પૂરો 1 કિલો' : '⚖️ पूरा 1 किलो';
+        if (g === 500) return lang === 'gu' ? '⚖️ પૂરો અડધો કિલો (500g)' : '⚖️ पूरा आधा किलो (500g)';
+        if (g === 250) return lang === 'gu' ? '⚖️ પૂરો પા કિલો (250g)' : '⚖️ पूरा पाव (250g)';
+        if (g > 250 && g < 500 && (500 - g) <= 150) {
+          return lang === 'gu' ? ('⚖️ અડધા કિલો (500g) થી ' + (500 - g) + 'g ઓછું') : ('⚖️ आधा किलो (500g) से ' + (500 - g) + 'g कम');
+        }
+        if (g > 500 && g < 1000 && (1000 - g) <= 200) {
+          return lang === 'gu' ? ('⚖️ 1 કિલો થી ' + (1000 - g) + 'g ઓછું') : ('⚖️ 1 किलो से ' + (1000 - g) + 'g कम');
+        }
+        const parts = [];
+        let rem = g;
+        [1000, 500, 250, 200, 100, 50].forEach((b) => {
+          while (rem >= b) { parts.push(b >= 1000 ? '1kg' : b + 'g'); rem -= b; }
+        });
+        if (rem > 0) parts.push(rem + 'g');
+        return parts.length > 1 ? ('⚖️ ' + parts.join(' + ')) : '';
+      }
+      function fmtTime(iso) {
+        if (!iso) return '';
+        try { return new Date(iso).toLocaleString(lang === 'gu' ? 'gu-IN' : 'hi-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; }
+      }
+      function copyText(str) {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(str).catch(() => {});
+        else {
+          const ta = document.createElement('textarea');
+          ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+        }
+        toast(t('toastCopied'));
+      }
+      function beep() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = 1100;
+          gain.gain.value = 0.14;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(); osc.stop(ctx.currentTime + 0.11);
+        } catch (_) {}
+      }
+      function speakResult() {
+        if (!('speechSynthesis' in window)) return;
+        const main = $('res-main').textContent;
+        const nm = $('sel-name').textContent;
+        if (!main || main === '—') return;
+        const txt = nm + ' — ' + main;
+        try {
+          if (speechSynthesis.speaking) speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(txt);
+          const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+          const pick = (p) => voices.find((v) => String(v.lang || '').toLowerCase().startsWith(p));
+          const v = lang === 'gu' ? (pick('gu') || pick('hi') || pick('en-in')) : (pick('hi') || pick('en-in') || pick('en'));
+          if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = lang === 'gu' ? 'gu-IN' : 'hi-IN'; }
+          u.rate = 0.95;
+          speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      /* ---------------- Cloud Auto-Sync (Admin debounced save) ---------------- */
+      function scheduleCloudSave(immediate) {
+        saveCachedShop();
+        if (!isAdmin) return;
+        const stEl = $('ed-sync-state');
+        if (stEl) { stEl.textContent = t('edSyncSaving'); stEl.style.color = 'var(--accent)'; }
+        clearTimeout(cloudSaveTimer);
+        const run = async () => {
+          try {
+            const saved = await window.KiranaCore.saveShop({ shopName, items });
+            lastUpdatedAt = saved.updatedAt;
+            saveCachedShop();
+            if (stEl) { stEl.textContent = t('edSyncLive') + ' • ' + fmtTime(lastUpdatedAt); stEl.style.color = 'var(--ok)'; }
+            if (immediate) toast(t('toastSynced'));
+          } catch (err) {
+            if (stEl) { stEl.textContent = t('edSyncErr'); stEl.style.color = 'var(--danger)'; }
+          }
+        };
+        if (immediate) run();
+        else cloudSaveTimer = setTimeout(run, 650);
+      }
+
+      /* ---------------- Render Functions ---------------- */
+      function renderChrome() {
+        document.documentElement.lang = lang;
+        document.title = shopName;
+        $('hdr-title').textContent = shopName;
+        $('footer-note').textContent = t('footer');
+
+        const pill = $('sync-pill');
+        pill.className = 'sync-pill ' + (syncState === 'live' ? 'live' : syncState === 'local' ? 'warn' : '');
+        pill.textContent = syncState === 'live' ? t('syncLive') : syncState === 'local' ? t('syncLocal') : t('syncConnecting');
+
+        document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === lang));
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
+        $('tab-calc').textContent = t('tabCalc');
+        $('tab-bill-lbl').textContent = t('tabBill');
+        $('tab-rates').textContent = t('tabRates');
+
+        const totalQty = bill.reduce((s, r) => s + (r.type === 'pack' ? (Number(r.qty) || 1) : 1), 0);
+        $('bill-badge').textContent = String(totalQty);
+        $('bill-badge').classList.toggle('hidden', bill.length === 0);
+
+        $('pane-calc').classList.toggle('hidden', activeTab !== 'calc');
+        $('pane-bill').classList.toggle('hidden', activeTab !== 'bill');
+        $('pane-rates').classList.toggle('hidden', activeTab !== 'rates');
+        $('lbl-scan-btn').textContent = t('scanLbl');
+        $('lbl-bill-scan').textContent = t('scanLbl');
+      }
+
+      function renderFavs() {
+        const favs = items.filter((it) => it.fav);
+        const strip = $('fav-strip');
+        if (!favs.length) { strip.classList.add('hidden'); return; }
+        strip.classList.remove('hidden');
+        strip.innerHTML = '<span style="font-size:0.74rem;font-weight:900;color:var(--muted);align-self:center;flex-shrink:0;">' + esc(t('favHdr')) + '</span>' +
+          favs.map((it) =>
+            '<button type="button" class="fav-chip ' + (it.id === selectedItemId ? 'active' : '') + '" data-item="' + esc(it.id) + '">' +
+              '<span>' + esc(it.emoji || '🛍️') + '</span><span>' + esc(itemName(it)) + '</span>' +
+            '</button>'
+          ).join('');
+      }
+
+      function renderCalcPanel() {
+        const panel = $('calc-panel');
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it) { panel.classList.add('hidden'); return; }
+        panel.classList.remove('hidden');
+
+        $('sel-emoji').textContent = it.emoji || (it.type === 'pack' ? '📦' : '🛍️');
+        $('sel-name').textContent = itemName(it);
+
+        const isPack = it.type === 'pack';
+        $('weight-controls').classList.toggle('hidden', isPack);
+        $('pack-controls').classList.toggle('hidden', !isPack);
+        $('round5-wrap').classList.toggle('hidden', isPack || calcMode !== 'rs');
+        $('chart-details').classList.toggle('hidden', isPack);
+
+        if (isPack) {
+          $('sel-rates').innerHTML =
+            '<span class="rate-pill">₹' + fmtMoney(it.rate) + ' ' + esc(t('perPiece')) + '</span>' +
+            (it.barcode ? '<span class="rate-pill" style="background:var(--surface2);border-color:var(--border2);color:var(--muted);font-family:monospace;">' + esc(it.barcode) + '</span>' : '');
+          $('lbl-pack-qty').textContent = t('packQtyLbl');
+          $('pack-qty-grid').innerHTML = [1, 2, 3, 4, 5, 10].map((q) =>
+            '<button type="button" class="preset-btn tabular ' + (Number(packQty) === q ? 'active' : '') + '" data-pqty="' + q + '">' + q + '</button>'
+          ).join('');
+          if (document.activeElement !== $('inp-pack-qty')) $('inp-pack-qty').value = String(packQty);
+        } else {
+          const s = getSlabRates(it);
+          $('sel-rates').innerHTML =
+            '<span class="rate-pill">1kg ₹' + fmtMoney(s.r1000) + '</span>' +
+            '<span class="rate-pill">500g ₹' + fmtMoney(s.r500) + '</span>' +
+            '<span class="rate-pill">250g ₹' + fmtMoney(s.r250) + '</span>';
+          $('mode-rs').textContent = t('modeRs');
+          $('mode-wt').textContent = t('modeWt');
+          $('mode-rs').classList.toggle('active', calcMode === 'rs');
+          $('mode-wt').classList.toggle('active', calcMode === 'wt');
+
+          const presets = calcMode === 'rs'
+            ? [10, 20, 30, 50, 100, 200].map((v) => ({ v, l: '₹' + v }))
+            : [{ v: 50, l: '50g' }, { v: 100, l: '100g' }, { v: 250, l: '250g' }, { v: 500, l: '500g' }, { v: 750, l: '750g' }, { v: 1000, l: '1kg' }];
+          $('preset-grid').innerHTML = presets.map((p) =>
+            '<button type="button" class="preset-btn tabular ' + (Number(inputVal) === p.v ? 'active' : '') + '" data-preset="' + p.v + '">' + p.l + '</button>'
+          ).join('');
+          $('lbl-custom').textContent = calcMode === 'rs' ? t('customRsLbl') : t('customWtLbl');
+          $('inp-prefix').textContent = calcMode === 'rs' ? '₹' : '';
+          $('inp-suffix').textContent = calcMode === 'wt' ? t('gramUnit') : '';
+          if (document.activeElement !== $('inp-custom')) $('inp-custom').value = inputVal > 0 ? String(inputVal) : '';
+          $('chk-round5').checked = roundTo5;
+          $('lbl-round5').textContent = t('round5');
+
+          $('chart-summary').textContent = t('chartSummary');
+          $('chart-wt-hdr').textContent = t('chartWtHdr');
+          $('chart-rs-hdr').textContent = t('chartRsHdr');
+          $('chart-wt-body').innerHTML = [100, 250, 500, 750, 1000].map((g) => {
+            const p = calcPriceFromGrams(g, it);
+            return '<div class="chart-row"><span style="color:var(--muted);font-weight:700;">' + (g === 1000 ? '1kg' : g + 'g') + '</span><strong>₹' + fmtMoney(p.exactRs) + '</strong></div>';
+          }).join('');
+          $('chart-rs-body').innerHTML = [10, 20, 50, 100, 200].map((rs) => {
+            const g = calcGramsFromRs(rs, it).display;
+            return '<div class="chart-row"><span style="color:var(--muted);font-weight:700;">₹' + rs + '</span><strong>' + esc(fmtWeight(g)) + '</strong></div>';
+          }).join('');
+        }
+        updateResultOnly();
+      }
+
+      function updateResultOnly() {
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it) return;
+        const btnAdd = $('btn-add-bill');
+        btnAdd.textContent = t('addBill');
+        const guideEl = $('res-guide');
+
+        if (it.type === 'pack') {
+          const q = Math.max(0, Math.round(Number(packQty) || 0));
+          btnAdd.disabled = q <= 0;
+          guideEl.classList.add('hidden');
+          $('res-caption').textContent = q + ' × ₹' + fmtMoney(it.rate) + ' → ' + t('capPack');
+          $('res-main').textContent = q > 0 ? ('₹' + fmtMoney(q * it.rate)) : '—';
+          $('res-sub').textContent = itemName(it);
+          return;
+        }
+
+        const val = Number(inputVal) || 0;
+        if (val <= 0) {
+          btnAdd.disabled = true;
+          guideEl.classList.add('hidden');
+          $('res-caption').textContent = calcMode === 'rs' ? t('capRs') : t('capWt');
+          $('res-main').textContent = '—';
+          $('res-sub').textContent = '';
+          return;
+        }
+        btnAdd.disabled = false;
+        if (calcMode === 'rs') {
+          const r = calcGramsFromRs(val, it);
+          $('res-caption').textContent = '₹' + fmtMoney(val) + ' → ' + t('capRs');
+          $('res-main').textContent = fmtWeight(r.display);
+          const gTxt = scaleGuide(r.display);
+          guideEl.textContent = gTxt;
+          guideEl.classList.toggle('hidden', !gTxt);
+          $('res-sub').textContent = t('exactLbl') + ' ' + r.exact.toFixed(1).replace(/\.0$/, '') + 'g • ' + t('slabUsed') + ' ' + r.slabLabel + ' (₹' + fmtMoney(r.slabRate) + ')';
+        } else {
+          const p = calcPriceFromGrams(val, it);
+          $('res-caption').textContent = fmtWeight(val) + ' → ' + t('capWt');
+          $('res-main').textContent = '₹' + fmtMoney(p.roundedRs);
+          guideEl.classList.add('hidden');
+          $('res-sub').textContent = (Math.abs(p.exactRs - p.roundedRs) >= 0.01 ? (t('exactLbl') + ' ₹' + p.exactRs.toFixed(2) + ' • ') : '') +
+            t('slabUsed') + ' ' + p.slabLabel + ' (₹' + fmtMoney(p.slabRate) + ')';
+        }
+      }
+
+      function renderItemPicker() {
+        $('inp-search').placeholder = t('searchPh');
+        $('cat-strip').innerHTML = window.KiranaCore.CATEGORIES.map((c) =>
+          '<button type="button" class="chip ' + (c.id === activeCat ? 'active' : '') + '" data-cat="' + c.id + '">' + esc(lang === 'gu' ? c.gu : c.hi) + '</button>'
+        ).join('');
+
+        const q = searchQ.trim().toLowerCase();
+        const filtered = items.filter((it) => {
+          if (activeCat !== 'all' && it.cat !== activeCat) return false;
+          if (!q) return true;
+          const hay = ((it.nameHi || '') + ' ' + (it.nameGu || '') + ' ' + (it.barcode || '')).toLowerCase();
+          return hay.includes(q);
+        });
+
+        $('items-empty').textContent = t('itemsEmpty');
+        $('items-empty').classList.toggle('hidden', filtered.length > 0);
+        $('items-grid').innerHTML = filtered.map((it) => {
+          const isPack = it.type === 'pack';
+          const s = getSlabRates(it);
+          return '<button type="button" class="item-card ' + (it.id === selectedItemId ? 'active' : '') + '" data-item="' + esc(it.id) + '">' +
+            '<div class="item-card-top">' +
+              '<span style="font-size:1.35rem;line-height:1;">' + esc(it.emoji || (isPack ? '📦' : '🛍️')) + '</span>' +
+              '<span class="item-card-rate tabular">' + (isPack ? ('₹' + fmtMoney(it.rate)) : ('1kg ₹' + fmtMoney(s.r1000))) + '</span>' +
+            '</div>' +
+            '<div class="item-card-name">' + esc(itemName(it)) + '</div>' +
+            '<div class="item-card-sub tabular">' + (isPack ? (t('perPiece') + (it.barcode ? ' • ' + esc(it.barcode.slice(-6)) : '')) : ('500g ₹' + fmtMoney(s.r500) + ' • 250g ₹' + fmtMoney(s.r250))) + '</div>' +
+          '</button>';
+        }).join('');
+      }
+
+      function addBillPackItem(it, qtyToAdd) {
+        const qAdd = Math.max(1, Math.round(Number(qtyToAdd) || 1));
+        const existing = bill.find((r) => r.type === 'pack' && ((it.id && r.itemId === it.id) || (it.barcode && r.barcode === it.barcode)));
+        if (existing) {
+          existing.qty = (Number(existing.qty) || 1) + qAdd;
+          existing.amount = Math.round(existing.qty * (Number(existing.rate) || 0) * 100) / 100;
+        } else {
+          bill.push({
+            type: 'pack', itemId: it.id || '', barcode: it.barcode || '',
+            emoji: it.emoji || '📦', nameHi: it.nameHi, nameGu: it.nameGu || it.nameHi,
+            rate: Number(it.rate) || 0, qty: qAdd, amount: Math.round(qAdd * (Number(it.rate) || 0) * 100) / 100
+          });
+        }
+        saveBill();
+        renderChrome();
+        renderBill();
+      }
+
+      function buildBillText() {
+        const lines = [shopName + ' — ' + t('billTitle')];
+        bill.forEach((r, i) => {
+          const nm = lang === 'gu' ? (r.nameGu || r.nameHi) : (r.nameHi || r.nameGu);
+          const meta = r.type === 'pack' ? (r.qty + ' × ₹' + fmtMoney(r.rate)) : fmtWeight(r.grams);
+          lines.push((i + 1) + '. ' + nm + ' (' + meta + ') = ₹' + fmtMoney(r.amount));
+        });
+        const total = Math.round(bill.reduce((s, r) => s + (Number(r.amount) || 0), 0));
+        lines.push('----------------');
+        lines.push(t('billTotal') + ': ₹' + fmtMoney(total));
+        const rec = Number(receivedAmt) || 0;
+        if (rec > 0) lines.push(t('receivedLbl') + ' ' + fmtMoney(rec) + ' | ' + t('returnTxt') + ' ₹' + fmtMoney(rec - total));
+        return lines.join('\n');
+      }
+
+      function renderBill() {
+        $('bill-title').textContent = t('billTitle');
+        $('btn-clear-bill').textContent = t('clearBill');
+        $('btn-clear-bill').classList.toggle('hidden', bill.length === 0);
+        $('bill-empty-txt').textContent = t('billEmpty');
+        $('bill-empty').classList.toggle('hidden', bill.length > 0);
+        $('bill-summary').classList.toggle('hidden', bill.length === 0);
+
+        $('bill-list').innerHTML = bill.map((r, i) => {
+          const nm = lang === 'gu' ? (r.nameGu || r.nameHi) : (r.nameHi || r.nameGu);
+          const sub = r.type === 'pack'
+            ? (r.qty + ' × ₹' + fmtMoney(r.rate) + t('perPiece'))
+            : (fmtWeight(r.grams) + ' • ' + (r.slabLabel ? (r.slabLabel + ' ₹' + fmtMoney(r.slabRate)) : ('₹' + fmtMoney(r.rate))));
+          return '<div class="bill-row">' +
+            '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
+              '<span style="font-size:1.25rem;flex-shrink:0;">' + esc(r.emoji || '🛍️') + '</span>' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:0.9rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(nm) + '</div>' +
+                '<div class="muted tabular" style="font-size:0.74rem;">' + esc(sub) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+              (r.type === 'pack'
+                ? '<button type="button" class="qty-btn" data-bqty="' + i + '" data-delta="-1">−</button><span class="tabular" style="font-weight:900;min-width:16px;text-align:center;">' + r.qty + '</span><button type="button" class="qty-btn" data-bqty="' + i + '" data-delta="1">+</button>'
+                : '') +
+              '<strong class="tabular" style="font-size:0.95rem;min-width:46px;text-align:right;">₹' + fmtMoney(r.amount) + '</strong>' +
+              '<button type="button" class="qty-btn" style="color:var(--danger);border-color:#fecaca;" data-del-bill="' + i + '">✕</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        const total = Math.round(bill.reduce((s, r) => s + (Number(r.amount) || 0), 0));
+        $('lbl-bill-total').textContent = t('billTotal');
+        $('bill-total-val').textContent = '₹' + fmtMoney(total);
+        $('lbl-change-title').textContent = t('changeTitle');
+        $('lbl-received').textContent = t('receivedLbl');
+        $('btn-copy-bill').textContent = t('copyBill');
+        $('btn-wa-bill').href = 'https://wa.me/?text=' + encodeURIComponent(buildBillText());
+        updateChangeResult(total);
+      }
+
+      function updateChangeResult(total) {
+        const rec = Number(receivedAmt) || 0;
+        const box = $('change-result');
+        if (rec <= 0) { box.textContent = t('changePrompt'); box.style.color = 'var(--muted)'; return; }
+        const diff = rec - total;
+        if (diff > 0) { box.textContent = '💵 ' + t('returnTxt') + ' ₹' + fmtMoney(diff); box.style.color = 'var(--ok)'; }
+        else if (diff === 0) { box.textContent = '✅ ' + t('exactPay'); box.style.color = 'var(--ok)'; }
+        else { box.textContent = '⚠️ ' + t('shortTxt') + ' ₹' + fmtMoney(Math.abs(diff)); box.style.color = 'var(--danger)'; }
+      }
+
+      function buildRatesText() {
+        const lines = [shopName + ' — ' + t('edTitle')];
+        items.forEach((it) => {
+          if (it.type === 'pack') lines.push((it.emoji || '📦') + ' ' + itemName(it) + ': ₹' + fmtMoney(it.rate) + t('perPiece') + (it.barcode ? ' [' + it.barcode + ']' : ''));
+          else {
+            const s = getSlabRates(it);
+            lines.push((it.emoji || '') + ' ' + itemName(it) + ': 1kg ₹' + fmtMoney(s.r1000) + ' | 500g ₹' + fmtMoney(s.r500) + ' | 250g ₹' + fmtMoney(s.r250));
+          }
+        });
+        return lines.join('\n');
+      }
+
+      function renderRatesTab() {
+        $('admin-login-card').classList.toggle('hidden', isAdmin);
+        $('readonly-rates-card').classList.toggle('hidden', isAdmin);
+        $('admin-editor-card').classList.toggle('hidden', !isAdmin);
+
+        $('login-title').textContent = t('loginTitle');
+        $('login-sub').textContent = t('loginSub');
+        $('btn-login').textContent = t('loginBtn');
+        $('last-sync-info').textContent = lastUpdatedAt ? (t('lastSyncLbl') + ' ' + fmtTime(lastUpdatedAt)) : '';
+        $('ro-title').textContent = t('roTitle') + ' (' + items.length + ')';
+        $('btn-ro-copy').textContent = t('copyRates');
+
+        if (!isAdmin) {
+          $('ro-list').innerHTML = items.map((it) => {
+            const s = getSlabRates(it);
+            return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:0.8rem;padding:5px 0;border-bottom:1px dashed var(--border2);">' +
+              '<span style="font-weight:800;">' + esc(it.emoji || '') + ' ' + esc(itemName(it)) + '</span>' +
+              '<span class="tabular" style="color:var(--primary-dark);font-weight:800;white-space:nowrap;">' +
+                (it.type === 'pack' ? ('₹' + fmtMoney(it.rate) + t('perPiece')) : ('1kg ₹' + fmtMoney(s.r1000) + ' • 500g ₹' + fmtMoney(s.r500) + ' • 250g ₹' + fmtMoney(s.r250))) +
+              '</span></div>';
+          }).join('');
+          return;
+        }
+
+        $('ed-title').textContent = t('edTitle') + ' (' + items.length + ')';
+        $('ed-sync-state').textContent = t('edSyncLive') + (lastUpdatedAt ? (' • ' + fmtTime(lastUpdatedAt)) : '');
+        $('btn-sync-now').textContent = t('syncNow');
+        $('btn-share-rates').textContent = t('copyRates');
+        $('btn-logout').textContent = t('logout');
+        $('lbl-shop-name').textContent = t('shopNameLbl');
+        if (document.activeElement !== $('inp-shop-name')) $('inp-shop-name').value = shopName;
+
+        $('add-title').textContent = t('addTitle');
+        $('new-type-wt').textContent = t('typeWt');
+        $('new-type-pk').textContent = t('typePk');
+        $('new-type-wt').classList.toggle('active', newItemType === 'weight');
+        $('new-type-pk').classList.toggle('active', newItemType === 'pack');
+        $('new-wt-rates').classList.toggle('hidden', newItemType === 'pack');
+        $('new-pk-rates').classList.toggle('hidden', newItemType !== 'pack');
+        $('new-name').placeholder = t('newNamePh');
+        $('lbl-new-pk-rate').textContent = t('newPkRateLbl');
+        $('lbl-new-barcode').textContent = t('newBarcodeLbl');
+        $('btn-add-item').textContent = t('addItemBtn');
+        $('ed-search').placeholder = t('edSearchPh');
+        $('btn-reset-demo').textContent = t('resetDemo');
+
+        const curCat = $('new-cat').value;
+        $('new-cat').innerHTML = window.KiranaCore.CATEGORIES.filter((c) => c.id !== 'all').map((c) =>
+          '<option value="' + c.id + '">' + esc(lang === 'gu' ? c.gu : c.hi) + '</option>'
+        ).join('');
+        if (curCat) $('new-cat').value = curCat;
+        else if (newItemType === 'pack') $('new-cat').value = 'pack';
+
+        $('emoji-picker').innerHTML = EMOJIS.map((em) =>
+          '<button type="button" data-em="' + em + '" class="chip" style="padding:5px 8px;font-size:1rem;' + (em === newEmoji ? 'border-color:var(--primary);background:var(--primary-soft);' : '') + '">' + em + '</button>'
+        ).join('');
+
+        const q = edSearchQ.trim().toLowerCase();
+        const list = items.filter((it) => {
+          if (!q) return true;
+          return ((it.nameHi || '') + ' ' + (it.nameGu || '') + ' ' + (it.barcode || '')).toLowerCase().includes(q);
+        });
+
+        $('rate-edit-list').innerHTML = list.map((it) => {
+          const isPack = it.type === 'pack';
+          const s = getSlabRates(it);
+          return '<div class="edit-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+                '<span style="font-size:1.15rem;">' + esc(it.emoji || '🛍️') + '</span>' +
+                '<span style="font-weight:900;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(itemName(it)) + '</span>' +
+              '</div>' +
+              '<div style="display:flex;gap:5px;flex-shrink:0;">' +
+                '<button type="button" class="qty-btn" title="Pin" data-fav-item="' + esc(it.id) + '" style="' + (it.fav ? 'background:#fef3c7;border-color:#f59e0b;' : '') + '">' + (it.fav ? '⭐' : '☆') + '</button>' +
+                '<button type="button" class="qty-btn" style="color:var(--danger);border-color:#fecaca;" data-del-item="' + esc(it.id) + '">✕</button>' +
+              '</div>' +
+            '</div>' +
+            (isPack
+              ? '<div class="grid2">' +
+                  '<label><span class="tiny-lbl">₹ ' + esc(t('perPiece')) + '</span><input type="number" inputmode="decimal" min="0.5" step="any" data-edit-field="rate" data-edit-id="' + esc(it.id) + '" value="' + esc(it.rate) + '" class="inp tabular" style="padding:6px 8px;font-size:0.88rem;" /></label>' +
+                  '<div style="display:flex;gap:4px;align-items:flex-end;">' +
+                    '<label style="flex:1;min-width:0;"><span class="tiny-lbl">Barcode</span><input type="text" maxlength="64" data-edit-field="barcode" data-edit-id="' + esc(it.id) + '" value="' + esc(it.barcode || '') + '" class="inp tabular" style="padding:6px 8px;font-size:0.8rem;" /></label>' +
+                    '<button type="button" class="btn btn-accent" style="padding:7px 8px;font-size:0.8rem;" data-scan-item="' + esc(it.id) + '">📷</button>' +
+                  '</div>' +
+                '</div>'
+              : '<div class="grid3">' +
+                  '<label><span class="tiny-lbl">1kg ₹</span><input type="number" inputmode="decimal" min="0.5" step="any" data-edit-field="rate" data-edit-id="' + esc(it.id) + '" value="' + esc(s.r1000) + '" class="inp tabular" style="padding:6px 7px;font-size:0.88rem;text-align:right;" /></label>' +
+                  '<label><span class="tiny-lbl">500g ₹</span><input type="number" inputmode="decimal" min="0.5" step="any" data-edit-field="rate500" data-edit-id="' + esc(it.id) + '" value="' + esc(fmtMoney(s.r500)) + '" class="inp tabular" style="padding:6px 7px;font-size:0.88rem;text-align:right;" /></label>' +
+                  '<label><span class="tiny-lbl">250g ₹</span><input type="number" inputmode="decimal" min="0.5" step="any" data-edit-field="rate250" data-edit-id="' + esc(it.id) + '" value="' + esc(fmtMoney(s.r250)) + '" class="inp tabular" style="padding:6px 7px;font-size:0.88rem;text-align:right;" /></label>' +
+                '</div>') +
+          '</div>';
+        }).join('');
+      }
+
+      function renderAll() {
+        renderChrome();
+        renderFavs();
+        renderCalcPanel();
+        renderItemPicker();
+        renderBill();
+        renderRatesTab();
+      }
+
+      /* ---------------- Camera Barcode Scanner (Native BarcodeDetector -> html5-qrcode fallback) ---------------- */
+      let scanStream = null;
+      let scanLoopId = null;
+      let scanActive = false;
+      let scanMode = 'bill'; // 'bill' | 'new' | 'item:<id>'
+      let html5Scanner = null;
+      let lastScanCode = '';
+      let lastScanAt = 0;
+
+      function setScanStatus(msg, cls) {
+        const el = $('scan-status');
+        el.textContent = msg;
+        el.className = 'scan-status' + (cls ? ' ' + cls : '');
+      }
+
+      function loadExternalScript(src) {
+        return new Promise((resolve, reject) => {
+          const old = document.querySelector('script[src="' + src + '"]');
+          if (old) {
+            if (old.dataset.loaded === '1') { resolve(); return; }
+            old.addEventListener('load', resolve, { once: true });
+            old.addEventListener('error', reject, { once: true });
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = src; s.async = true;
+          s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      async function stopScanner() {
+        scanActive = false;
+        if (scanLoopId) { cancelAnimationFrame(scanLoopId); scanLoopId = null; }
+        if (scanStream) { scanStream.getTracks().forEach((tr) => tr.stop()); scanStream = null; }
+        $('scan-video').srcObject = null;
+        if (html5Scanner) {
+          try { await html5Scanner.stop(); } catch (_) {}
+          try { html5Scanner.clear(); } catch (_) {}
+          html5Scanner = null;
+        }
+        $('scan-html5-box').classList.add('hidden');
+        $('scan-video').classList.remove('hidden');
+      }
+
+      function closeScanModal() {
+        stopScanner();
+        pendingUnknownBarcode = '';
+        $('scan-new-box').classList.add('hidden');
+        $('scan-modal').classList.add('hidden');
+      }
+
+      function handleBarcodeDetected(rawCode) {
+        const code = window.KiranaCore.cleanBarcode(rawCode);
+        if (!code) return;
+        const now = Date.now();
+        if (code === lastScanCode && (now - lastScanAt) < 1600) return;
+        lastScanCode = code; lastScanAt = now;
+        beep();
+        if (navigator.vibrate) try { navigator.vibrate(70); } catch (_) {}
+
+        if (scanMode === 'new') {
+          $('new-barcode').value = code;
+          toast('📷 ' + code);
+          closeScanModal();
+          return;
+        }
+        if (scanMode.startsWith('item:')) {
+          const targetId = scanMode.slice(5);
+          const it = items.find((x) => x.id === targetId);
+          if (it) {
+            it.barcode = code;
+            scheduleCloudSave(false);
+            renderAll();
+            toast('📷 ' + itemName(it) + ': ' + code);
+          }
+          closeScanModal();
+          return;
+        }
+
+        // Default 'bill' mode: look up item
+        const found = window.KiranaCore.findByBarcode(items, code);
+        if (found) {
+          if (found.type === 'pack') {
+            addBillPackItem(found, 1);
+            setScanStatus(t('scanAdded') + ' ' + itemName(found) + ' (₹' + fmtMoney(found.rate) + ')', 'ok');
+            toast(t('scanAdded') + ' ' + itemName(found));
+          } else {
+            selectedItemId = found.id;
+            renderAll();
+            setScanStatus(t('scanFoundWt') + ' ' + itemName(found), 'ok');
+            setTimeout(() => closeScanModal(), 600);
+          }
+          return;
+        }
+
+        // Unknown barcode -> offer quick add!
+        pendingUnknownBarcode = code;
+        $('scan-new-title').textContent = t('scanNewTitle');
+        $('scan-new-code').textContent = 'Barcode: ' + code;
+        $('scan-new-name').placeholder = t('scanNewNamePh');
+        $('scan-new-price').placeholder = t('scanNewPricePh');
+        $('scan-new-name').value = '';
+        $('scan-new-price').value = '';
+        $('btn-scan-new-cancel').textContent = t('cancel');
+        $('btn-scan-new-save').textContent = isAdmin ? t('scanNewSaveAdmin') : t('scanNewSaveTemp');
+        $('scan-new-hint').textContent = isAdmin ? t('scanNewAdminHint') : t('scanNewGuestHint');
+        $('scan-new-box').classList.remove('hidden');
+        setScanStatus('📦 ' + code, '');
+        $('scan-new-name').focus();
+      }
+
+      async function openScanModal(mode) {
+        scanMode = mode || 'bill';
+        lastScanCode = ''; lastScanAt = 0;
+        pendingUnknownBarcode = '';
+        $('scan-title').textContent = t('scanTitle');
+        $('btn-manual-lookup').textContent = t('manualBtn');
+        $('inp-manual-code').value = '';
+        $('scan-new-box').classList.add('hidden');
+        $('scan-modal').classList.remove('hidden');
+        setScanStatus(t('scanLoading'), '');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setScanStatus(t('scanCamErr'), 'err');
+          return;
+        }
+
+        scanActive = true;
+        // Primary: native BarcodeDetector (fast on Android Chrome)
+        if ('BarcodeDetector' in window) {
+          try {
+            const fmts = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'];
+            const detector = new window.BarcodeDetector({ formats: fmts });
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            if (!scanActive) { stream.getTracks().forEach((tr) => tr.stop()); return; }
+            scanStream = stream;
+            const video = $('scan-video');
+            video.srcObject = stream;
+            await video.play();
+            $('scan-html5-box').classList.add('hidden');
+            video.classList.remove('hidden');
+            $('scan-line').classList.remove('hidden');
+            setScanStatus(t('scanHint'), '');
+            const tick = async () => {
+              if (!scanActive) return;
+              if (video.readyState >= 2 && $('scan-new-box').classList.contains('hidden')) {
+                try {
+                  const codes = await detector.detect(video);
+                  if (codes && codes.length && codes[0].rawValue) handleBarcodeDetected(codes[0].rawValue);
+                } catch (_) {}
+              }
+              scanLoopId = requestAnimationFrame(tick);
+            };
+            scanLoopId = requestAnimationFrame(tick);
+            return;
+          } catch (_) {
+            // Fall through to html5-qrcode or error
+            if (scanStream) { scanStream.getTracks().forEach((tr) => tr.stop()); scanStream = null; }
+          }
+        }
+
+        // Fallback: html5-qrcode CDN (works on iPhone Safari!)
+        try {
+          await loadExternalScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
+          if (!scanActive || !window.Html5Qrcode) { setScanStatus(t('scanCamErr'), 'err'); return; }
+          $('scan-video').classList.add('hidden');
+          $('scan-line').classList.add('hidden');
+          const box = $('scan-html5-box');
+          box.classList.remove('hidden');
+          html5Scanner = new window.Html5Qrcode('scan-html5-box');
+          await html5Scanner.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 240, height: 140 } },
+            (decoded) => {
+              if ($('scan-new-box').classList.contains('hidden')) handleBarcodeDetected(decoded);
+            },
+            () => {}
+          );
+          setScanStatus(t('scanHint'), '');
+        } catch (_) {
+          setScanStatus(t('scanCamErr'), 'err');
+        }
+      }
+
+      /* ---------------- Event Listeners ---------------- */
+      document.addEventListener('click', (e) => {
+        const lb = e.target.closest('[data-lang]');
+        if (lb) {
+          lang = lb.dataset.lang;
+          try { localStorage.setItem(STORE_LANG, lang); } catch (_) {}
+          renderAll();
+          return;
+        }
+        const tb = e.target.closest('[data-tab]');
+        if (tb) { activeTab = tb.dataset.tab; renderAll(); return; }
+        const cb = e.target.closest('[data-cat]');
+        if (cb) { activeCat = cb.dataset.cat; renderItemPicker(); return; }
+        const ic = e.target.closest('[data-item]');
+        if (ic) {
+          selectedItemId = ic.dataset.item;
+          const it = items.find((x) => x.id === selectedItemId);
+          if (it && it.type === 'pack') packQty = 1;
+          renderFavs(); renderCalcPanel(); renderItemPicker();
+          $('calc-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+        const pr = e.target.closest('[data-preset]');
+        if (pr) { inputVal = Number(pr.dataset.preset); $('inp-custom').value = String(inputVal); renderCalcPanel(); return; }
+        const pq = e.target.closest('[data-pqty]');
+        if (pq) { packQty = Number(pq.dataset.pqty); $('inp-pack-qty').value = String(packQty); renderCalcPanel(); return; }
+        const nb = e.target.closest('[data-note]');
+        if (nb) {
+          receivedAmt = nb.dataset.note; $('inp-received').value = receivedAmt;
+          updateChangeResult(Math.round(bill.reduce((s, r) => s + (Number(r.amount) || 0), 0)));
+          return;
+        }
+        const bq = e.target.closest('[data-bqty]');
+        if (bq) {
+          const i = Number(bq.dataset.bqty), d = Number(bq.dataset.delta);
+          const row = bill[i];
+          if (row && row.type === 'pack') {
+            row.qty = Math.max(0, (Number(row.qty) || 1) + d);
+            if (row.qty === 0) bill.splice(i, 1);
+            else row.amount = Math.round(row.qty * (Number(row.rate) || 0) * 100) / 100;
+            saveBill(); renderChrome(); renderBill();
+          }
+          return;
+        }
+        const db = e.target.closest('[data-del-bill]');
+        if (db) { bill.splice(Number(db.dataset.delBill), 1); saveBill(); renderChrome(); renderBill(); return; }
+        const em = e.target.closest('[data-em]');
+        if (em) { newEmoji = em.dataset.em; renderRatesTab(); return; }
+        const favBtn = e.target.closest('[data-fav-item]');
+        if (favBtn) {
+          const it = items.find((x) => x.id === favBtn.dataset.favItem);
+          if (it) { it.fav = !it.fav; scheduleCloudSave(false); renderAll(); }
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-item]');
+        if (delBtn) {
+          const id = delBtn.dataset.delItem;
+          const it = items.find((x) => x.id === id);
+          if (it && confirm((lang === 'gu' ? 'હટાવવું છે: ' : 'हटाना है: ') + itemName(it) + '?')) {
+            items = items.filter((x) => x.id !== id);
+            if (selectedItemId === id) selectedItemId = items[0] ? items[0].id : null;
+            scheduleCloudSave(false); renderAll(); toast(t('toastDeleted'));
+          }
+          return;
+        }
+        const scItem = e.target.closest('[data-scan-item]');
+        if (scItem) { openScanModal('item:' + scItem.dataset.scanItem); return; }
+      });
+
+      $('mode-rs').addEventListener('click', () => { calcMode = 'rs'; inputVal = 20; renderCalcPanel(); });
+      $('mode-wt').addEventListener('click', () => { calcMode = 'wt'; inputVal = 250; renderCalcPanel(); });
+      $('inp-custom').addEventListener('input', (e) => { inputVal = Number(e.target.value) || 0; renderCalcPanel(); });
+      $('inp-pack-qty').addEventListener('input', (e) => { packQty = Math.max(0, Number(e.target.value) || 0); renderCalcPanel(); });
+      $('chk-round5').addEventListener('change', (e) => { roundTo5 = Boolean(e.target.checked); renderCalcPanel(); });
+      $('btn-speak').addEventListener('click', speakResult);
+      $('inp-search').addEventListener('input', (e) => { searchQ = e.target.value || ''; renderItemPicker(); });
+      $('ed-search').addEventListener('input', (e) => { edSearchQ = e.target.value || ''; renderRatesTab(); });
+
+      $('btn-add-bill').addEventListener('click', () => {
+        const it = items.find((x) => x.id === selectedItemId);
+        if (!it) return;
+        if (it.type === 'pack') {
+          const q = Math.round(Number(packQty) || 0);
+          if (q <= 0) return;
+          addBillPackItem(it, q);
+          toast(t('toastAdded') + ' (' + q + ' × ₹' + fmtMoney(it.rate) + ')');
+          return;
+        }
+        const val = Number(inputVal) || 0;
+        if (val <= 0) return;
+        let grams, amount, slabLabel, slabRate;
+        if (calcMode === 'rs') {
+          const r = calcGramsFromRs(val, it);
+          grams = r.display; amount = Math.round(val * 100) / 100; slabLabel = r.slabLabel; slabRate = r.slabRate;
+        } else {
+          const p = calcPriceFromGrams(val, it);
+          grams = Math.round(val); amount = p.roundedRs; slabLabel = p.slabLabel; slabRate = p.slabRate;
+        }
+        bill.push({ type: 'weight', emoji: it.emoji, nameHi: it.nameHi, nameGu: it.nameGu, rate: it.rate, slabLabel, slabRate, grams, amount });
+        saveBill(); renderChrome(); renderBill();
+        toast(t('toastAdded') + ' (' + fmtWeight(grams) + ' • ₹' + fmtMoney(amount) + ')');
+      });
+
+      $('btn-clear-bill').addEventListener('click', () => { bill = []; receivedAmt = ''; $('inp-received').value = ''; saveBill(); renderChrome(); renderBill(); });
+      $('inp-received').addEventListener('input', (e) => { receivedAmt = e.target.value; updateChangeResult(Math.round(bill.reduce((s, r) => s + (Number(r.amount) || 0), 0))); });
+      $('btn-copy-bill').addEventListener('click', () => copyText(buildBillText()));
+      $('btn-ro-copy').addEventListener('click', () => copyText(buildRatesText()));
+      $('btn-share-rates').addEventListener('click', () => copyText(buildRatesText()));
+
+      // Scanner bindings
+      $('btn-open-scan').addEventListener('click', () => openScanModal('bill'));
+      $('btn-bill-scan').addEventListener('click', () => openScanModal('bill'));
+      $('btn-scan-new-code').addEventListener('click', () => openScanModal('new'));
+      $('btn-scan-close').addEventListener('click', closeScanModal);
+      $('scan-modal').addEventListener('click', (e) => { if (e.target.id === 'scan-modal') closeScanModal(); });
+      $('btn-manual-lookup').addEventListener('click', () => {
+        const v = $('inp-manual-code').value.trim();
+        if (v) { lastScanCode = ''; handleBarcodeDetected(v); }
+      });
+      $('inp-manual-code').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) { lastScanCode = ''; handleBarcodeDetected(v); } }
+      });
+      $('btn-scan-new-cancel').addEventListener('click', () => {
+        pendingUnknownBarcode = '';
+        $('scan-new-box').classList.add('hidden');
+        setScanStatus(t('scanHint'), '');
+      });
+      $('btn-scan-new-save').addEventListener('click', () => {
+        const name = $('scan-new-name').value.trim();
+        const price = Math.round((Number($('scan-new-price').value) || 0) * 100) / 100;
+        if (!name || !(price > 0) || !pendingUnknownBarcode) return;
+        const newObj = {
+          id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: '📦',
+          nameHi: name, nameGu: name, cat: 'pack', rate: price, rate500: 0, rate250: 0, barcode: pendingUnknownBarcode
+        };
+        if (isAdmin) {
+          items.unshift(newObj);
+          scheduleCloudSave(true);
+          renderAll();
+        }
+        addBillPackItem(newObj, 1);
+        pendingUnknownBarcode = '';
+        $('scan-new-box').classList.add('hidden');
+        setScanStatus(t('scanAdded') + ' ' + name + ' (₹' + fmtMoney(price) + ')', 'ok');
+        toast(t('scanAdded') + ' ' + name);
+      });
+
+      // Admin Auth & Rate Editing
+      $('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = $('login-err');
+        errBox.classList.add('hidden');
+        $('btn-login').disabled = true;
+        try {
+          await window.KiranaCore.init();
+          await window.KiranaCore.signIn($('inp-email').value, $('inp-pass').value);
+          $('inp-pass').value = '';
+        } catch (err) {
+          errBox.textContent = (err && err.message === 'UNAUTHORIZED_EMAIL') ? t('loginBadEmail') : t('loginErr');
+          errBox.classList.remove('hidden');
+        } finally {
+          $('btn-login').disabled = false;
+        }
+      });
+      $('btn-logout').addEventListener('click', async () => { await window.KiranaCore.signOut(); });
+      $('btn-sync-now').addEventListener('click', () => scheduleCloudSave(true));
+      $('inp-shop-name').addEventListener('change', (e) => {
+        const v = e.target.value.trim();
+        if (v) { shopName = v; renderChrome(); scheduleCloudSave(false); }
+      });
+
+      $('new-type-wt').addEventListener('click', () => { newItemType = 'weight'; newEmoji = '🛍️'; renderRatesTab(); });
+      $('new-type-pk').addEventListener('click', () => { newItemType = 'pack'; newEmoji = '📦'; renderRatesTab(); });
+
+      $('add-item-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('new-name').value.trim();
+        if (!name) return;
+        let item;
+        if (newItemType === 'pack') {
+          const rate = Number($('new-pk-rate').value);
+          if (!(rate > 0)) return;
+          item = window.KiranaCore.normalizeItem({
+            id: 'p_' + Date.now(), type: 'pack', fav: false, emoji: newEmoji,
+            nameHi: name, nameGu: name, cat: $('new-cat').value || 'pack',
+            rate, barcode: $('new-barcode').value
+          }, items.length);
+        } else {
+          const rate = Number($('new-rate').value);
+          if (!(rate > 0)) return;
+          item = window.KiranaCore.normalizeItem({
+            id: 'w_' + Date.now(), type: 'weight', fav: false, emoji: newEmoji,
+            nameHi: name, nameGu: name, cat: $('new-cat').value || 'grain',
+            rate, rate500: Number($('new-rate500').value) || 0, rate250: Number($('new-rate250').value) || 0
+          }, items.length);
+        }
+        if (!item) return;
+        items.unshift(item);
+        selectedItemId = item.id;
+        $('new-name').value = ''; $('new-rate').value = ''; $('new-rate500').value = '';
+        $('new-rate250').value = ''; $('new-pk-rate').value = ''; $('new-barcode').value = '';
+        scheduleCloudSave(false);
+        renderAll();
+        toast(t('toastAdded'));
+      });
+
+      $('rate-edit-list').addEventListener('change', (e) => {
+        const inp = e.target.closest('[data-edit-id]');
+        if (!inp) return;
+        const it = items.find((x) => x.id === inp.dataset.editId);
+        if (!it) return;
+        const f = inp.dataset.editField;
+        if (f === 'barcode') {
+          it.barcode = window.KiranaCore.cleanBarcode(inp.value);
+        } else {
+          const v = Number(inp.value);
+          if (!(v > 0)) return;
+          it[f] = Math.round(v * 100) / 100;
+        }
+        scheduleCloudSave(false);
+        renderFavs(); renderCalcPanel(); renderItemPicker();
+      });
+
+      $('btn-reset-demo').addEventListener('click', () => {
+        if (!confirm(lang === 'gu' ? 'બધા ભાવ ફરીથી ડેમો લિસ્ટ જેવા કરી દેવા?' : 'क्या सभी भाव वापस डेमो लिस्ट जैसे कर दें?')) return;
+        items = JSON.parse(JSON.stringify(window.KiranaCore.DEFAULT_ITEMS));
+        selectedItemId = items[0].id;
+        scheduleCloudSave(true);
+        renderAll();
+      });
+
+      /* ---------------- PWA Install ---------------- */
+      let deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./kirana-sw.js', { scope: './kirana.html' }).catch(() => {});
+      }
+      $('btn-install').addEventListener('click', async () => {
+        if (deferredPrompt) {
+          try { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; return; } catch (_) {}
+        }
+        $('inst-title').textContent = lang === 'gu' ? '📲 કિરાણા એપ ઇન્સ્ટોલ કરો' : '📲 किराना ऐप इंस्टॉल करें';
+        $('inst-body').innerHTML = lang === 'gu'
+          ? '<div>1. બ્રાઉઝરનું <b>⋮ (ત્રણ ટપકાં)</b> અથવા <b>Share</b> મેનૂ ખોલો.</div><div>2. <b>Install app</b> / <b>Add to Home screen</b> દબાવો.</div><div>3. આ એપ ફ્લોર મિલ અને રિચાર્જથી અલગ આઇકન સાથે ઇન્સ્ટોલ થશે.</div>'
+          : '<div>1. ब्राउज़र का <b>⋮ (तीन डॉट)</b> या <b>Share</b> मेनू खोलें।</div><div>2. <b>Install app</b> / <b>Add to Home screen</b> दबाएँ।</div><div>3. यह ऐप फ़्लोर मिल व रिचार्ज से अलग आइकन के साथ इंस्टॉल होगी।</div>';
+        $('install-modal').classList.remove('hidden');
+      });
+      ['inst-close', 'inst-ok'].forEach((id) => $(id).addEventListener('click', () => $('install-modal').classList.add('hidden')));
+      $('install-modal').addEventListener('click', (e) => { if (e.target.id === 'install-modal') $('install-modal').classList.add('hidden'); });
+
+      /* ---------------- Boot & Real-Time Cloud Sync ---------------- */
+      window.addEventListener('offline', () => { syncState = 'local'; renderChrome(); });
+      window.addEventListener('online', () => { if (window.KiranaCore && window.KiranaCore.isConfigured()) bootCloud(); });
+
+      async function bootCloud() {
+        if (!navigator.onLine || !window.KiranaCore || !window.KiranaCore.isConfigured()) {
+          syncState = 'local'; renderChrome(); return;
+        }
+        try {
+          const ok = await window.KiranaCore.init();
+          if (!ok) { syncState = 'local'; renderChrome(); return; }
+          window.KiranaCore.onAuthChanged((user, allowed) => {
+            isAdmin = Boolean(user && allowed);
+            renderRatesTab();
+          });
+          window.KiranaCore.watchShop(
+            (data) => {
+              syncState = 'live';
+              if (data.fromCloud) {
+                shopName = data.shopName;
+                items = data.items;
+                lastUpdatedAt = data.updatedAt;
+                if (!items.some((x) => x.id === selectedItemId)) selectedItemId = items[0] ? items[0].id : null;
+                saveCachedShop();
+              }
+              renderAll();
+            },
+            () => { syncState = 'local'; renderChrome(); }
+          );
+        } catch (_) {
+          syncState = 'local'; renderChrome();
+        }
+      }
+
+      renderAll();
+      bootCloud();
+    })();
+  </script>
+</body>
+</html>

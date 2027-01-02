@@ -1,0 +1,39 @@
+{
+  "id": "/bismillah-flour-mill/kirana.html?app=kirana-v1",
+  "name": "બિસ્મિલ્લાહ કિરાણા હિસાબ | किराना हिसाब",
+  "short_name": "किराना हिसाब",
+  "description": "દુકાન માટે 1kg/500g/250g ભાવ કેલ્ક્યુલેટર, બારકોડ સ્કેનર અને ઓટો સિંક.",
+  "lang": "hi",
+  "start_url": "./kirana.html?app=kirana-v1",
+  "scope": "./kirana.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ecfdf5",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "./kirana-icon-192.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./kirana-icon-192.png?v=1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./kirana-icon-512.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./kirana-icon-512.png?v=1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
