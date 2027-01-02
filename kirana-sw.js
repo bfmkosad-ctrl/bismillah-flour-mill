@@ -1,7 +1,7 @@
 /* Dedicated Service Worker for kirana.html only.
    Uses scope './kirana.html' so Flour Mill and Mobile Recharge stay completely isolated. */
 
-const CACHE_NAME = 'bismillah-kirana-v1';
+const CACHE_NAME = 'bismillah-kirana-v2';
 const PRECACHE = [
   './kirana.html',
   './kirana-core.js',

@@ -142,12 +142,6 @@
       white-space: nowrap; flex-shrink: 0;
     }
     .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .fav-chip {
-      border: 1.5px solid #a7f3d0; background: var(--surface); color: var(--primary-dark);
-      border-radius: 12px; padding: 7px 11px; font-size: 0.82rem; font-weight: 800;
-      white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
-    }
-    .fav-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
     .items-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     @media (min-width: 560px) { .items-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -297,7 +291,6 @@
           </div>
           <button id="btn-open-scan" type="button" class="scan-btn">📷 <span id="lbl-scan-btn">स्कैन</span></button>
         </div>
-        <div id="fav-strip" class="strip hidden"></div>
       </div>
 
       <!-- Calculator Panel -->
@@ -586,7 +579,6 @@
           syncLocal: '🟡 ऑफ़लाइन',
           searchPh: 'सामान खोजें (चीनी, दाल, बिस्कुट...)',
           scanLbl: 'स्कैन',
-          favHdr: '⭐ रोज़:',
           modeRs: '₹ पैसे से वज़न',
           modeWt: 'ग्राम से पैसे',
           customRsLbl: 'दूसरी रकम:',
@@ -671,7 +663,6 @@
           syncLocal: '🟡 ઓફલાઇન',
           searchPh: 'વસ્તુ શોધો (ખાંડ, દાળ, બિસ્કિટ...)',
           scanLbl: 'સ્કેન',
-          favHdr: '⭐ રોજ:',
           modeRs: '₹ પૈસાથી વજન',
           modeWt: 'ગ્રામથી પૈસા',
           customRsLbl: 'બીજી રકમ:',
@@ -967,19 +958,6 @@
         $('pane-rates').classList.toggle('hidden', activeTab !== 'rates');
         $('lbl-scan-btn').textContent = t('scanLbl');
         $('lbl-bill-scan').textContent = t('scanLbl');
-      }
-
-      function renderFavs() {
-        const favs = items.filter((it) => it.fav);
-        const strip = $('fav-strip');
-        if (!favs.length) { strip.classList.add('hidden'); return; }
-        strip.classList.remove('hidden');
-        strip.innerHTML = '<span style="font-size:0.74rem;font-weight:900;color:var(--muted);align-self:center;flex-shrink:0;">' + esc(t('favHdr')) + '</span>' +
-          favs.map((it) =>
-            '<button type="button" class="fav-chip ' + (it.id === selectedItemId ? 'active' : '') + '" data-item="' + esc(it.id) + '">' +
-              '<span>' + esc(it.emoji || '🛍️') + '</span><span>' + esc(itemName(it)) + '</span>' +
-            '</button>'
-          ).join('');
       }
 
       function renderCalcPanel() {
@@ -1289,7 +1267,6 @@
                 '<span style="font-weight:900;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(itemName(it)) + '</span>' +
               '</div>' +
               '<div style="display:flex;gap:5px;flex-shrink:0;">' +
-                '<button type="button" class="qty-btn" title="Pin" data-fav-item="' + esc(it.id) + '" style="' + (it.fav ? 'background:#fef3c7;border-color:#f59e0b;' : '') + '">' + (it.fav ? '⭐' : '☆') + '</button>' +
                 '<button type="button" class="qty-btn" style="color:var(--danger);border-color:#fecaca;" data-del-item="' + esc(it.id) + '">✕</button>' +
               '</div>' +
             '</div>' +
@@ -1312,7 +1289,6 @@
 
       function renderAll() {
         renderChrome();
-        renderFavs();
         renderCalcPanel();
         renderItemPicker();
         renderBill();
@@ -1523,7 +1499,7 @@
           selectedItemId = ic.dataset.item;
           const it = items.find((x) => x.id === selectedItemId);
           if (it && it.type === 'pack') packQty = 1;
-          renderFavs(); renderCalcPanel(); renderItemPicker();
+          renderCalcPanel(); renderItemPicker();
           $('calc-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
@@ -1553,12 +1529,6 @@
         if (db) { bill.splice(Number(db.dataset.delBill), 1); saveBill(); renderChrome(); renderBill(); return; }
         const em = e.target.closest('[data-em]');
         if (em) { newEmoji = em.dataset.em; renderRatesTab(); return; }
-        const favBtn = e.target.closest('[data-fav-item]');
-        if (favBtn) {
-          const it = items.find((x) => x.id === favBtn.dataset.favItem);
-          if (it) { it.fav = !it.fav; scheduleCloudSave(false); renderAll(); }
-          return;
-        }
         const delBtn = e.target.closest('[data-del-item]');
         if (delBtn) {
           const id = delBtn.dataset.delItem;
@@ -1725,7 +1695,7 @@
           it[f] = Math.round(v * 100) / 100;
         }
         scheduleCloudSave(false);
-        renderFavs(); renderCalcPanel(); renderItemPicker();
+        renderCalcPanel(); renderItemPicker();
       });
 
       $('btn-reset-demo').addEventListener('click', () => {
