@@ -640,14 +640,18 @@
       let redeemTickTimer = null;
 
       const LAST_REDEEM_KEY = 'bfm_last_redeem_v1';
+      const LAST_ORDER_KEY = 'bfm_last_order_v1';
 
       // Refresh always returns customer cleanly to the Main Menu
       try {
         const prevRaw = localStorage.getItem(ACTIVE_KEY);
         if (prevRaw) {
           const prevOrd = JSON.parse(prevRaw);
-          if (prevOrd && prevOrd.operator === 'Redeem' && prevOrd.token) {
-            localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(prevOrd));
+          if (prevOrd && prevOrd.token) {
+            localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(prevOrd));
+            if (prevOrd.operator === 'Redeem') {
+              localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(prevOrd));
+            }
           }
         }
         localStorage.removeItem(ACTIVE_KEY);
@@ -655,16 +659,19 @@
 
       function loadLastRedeem() {
         try {
-          const raw = localStorage.getItem(LAST_REDEEM_KEY);
+          const raw = localStorage.getItem(LAST_ORDER_KEY) || localStorage.getItem(LAST_REDEEM_KEY);
           if (!raw) return null;
           const obj = JSON.parse(raw);
-          return (obj && obj.operator === 'Redeem' && obj.token) ? obj : null;
+          return (obj && obj.token) ? obj : null;
         } catch (e) {
           return null;
         }
       }
       function clearLastRedeem() {
-        try { localStorage.removeItem(LAST_REDEEM_KEY); } catch (e) {}
+        try {
+          localStorage.removeItem(LAST_ORDER_KEY);
+          localStorage.removeItem(LAST_REDEEM_KEY);
+        } catch (e) {}
       }
 
       const $ = (id) => document.getElementById(id);
@@ -685,8 +692,11 @@
         try {
           if (ord) {
             localStorage.setItem(ACTIVE_KEY, JSON.stringify(ord));
-            if (ord.operator === 'Redeem' && ord.token) {
-              localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(ord));
+            if (ord.token) {
+              localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(ord));
+              if (ord.operator === 'Redeem') {
+                localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(ord));
+              }
             }
           } else {
             localStorage.removeItem(ACTIVE_KEY);
@@ -857,9 +867,16 @@
           $('form-card').classList.toggle('hidden', showClosed);
           if (lrBar) {
             if (lastRedeem && !offlineMode) {
-              $('last-redeem-title').textContent = (lang === 'gu' ? '🎁 છેલ્લો રિડીમ ઓર્ડર: ' : '🎁 पिछला रिडीम ऑर्डर: ') + lastRedeem.token + ' (₹' + lastRedeem.amount + ')';
-              $('last-redeem-sub').textContent = lang === 'gu' ? 'કોડ છુપાઈ ગયો હોય તો કાઉન્ટર કોડથી ફરી ખોલો' : 'कोड छुप गया हो तो काउंटर कोड से दोबारा खोलें';
-              $('btn-open-last-redeem').textContent = lang === 'gu' ? 'ફરી જુઓ' : 'फिर देखें';
+              const isLRRedeem = lastRedeem.operator === 'Redeem';
+              $('last-redeem-title').textContent = isLRRedeem
+                ? ((lang === 'gu' ? '🎁 છેલ્લો રિડીમ ઓર્ડર: ' : '🎁 पिछला रिडीम ऑर्डर: ') + lastRedeem.token + ' (₹' + lastRedeem.amount + ')')
+                : ((lang === 'gu' ? '📋 છેલ્લી રિક્વેસ્ટ: ' : '📋 पिछली रिक्वेस्ट: ') + lastRedeem.token + ' (' + lastRedeem.operator + ' • ₹' + lastRedeem.amount + ')');
+              $('last-redeem-sub').textContent = isLRRedeem
+                ? (lang === 'gu' ? 'કોડ છુપાઈ ગયો હોય તો કાઉન્ટર કોડથી ફરી ખોલો' : 'कोड छुप गया हो तो काउंटर कोड से दोबारा खोलें')
+                : (lang === 'gu' ? 'લાઈવ સ્ટેટસ જોવા માટે અહીં ટૅપ કરો' : 'लाइव स्टेटस देखने के लिए यहाँ टैप करें');
+              $('btn-open-last-redeem').textContent = isLRRedeem
+                ? (lang === 'gu' ? 'ફરી જુઓ' : 'फिर देखें')
+                : (lang === 'gu' ? 'સ્ટેટસ જુઓ' : 'स्टेटस देखें');
               lrBar.classList.remove('hidden');
             } else {
               lrBar.classList.add('hidden');
@@ -1006,7 +1023,7 @@
         statusUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
           if (!activeOrder || activeOrder.token !== token) return;
           if (!doc) {
-            if (activeOrder.operator === 'Redeem') clearLastRedeem();
+            clearLastRedeem();
             if (statusUnsub) { statusUnsub(); statusUnsub = null; }
             if (redeemTickTimer) { clearInterval(redeemTickTimer); redeemTickTimer = null; }
             saveActive(null);
