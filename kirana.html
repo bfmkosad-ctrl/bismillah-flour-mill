@@ -501,10 +501,7 @@
 
         <!-- Edit Existing Items -->
         <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;gap:8px;align-items:center;">
-            <input id="ed-search" type="search" class="inp" style="padding:8px 10px;font-size:0.86rem;" />
-            <button id="btn-reset-demo" type="button" class="btn btn-outline" style="padding:8px 10px;font-size:0.74rem;white-space:nowrap;"></button>
-          </div>
+          <input id="ed-search" type="search" class="inp" style="padding:8px 10px;font-size:0.86rem;" />
           <div id="rate-edit-list" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </div>
@@ -635,7 +632,6 @@
           newBarcodeLbl: 'बारकोड (वैकल्पिक)',
           addItemBtn: '+ जोड़ें',
           edSearchPh: 'लिस्ट में खोजें...',
-          resetDemo: 'डेमो वापस',
           scanTitle: '📷 पैक आइटम बारकोड स्कैन करें',
           scanHint: 'कैमरे के सामने पैकेट का बारकोड रखें।',
           scanCamErr: 'कैमरा नहीं खुला — परमिशन दें या नीचे कोड लिखें।',
@@ -719,7 +715,6 @@
           newBarcodeLbl: 'બારકોડ (મરજિયાત)',
           addItemBtn: '+ ઉમેરો',
           edSearchPh: 'લિસ્ટમાં શોધો...',
-          resetDemo: 'ડેમો પાછું',
           scanTitle: '📷 પેક વસ્તુ બારકોડ સ્કેન કરો',
           scanHint: 'કેમેરા સામે પેકેટનો બારકોડ રાખો.',
           scanCamErr: 'કેમેરો ખુલ્યો નથી — પરમિશન આપો અથવા નીચે કોડ લખો.',
@@ -1242,7 +1237,6 @@
         $('lbl-new-barcode').textContent = t('newBarcodeLbl');
         $('btn-add-item').textContent = t('addItemBtn');
         $('ed-search').placeholder = t('edSearchPh');
-        $('btn-reset-demo').textContent = t('resetDemo');
 
         const curCat = $('new-cat').value;
         $('new-cat').innerHTML = window.KiranaCore.CATEGORIES.filter((c) => c.id !== 'all').map((c) =>
@@ -1700,14 +1694,6 @@
         }
         scheduleCloudSave(false);
         renderCalcPanel(); renderItemPicker();
-      });
-
-      $('btn-reset-demo').addEventListener('click', () => {
-        if (!confirm(lang === 'gu' ? 'બધા ભાવ ફરીથી ડેમો લિસ્ટ જેવા કરી દેવા?' : 'क्या सभी भाव वापस डेमो लिस्ट जैसे कर दें?')) return;
-        items = JSON.parse(JSON.stringify(window.KiranaCore.DEFAULT_ITEMS));
-        selectedItemId = items[0].id;
-        scheduleCloudSave(true);
-        renderAll();
       });
 
       /* ---------------- PWA Install ---------------- */
