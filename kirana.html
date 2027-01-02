@@ -1729,6 +1729,26 @@
       ['inst-close', 'inst-ok'].forEach((id) => $(id).addEventListener('click', () => $('install-modal').classList.add('hidden')));
       $('install-modal').addEventListener('click', (e) => { if (e.target.id === 'install-modal') $('install-modal').classList.add('hidden'); });
 
+      /* ---------------- Screen Wake Lock (Keep Screen On while app is open) ---------------- */
+      let wakeLockSentinel = null;
+      async function acquireWakeLock() {
+        try {
+          if (!('wakeLock' in navigator) || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+          if (wakeLockSentinel && !wakeLockSentinel.released) return;
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+        } catch (_) {
+          // Silently ignore if unsupported, blocked by battery saver, or awaiting user gesture
+        }
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') acquireWakeLock();
+      });
+      document.addEventListener('pointerdown', () => {
+        if (!wakeLockSentinel || wakeLockSentinel.released) acquireWakeLock();
+      }, { passive: true });
+      acquireWakeLock();
+
       /* ---------------- Boot & Real-Time Cloud Sync ---------------- */
       window.addEventListener('offline', () => { syncState = 'local'; renderChrome(); });
       window.addEventListener('online', () => { if (window.KiranaCore && window.KiranaCore.isConfigured()) bootCloud(); });
