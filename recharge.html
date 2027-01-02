@@ -229,6 +229,23 @@
     <!-- Active Token / Live Status View -->
     <section id="active-card" class="card hidden"></section>
 
+    <!-- Offline Indicator Banner -->
+    <div id="offline-banner" class="hidden" style="background:#fef3c7;border:1.5px solid #f59e0b;border-radius:13px;padding:9px 12px;font-size:0.8rem;font-weight:800;color:#92400e;text-align:center;"></div>
+
+    <!-- Offline QR Request Card (works with ZERO internet / Airplane mode!) -->
+    <section id="offline-qr-card" class="card hidden" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;border:2px solid #0f9d58;background:#f0fdf4;">
+      <div id="oqr-title" style="font-size:0.9rem;font-weight:900;color:#065f46;"></div>
+      <div id="oqr-svg-wrap" style="background:#ffffff;padding:12px;border-radius:16px;border:1.5px solid #a7f3d0;box-shadow:0 2px 8px rgba(0,0,0,0.06);"></div>
+      <div id="oqr-op-phone" style="font-size:1.15rem;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums;"></div>
+      <div id="oqr-amount-pill" style="display:inline-flex;align-items:center;gap:6px;background:#fef3c7;border:1.5px solid #f59e0b;color:#78350f;font-size:1.25rem;font-weight:900;padding:5px 16px;border-radius:99px;font-variant-numeric:tabular-nums;"></div>
+      <div id="oqr-plan-desc" style="font-size:0.78rem;font-weight:700;color:#047857;"></div>
+      <div id="oqr-hint" style="font-size:0.78rem;font-weight:700;color:#065f46;line-height:1.45;"></div>
+      <div style="display:flex;gap:8px;width:100%;margin-top:4px;">
+        <button id="btn-oqr-edit" type="button" class="btn-outline" style="flex:1;min-height:42px;"></button>
+        <button id="btn-oqr-home" type="button" class="btn-primary" style="flex:1;min-height:42px;background:#0f9d58;"></button>
+      </div>
+    </section>
+
     <!-- Shop Closed Card -->
     <section id="shop-closed-card" class="card hidden" style="text-align:center;padding:28px 18px;border:2px solid #fecaca;background:#fff5f5;">
       <div style="font-size:2.4rem;">🔴</div>
@@ -293,7 +310,7 @@
         </div>
       </div>
 
-      <div>
+      <div id="step4-wrap">
         <div id="lbl-step4" class="step-title"></div>
         <div id="cash-pin-box" style="background:var(--warn-soft);border:1.5px solid #fde68a;border-radius:13px;padding:12px;">
           <label for="inp-cash-pin" id="lbl-cash-pin" style="font-size:0.82rem;font-weight:800;color:var(--warn);display:block;margin-bottom:6px;"></label>
@@ -310,6 +327,7 @@
           <strong id="sum-val" style="font-size:1rem;font-variant-numeric:tabular-nums;"></strong>
         </div>
         <button id="btn-submit" type="button" class="btn-primary"></button>
+        <button id="btn-make-offline-qr" type="button" class="btn-outline" style="width:100%;min-height:46px;font-size:0.9rem;font-weight:800;border-color:#0f9d58;color:#047857;background:#ecfdf5;"></button>
       </div>
     </main>
 
@@ -343,10 +361,154 @@
   <script src="./firebase-config.js"></script>
   <script src="./recharge-core.js"></script>
   <script>
+    /* Compact standalone ISO 18004 QR generator (EC L, Versions 1..4) + Offline fallback plans.
+       Embedded directly in recharge.html so Offline QR works 100% even with zero internet / Airplane Mode. */
+    (function () {
+      'use strict';
+      const VERSIONS = [
+        null,
+        { size: 21, total: 26, ec: 7, blocks: [19], align: [] },
+        { size: 25, total: 44, ec: 10, blocks: [34], align: [6, 18] },
+        { size: 29, total: 70, ec: 15, blocks: [55], align: [6, 22] },
+        { size: 33, total: 100, ec: 20, blocks: [80], align: [6, 26] }
+      ];
+      const EXP = new Array(512), LOG = new Array(256).fill(0);
+      let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      const mul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      function rsEncode(data, ecLen) {
+        let gen = [1];
+        for (let i = 0; i < ecLen; i++) {
+          const next = new Array(gen.length + 1).fill(0);
+          for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= mul(gen[j], EXP[i]); }
+          gen = next;
+        }
+        const msg = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const c = msg[i]; if (!c) continue;
+          for (let j = 0; j < gen.length; j++) msg[i + j] ^= mul(gen[j], c);
+        }
+        return msg.slice(data.length);
+      }
+      function bchFormat(fb) {
+        let d = fb << 10;
+        for (let i = 14; i >= 10; i--) if ((d >> i) & 1) d ^= (0x537 << (i - 10));
+        return ((fb << 10) | d) ^ 0x5412;
+      }
+      function toSvg(text, px) {
+        const bytes = Array.from(new TextEncoder().encode(String(text || '')));
+        let ver = 1;
+        while (ver < VERSIONS.length && (12 + bytes.length * 8 > VERSIONS[ver].blocks[0] * 8)) ver++;
+        if (ver >= VERSIONS.length) return '';
+        const info = VERSIONS[ver], n = info.size, td = info.blocks[0];
+        const bits = [];
+        const push = (v, l) => { for (let i = l - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+        push(4, 4); push(bytes.length, 8); bytes.forEach((b) => push(b, 8));
+        push(0, Math.min(4, td * 8 - bits.length));
+        while (bits.length % 8) bits.push(0);
+        const cw = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let byte = 0; for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j]; cw.push(byte);
+        }
+        let pad = true; while (cw.length < td) { cw.push(pad ? 0xec : 0x11); pad = !pad; }
+        const all = cw.concat(rsEncode(cw, info.ec));
+        const fbits = []; all.forEach((b) => { for (let i = 7; i >= 0; i--) fbits.push((b >> i) & 1); });
+        const mat = Array.from({ length: n }, () => new Array(n).fill(0));
+        const res = Array.from({ length: n }, () => new Array(n).fill(false));
+        const set = (r, c, v, isR = true) => { if (r >= 0 && c >= 0 && r < n && c < n) { mat[r][c] = v ? 1 : 0; if (isR) res[r][c] = true; } };
+        const finder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+            const onB = r === -1 || r === 7 || c === -1 || c === 7;
+            const onO = r === 0 || r === 6 || c === 0 || c === 6;
+            const inI = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            set(r0 + r, c0 + c, !onB && (onO || inI), true);
+          }
+        };
+        finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+        for (let i = 8; i < n - 8; i++) { set(6, i, i % 2 === 0, true); set(i, 6, i % 2 === 0, true); }
+        if (info.align.length) {
+          for (const ar of info.align) for (const ac of info.align) {
+            if (res[ar][ac]) continue;
+            for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) set(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1, true);
+          }
+        }
+        set(n - 8, 8, 1, true);
+        for (let i = 0; i < 9; i++) { if (!res[8][i]) set(8, i, 0, true); if (!res[i][8]) set(i, 8, 0, true); }
+        for (let i = n - 8; i < n; i++) if (!res[8][i]) set(8, i, 0, true);
+        for (let i = n - 7; i < n; i++) if (!res[i][8]) set(i, 8, 0, true);
+        let bi = 0, up = true;
+        for (let col = n - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (let step = 0; step < n; step++) {
+            const r = up ? (n - 1 - step) : step;
+            for (let dc = 0; dc < 2; dc++) {
+              const c = col - dc; if (res[r][c]) continue;
+              const b = bi < fbits.length ? fbits[bi++] : 0;
+              mat[r][c] = b ^ (((r + c) % 2 === 0) ? 1 : 0);
+            }
+          }
+          up = !up;
+        }
+        const fmt = bchFormat((1 << 3) | 0);
+        const tl = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+        const sp = [[n-1,8],[n-2,8],[n-3,8],[n-4,8],[n-5,8],[n-6,8],[n-7,8],[8,n-8],[8,n-7],[8,n-6],[8,n-5],[8,n-4],[8,n-3],[8,n-2],[8,n-1]];
+        for (let i = 0; i < 15; i++) { const bit = (fmt >> (14 - i)) & 1; mat[tl[i][0]][tl[i][1]] = bit; mat[sp[i][0]][sp[i][1]] = bit; }
+        const q = 4, tot = n + q * 2, sz = Number(px) || 216;
+        let path = '';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (mat[r][c]) path += 'M' + (c + q) + ',' + (r + q) + 'h1v1h-1z';
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + tot + ' ' + tot + '" width="' + sz + '" height="' + sz + '" shape-rendering="crispEdges" role="img" aria-label="Offline Recharge QR"><rect width="' + tot + '" height="' + tot + '" fill="#ffffff"/><path d="' + path + '" fill="#000000"/></svg>';
+      }
+      window.OfflineQR = { toSvg };
+      window.OFFLINE_RECHARGE_DEFAULTS = {
+        shopName: 'બિસ્મિલ્લાહ મોબાઇલ રિચાર્જ',
+        shopOpen: true,
+        plans: {
+          Jio: [
+            { id: 'j1', amount: 199, validity: '18 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'j2', amount: 299, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'j3', amount: 349, validity: '28 દિવસ', desc: '2GB/દિવસ + 5G અનલિમિટેડ', cat: 'popular' },
+            { id: 'j399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
+            { id: 'j4', amount: 666, validity: '70 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'j5', amount: 19, validity: '1 દિવસ', desc: '1GB ડેટા એડ-ઓન', cat: 'data' },
+            { id: 'j6', amount: 29, validity: '2 દિવસ', desc: '2GB ડેટા એડ-ઓન', cat: 'data' }
+          ],
+          Airtel: [
+            { id: 'a1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'a2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'a3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'a399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ 4G+5G + કૉલ + 100 SMS/દિવસ', cat: 'popular' },
+            { id: 'a4', amount: 579, validity: '56 દિવસ', desc: '1.5GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'a5', amount: 22, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' },
+            { id: 'a6', amount: 33, validity: '1 દિવસ', desc: '2GB ડેટા પેક', cat: 'data' }
+          ],
+          Vi: [
+            { id: 'v1', amount: 199, validity: '28 દિવસ', desc: '2GB કુલ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'v2', amount: 299, validity: '28 દિવસ', desc: '1GB/દિવસ + અનલિમિટેડ', cat: 'popular' },
+            { id: 'v3', amount: 349, validity: '28 દિવસ', desc: '1.5GB/દિવસ + નાઇટ ફ્રી', cat: 'popular' },
+            { id: 'v399', amount: 399, validity: '28 દિવસ', desc: 'અનલિમિટેડ ડેટા + 100 SMS/દિવસ + JioHotstar', cat: 'popular' },
+            { id: 'v4', amount: 23, validity: '1 દિવસ', desc: '1GB ડેટા પેક', cat: 'data' }
+          ],
+          Redeem: [
+            { id: 'g10', amount: 10, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g20', amount: 20, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g30', amount: 30, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g50', amount: 50, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g100', amount: 100, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g160', amount: 160, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g200', amount: 200, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' },
+            { id: 'g500', amount: 500, validity: 'Play Store', desc: 'Google Play રિડીમ કોડ', cat: 'popular' }
+          ]
+        }
+      };
+    })();
+  </script>
+  <script>
     (function () {
       'use strict';
 
       const ACTIVE_KEY = 'bfm_recharge_active_v1';
+      const CFG_CACHE_KEY = 'bfm_rc_cfg_cache_v1';
       const LANG_KEY = 'bfm_recharge_lang_v2';
 
       const I18N = {
@@ -446,7 +608,27 @@
       let lang = 'gu';
       try { if (localStorage.getItem(LANG_KEY) === 'hi') lang = 'hi'; } catch (e) {}
 
-      let config = window.RechargeCore.normalizeConfig(null);
+      function loadInitialConfig() {
+        try {
+          const cached = localStorage.getItem(CFG_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && parsed.plans) {
+              return (window.RechargeCore && window.RechargeCore.normalizeConfig)
+                ? window.RechargeCore.normalizeConfig(parsed)
+                : parsed;
+            }
+          }
+        } catch (_) {}
+        if (window.RechargeCore && window.RechargeCore.normalizeConfig) {
+          return window.RechargeCore.normalizeConfig(null);
+        }
+        return JSON.parse(JSON.stringify(window.OFFLINE_RECHARGE_DEFAULTS));
+      }
+
+      let config = loadInitialConfig();
+      let offlineMode = !navigator.onLine || !window.RechargeCore;
+      let activeOfflineQr = null; // { operator, phone, amount, planDesc, payload }
       let selectedOp = 'Jio';
       let selectedCat = 'popular';
       let selectedPlanId = 'j2';
@@ -550,6 +732,26 @@
         $('cash-pin-hint').textContent = t('pinHint');
         $('sum-lbl').textContent = t('sumLbl');
         $('btn-submit').textContent = t('submitBtn');
+        const step4El = $('step4-wrap');
+        const oqrBtn = $('btn-make-offline-qr');
+        const submitEl = $('btn-submit');
+        if (step4El) step4El.classList.toggle('hidden', offlineMode);
+        if (submitEl) submitEl.classList.toggle('hidden', offlineMode);
+        if (oqrBtn) {
+          oqrBtn.textContent = offlineMode
+            ? (lang === 'gu' ? '📲 QR બનાવો (બિના ઇન્ટરનેટ)' : '📲 QR बनाएँ (बिना इंटरनेट)')
+            : (lang === 'gu' ? '📴 બિના ઇન્ટરનેટ? QR બનાવો' : '📴 बिना इंटरनेट? QR बनाएँ');
+          oqrBtn.style.background = offlineMode ? '#0f9d58' : '#ecfdf5';
+          oqrBtn.style.color = offlineMode ? '#ffffff' : '#047857';
+          oqrBtn.style.borderColor = '#0f9d58';
+        }
+        const offBanner = $('offline-banner');
+        if (offBanner) {
+          offBanner.textContent = lang === 'gu'
+            ? '📴 ઇન્ટરનેટ બંધ છે — ઓફલાઇન QR ચાલુ છે! નંબર & પ્લાન પસંદ કરીને QR બનાવો.'
+            : '📴 इंटरनेट बंद है — ऑफ़लाइन QR चालू है! नंबर व प्लान चुनकर QR बनाएँ।';
+          offBanner.classList.toggle('hidden', !offlineMode);
+        }
 
         $('ops-grid').innerHTML = OPS.map((op) =>
           '<button type="button" class="op-btn ' + (selectedOp === op.id ? 'active' : '') + '" data-op="' + op.id + '">' +
@@ -617,14 +819,44 @@
         }
 
         const card = $('active-card');
+        const oqrCard = $('offline-qr-card');
         const lrBar = $('last-redeem-bar');
         const lastRedeem = loadLastRedeem();
+
+        if (activeOfflineQr && activeOfflineQr.payload) {
+          card.classList.add('hidden');
+          if (closedCard) closedCard.classList.add('hidden');
+          $('form-card').classList.add('hidden');
+          if (lrBar) lrBar.classList.add('hidden');
+          if (oqrCard) {
+            const p = activeOfflineQr.phone;
+            const prettyP = p.slice(0, 5) + ' ' + p.slice(5);
+            const opLabel = activeOfflineQr.operator === 'Redeem'
+              ? ('🎁 ' + opDisplayName('Redeem'))
+              : activeOfflineQr.operator;
+            $('oqr-title').textContent = lang === 'gu' ? '📲 ઓફલાઇન રિચાર્જ QR તૈયાર!' : '📲 ऑफ़लाइन रिचार्ज QR तैयार!';
+            $('oqr-svg-wrap').innerHTML = window.OfflineQR.toSvg(activeOfflineQr.payload, 216);
+            $('oqr-op-phone').textContent = opLabel + ' • ' + prettyP;
+            $('oqr-amount-pill').textContent = '💵 ₹' + activeOfflineQr.amount;
+            $('oqr-plan-desc').textContent = activeOfflineQr.planDesc || '';
+            $('oqr-hint').textContent = lang === 'gu'
+              ? 'આ QR દુકાનદારને સ્કેન કરાવો — ઇન્ટરનેટ વગર પણ રિચાર્જ થઈ જશે!'
+              : 'यह QR दुकानदार को स्कैन करवाएँ — बिना इंटरनेट के भी रिचार्ज हो जाएगा!';
+            $('btn-oqr-edit').textContent = lang === 'gu' ? '✏️ ફેરફાર કરો' : '✏️ बदलाव करें';
+            $('btn-oqr-home').textContent = lang === 'gu' ? '🏠 નવું રિચાર્જ' : '🏠 नया रिचार्ज';
+            oqrCard.classList.remove('hidden');
+          }
+          return;
+        }
+        if (oqrCard) oqrCard.classList.add('hidden');
+
         if (!activeOrder || !activeOrder.token) {
           card.classList.add('hidden');
-          if (closedCard) closedCard.classList.toggle('hidden', isOpen);
-          $('form-card').classList.toggle('hidden', !isOpen);
+          const showClosed = !isOpen && !offlineMode;
+          if (closedCard) closedCard.classList.toggle('hidden', !showClosed);
+          $('form-card').classList.toggle('hidden', showClosed);
           if (lrBar) {
-            if (lastRedeem) {
+            if (lastRedeem && !offlineMode) {
               $('last-redeem-title').textContent = (lang === 'gu' ? '🎁 છેલ્લો રિડીમ ઓર્ડર: ' : '🎁 पिछला रिडीम ऑर्डर: ') + lastRedeem.token + ' (₹' + lastRedeem.amount + ')';
               $('last-redeem-sub').textContent = lang === 'gu' ? 'કોડ છુપાઈ ગયો હોય તો કાઉન્ટર કોડથી ફરી ખોલો' : 'कोड छुप गया हो तो काउंटर कोड से दोबारा खोलें';
               $('btn-open-last-redeem').textContent = lang === 'gu' ? 'ફરી જુઓ' : 'फिर देखें';
@@ -1252,16 +1484,111 @@
         if (e.target.closest('[data-lang]')) setTimeout(syncShareUI, 0);
       });
 
+      /* ---------------- Offline QR Generation & Online/Offline Detection ---------------- */
+      function buildOfflinePayload(op, phone10, amount) {
+        if (window.RechargeCore && window.RechargeCore.buildOfflineQrPayload) {
+          return window.RechargeCore.buildOfflineQrPayload({ operator: op, phone: phone10, amount });
+        }
+        return 'BFMR1|' + op + '|' + phone10 + '|' + Math.round(Number(amount) || 0);
+      }
+
+      const mkOqrBtn = $('btn-make-offline-qr');
+      if (mkOqrBtn) {
+        mkOqrBtn.addEventListener('click', () => {
+          const phone = $('inp-phone').value.replace(/\D/g, '');
+          const plan = getSelectedPlan();
+          const errBox = $('form-err');
+          if (!/^\d{10}$/.test(phone)) {
+            errBox.textContent = t('errPhone');
+            errBox.classList.remove('hidden');
+            $('inp-phone').focus();
+            return;
+          }
+          if (!plan || plan.amount < 10 || plan.amount > 5000) {
+            errBox.textContent = t('errAmt');
+            errBox.classList.remove('hidden');
+            return;
+          }
+          const payload = buildOfflinePayload(selectedOp, phone, plan.amount);
+          const svg = window.OfflineQR && window.OfflineQR.toSvg(payload, 216);
+          if (!payload || !svg) {
+            errBox.textContent = lang === 'gu' ? 'QR બનાવવામાં ભૂલ આવી — ફરી પ્રયાસ કરો.' : 'QR बनाने में दिक्कत आई — फिर प्रयास करें।';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          errBox.classList.add('hidden');
+          activeOfflineQr = {
+            operator: selectedOp,
+            phone,
+            amount: Math.round(Number(plan.amount)),
+            planDesc: selectedOp === 'Redeem' ? '' : (plan.desc || ''),
+            payload
+          };
+          renderActiveCard();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      const oqrEditBtn = $('btn-oqr-edit');
+      if (oqrEditBtn) {
+        oqrEditBtn.addEventListener('click', () => {
+          activeOfflineQr = null;
+          renderActiveCard();
+        });
+      }
+      const oqrHomeBtn = $('btn-oqr-home');
+      if (oqrHomeBtn) {
+        oqrHomeBtn.addEventListener('click', () => {
+          activeOfflineQr = null;
+          $('inp-phone').value = '';
+          $('inp-cash-pin').value = '';
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      window.addEventListener('offline', () => {
+        offlineMode = true;
+        $('conn-error').classList.add('hidden');
+        render();
+      });
+      window.addEventListener('online', () => {
+        offlineMode = !window.RechargeCore;
+        render();
+        if (window.RechargeCore && typeof window.RechargeCore.init === 'function') {
+          window.RechargeCore.init().then((ok) => {
+            if (!ok) return;
+            window.RechargeCore.watchConfig((cfg) => {
+              config = cfg;
+              try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfg)); } catch (_) {}
+              render();
+              syncShareUI();
+            });
+          }).catch(() => {});
+        }
+      });
+
       syncInstallButton();
       syncShareUI();
 
       (async function boot() {
         render();
+        if (!window.RechargeCore || !navigator.onLine) {
+          offlineMode = true;
+          render();
+          return;
+        }
         try {
           const ok = await window.RechargeCore.init();
-          if (!ok) return;
+          if (!ok) {
+            offlineMode = true;
+            render();
+            return;
+          }
+          offlineMode = false;
           window.RechargeCore.watchConfig((cfg) => {
             config = cfg;
+            try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfg)); } catch (_) {}
             render();
             syncShareUI();
           });
@@ -1269,8 +1596,9 @@
             attachStatusListener(activeOrder.token);
           }
         } catch (err) {
-          $('conn-error').textContent = t('errNet');
-          $('conn-error').classList.remove('hidden');
+          offlineMode = true;
+          $('conn-error').classList.add('hidden');
+          render();
         }
       })();
     })();

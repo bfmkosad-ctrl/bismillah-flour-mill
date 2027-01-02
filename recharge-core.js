@@ -829,6 +829,67 @@
     if (auth) await auth.signOut();
   }
 
+  function buildOfflineQrPayload(opts) {
+    const o = opts || {};
+    const op = VALID_OPERATORS.includes(o.operator) ? o.operator : 'Jio';
+    const phone = String(o.phone || '').replace(/\D+/g, '').slice(-10);
+    const amount = Math.round(Number(o.amount) || 0);
+    if (!/^\d{10}$/.test(phone) || amount < 10 || amount > 5000) return '';
+    return 'BFMR1|' + op + '|' + phone + '|' + amount;
+  }
+
+  function parseOfflineQrPayload(rawText) {
+    const s = String(rawText || '').trim();
+    if (!s.startsWith('BFMR1|')) return null;
+    const parts = s.split('|');
+    if (parts.length < 4) return null;
+    const opRaw = String(parts[1] || '').trim();
+    const op = VALID_OPERATORS.find((x) => x.toLowerCase() === opRaw.toLowerCase());
+    const phone = String(parts[2] || '').replace(/\D+/g, '');
+    const amount = Math.round(Number(parts[3]) || 0);
+    if (!op || !/^\d{10}$/.test(phone) || amount < 10 || amount > 5000) return null;
+    return { operator: op, phone, amount };
+  }
+
+  async function addAdminOfflineRequest(payload) {
+    if (!db || !currentUser || !isAllowedAdmin(currentUser)) {
+      throw new Error('Admin login required');
+    }
+    const phone = String(payload.phone || '').replace(/\D+/g, '').slice(-10);
+    if (!/^\d{10}$/.test(phone)) throw new Error('Invalid phone');
+    const operator = VALID_OPERATORS.includes(payload.operator) ? payload.operator : 'Jio';
+    const amount = Math.round(Number(payload.amount) || 0);
+    if (amount < 10 || amount > 5000) throw new Error('Invalid amount');
+    const planDesc = String(payload.planDesc || 'QR Scan').trim().slice(0, 120);
+
+    const token = generateToken();
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.set(db.collection('publicRecharges').doc(token), {
+      id: token,
+      token,
+      phone,
+      operator,
+      amount,
+      planDesc,
+      payMethod: 'cash',
+      customerName: '',
+      status: 'pending',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+    batch.set(db.collection('publicRechargeStatus').doc(token), {
+      token,
+      operator,
+      amount,
+      status: 'pending',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+    await batch.commit();
+    return { token, phone, operator, amount, planDesc, createdAt: nowIso, status: 'pending' };
+  }
+
   window.RechargeCore = {
     DEFAULT_CONFIG,
     VALID_OPERATORS,
@@ -845,6 +906,9 @@
     saveConfig,
     setShopOpen,
     submitRequest,
+    addAdminOfflineRequest,
+    buildOfflineQrPayload,
+    parseOfflineQrPayload,
     watchOrderStatus,
     watchAdminData,
     updateStatus,
