@@ -182,16 +182,6 @@
 
           <!-- Customer Selection -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2.5 rounded-xl soft-primary border border-[var(--border)] px-3.5 py-2.5" style="border-color:color-mix(in srgb,var(--primary) 35%,transparent);">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-lg" aria-hidden="true">🎫</span>
-                <div class="min-w-0">
-                  <div id="next-token-banner-title" class="text-[11px] font-bold uppercase tracking-wide opacity-85">આગામી બિલ / ટોકન નંબર</div>
-                  <div id="next-token-banner-sub" class="text-xs opacity-80 truncate">આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે</div>
-                </div>
-              </div>
-              <div class="font-extrabold tabular-nums shrink-0 px-3 py-1 rounded-xl bg-[var(--card)] text-[var(--primary)] border border-[var(--border)]" style="font-size:1.45rem;line-height:1.15;" data-next-token-label>#1005</div>
-            </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">ગ્રાહક પસંદ કરો</h2>
@@ -1775,10 +1765,6 @@
         document.querySelectorAll('[data-next-token-label]').forEach(el => {
           el.textContent = '#' + shownTok;
         });
-        const tokTitleEl = document.getElementById('next-token-banner-title');
-        const tokSubEl = document.getElementById('next-token-banner-sub');
-        if (tokTitleEl) tokTitleEl.textContent = editingObj ? 'સુધારી રહેલું બિલ / ટોકન નંબર' : 'આગામી બિલ / ટોકન નંબર';
-        if (tokSubEl) tokSubEl.textContent = editingObj ? 'એ જ ટોકન નંબર રહેશે — ફેરફાર કરીને સુધારો સેવ કરો' : 'આ બિલ સેવ કરશો ત્યારે ગ્રાહકને આ ટોકન મળશે';
         renderAutoQueueBar();
         if (typeof renderFrontReadyDeliver === 'function') renderFrontReadyDeliver();
       }
