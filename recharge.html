@@ -209,6 +209,29 @@
       max-width: 90vw; text-align: center; z-index: 99;
     }
     .toast.show { opacity: 1; }
+    .redeem-notif-box {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: #eff6ff; border: 1.5px solid #bfdbfe; text-align: center;
+    }
+    .redeem-notif-box.ok { background: #ecfdf5; border-color: #6ee7b7; }
+    .redeem-notif-box.muted { background: #fefce8; border-color: #fde68a; }
+    .redeem-notif-note { font-size: 0.72rem; font-weight: 700; color: #1e40af; line-height: 1.4; }
+    .redeem-notif-box.ok .redeem-notif-note { color: #065f46; }
+    .redeem-notif-box.muted .redeem-notif-note { color: #854d0e; }
+    .redeem-arrived-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; background: #0f9d58; color: #fff; font-size: 0.82rem; font-weight: 800;
+      padding: 8px 12px; border-radius: 11px; animation: rcPulseBanner 1.4s ease-in-out 2;
+    }
+    .redeem-arrived-banner button {
+      border: none; background: rgba(255,255,255,0.22); color: #fff; font-weight: 900;
+      border-radius: 8px; padding: 2px 8px; cursor: pointer; font-size: 0.82rem; flex-shrink: 0;
+    }
+    @keyframes rcPulseBanner {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(15,157,88,0.4); }
+      50% { transform: scale(1.015); box-shadow: 0 0 0 8px rgba(15,157,88,0); }
+    }
   </style>
 </head>
 <body>
@@ -713,13 +736,141 @@
       const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
       let toastTimer = null;
-      function toast(msg) {
+      function toast(msg, durationMs) {
         const el = $('toast');
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+        toastTimer = setTimeout(() => el.classList.remove('show'), Number(durationMs) > 0 ? Number(durationMs) : 2600);
       }
+
+      /* ---------------- Redeem Code Arrival Alert (Audio + Vibrate + Browser Notification) ---------------- */
+      const REDEEM_NOTIF_KEY = 'bfm_rc_redeem_notified_v1';
+      let redeemBannerToken = '';
+      let redeemAudioCtx = null;
+      const notifiedRedeemTokens = (() => {
+        try {
+          const arr = JSON.parse(sessionStorage.getItem(REDEEM_NOTIF_KEY) || '[]');
+          return new Set(Array.isArray(arr) ? arr : []);
+        } catch (_) {
+          return new Set();
+        }
+      })();
+
+      function markRedeemNotified(token) {
+        if (!token) return;
+        notifiedRedeemTokens.add(token);
+        try {
+          const arr = Array.from(notifiedRedeemTokens).slice(-30);
+          sessionStorage.setItem(REDEEM_NOTIF_KEY, JSON.stringify(arr));
+        } catch (_) {}
+      }
+
+      function getNotifPermission() {
+        try {
+          if (typeof window !== 'undefined' && 'Notification' in window && window.Notification) {
+            return window.Notification.permission || 'default';
+          }
+        } catch (_) {}
+        return 'unsupported';
+      }
+
+      function resetDocTitle() {
+        if (config && config.shopName) document.title = config.shopName;
+      }
+
+      function unlockRedeemAudio() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!redeemAudioCtx) redeemAudioCtx = new AC();
+          if (redeemAudioCtx.state === 'suspended') {
+            redeemAudioCtx.resume().catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      function playRedeemArrivedChime() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!redeemAudioCtx) redeemAudioCtx = new AC();
+          if (redeemAudioCtx.state === 'suspended') redeemAudioCtx.resume().catch(() => {});
+          const ctx = redeemAudioCtx;
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t0 = now + idx * 0.14;
+            osc.frequency.setValueAtTime(freq, t0);
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.36);
+          });
+        } catch (_) {}
+      }
+
+      function fireRedeemNotification(ord) {
+        if (!ord || !ord.token) return;
+        markRedeemNotified(ord.token);
+        redeemBannerToken = ord.token;
+
+        const title = lang === 'gu'
+          ? '🎁 Google Play રિડીમ કોડ આવી ગયો!'
+          : '🎁 Google Play रिडीम कोड आ गया!';
+        const body = lang === 'gu'
+          ? ('ટોકન ' + ord.token + ' (₹' + ord.amount + ') — તરત ખોલીને કોડ કોપી કરો!')
+          : ('टोकन ' + ord.token + ' (₹' + ord.amount + ') — तुरंत खोलकर कोड कॉपी करें!');
+
+        playRedeemArrivedChime();
+        try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 350]); } catch (_) {}
+        toast(title + ' (' + ord.token + ')', 5000);
+        document.title = '🎁 ' + (lang === 'gu' ? 'કોડ આવી ગયો! ' : 'कोड आ गया! ') + ord.token;
+
+        if (getNotifPermission() === 'granted') {
+          const opts = {
+            body,
+            tag: 'rc-redeem-' + ord.token,
+            renotify: true,
+            icon: './recharge-icon-192.png',
+            badge: './recharge-icon-192.png',
+            vibrate: [200, 100, 200],
+            data: { url: './recharge.html' }
+          };
+          const showFallback = () => {
+            try {
+              const n = new Notification(title, { body, tag: opts.tag, icon: opts.icon });
+              n.onclick = () => { try { window.focus(); } catch (_) {} n.close(); };
+            } catch (_) {}
+          };
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+            navigator.serviceWorker.getRegistration('./recharge.html')
+              .then((reg) => {
+                if (reg && typeof reg.showNotification === 'function') {
+                  return reg.showNotification(title, opts).catch(showFallback);
+                }
+                showFallback();
+              })
+              .catch(showFallback);
+          } else {
+            showFallback();
+          }
+        }
+      }
+
+      document.addEventListener('pointerdown', unlockRedeemAudio, { once: true, passive: true });
+      window.addEventListener('focus', () => {
+        if (!redeemBannerToken) resetDocTitle();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !redeemBannerToken) resetDocTitle();
+      });
 
       function saveActive(ord) {
         activeOrder = ord;
@@ -952,9 +1103,60 @@
         const redeemInfo = (isRedeemOrder && activeOrder.redeemCode)
           ? getRedeemVisibilityState(activeOrder)
           : null;
+        const redeemArrivedBannerHtml = (redeemBannerToken && redeemBannerToken === activeOrder.token && redeemInfo && redeemInfo.visible)
+          ? '<div class="redeem-arrived-banner">' +
+              '<span>' + (lang === 'gu' ? '🔔 તમારો રિડીમ કોડ હમણાં જ આવ્યો છે!' : '🔔 आपका रिडीम कोड अभी-अभी आया है!') + '</span>' +
+              '<button type="button" id="btn-dismiss-redeem-banner" aria-label="OK">✕</button>' +
+            '</div>'
+          : '';
+        let redeemWaitNotifHtml = '';
+        if (isRedeemOrder && !activeOrder.redeemCode && !isCancel) {
+          const perm = getNotifPermission();
+          if (perm === 'default') {
+            redeemWaitNotifHtml =
+              '<div class="redeem-notif-box">' +
+                '<button type="button" id="btn-enable-redeem-notif" class="btn-primary" style="background:#2563eb;min-height:40px;font-size:0.84rem;">' +
+                  (lang === 'gu' ? '🔔 કોડ આવે ત્યારે એલર્ટ ચાલુ કરો' : '🔔 कोड आने पर अलर्ट चालू करें') +
+                '</button>' +
+                '<div class="redeem-notif-note">' +
+                  (lang === 'gu'
+                    ? 'આ પેજ ખુલ્લું રાખશો તો કોડ આવતાં જ અવાજ & નોટિફિકેશન મળશે.'
+                    : 'यह पेज खुला रखेंगे तो कोड आते ही आवाज़ व नोटिफिकेशन मिलेगा।') +
+                '</div>' +
+              '</div>';
+          } else if (perm === 'granted') {
+            redeemWaitNotifHtml =
+              '<div class="redeem-notif-box ok">' +
+                '<div class="redeem-notif-note">' +
+                  (lang === 'gu'
+                    ? '🔔 એલર્ટ ચાલુ છે — કોડ આવતાં જ અવાજ & નોટિફિકેશન મળશે (આ પેજ ખુલ્લું રાખો).'
+                    : '🔔 अलर्ट चालू है — कोड आते ही आवाज़ व नोटिफिकेशन मिलेगा (यह पेज खुला रखें)।') +
+                '</div>' +
+              '</div>';
+          } else if (perm === 'denied') {
+            redeemWaitNotifHtml =
+              '<div class="redeem-notif-box muted">' +
+                '<div class="redeem-notif-note">' +
+                  (lang === 'gu'
+                    ? '🔕 બ્રાઉઝર નોટિફિકેશન બંધ છે — આ પેજ ખુલ્લું રાખશો તો અવાજ & મેસેજ આવશે.'
+                    : '🔕 ब्राउज़र नोटिफिकेशन बंद है — यह पेज खुला रखेंगे तो आवाज़ व मैसेज मिलेगा।') +
+                '</div>' +
+              '</div>';
+          } else {
+            redeemWaitNotifHtml =
+              '<div class="redeem-notif-box muted">' +
+                '<div class="redeem-notif-note">' +
+                  (lang === 'gu'
+                    ? '🔊 આ પેજ ખુલ્લું રાખો — કોડ આવતાં જ અવાજ & મેસેજ આવશે.'
+                    : '🔊 यह पेज खुला रखें — कोड आते ही आवाज़ व मैसेज मिलेगा।') +
+                '</div>' +
+              '</div>';
+          }
+        }
         const redeemHtml = (isRedeemOrder && activeOrder.redeemCode && redeemInfo)
           ? (redeemInfo.visible
               ? '<div class="redeem-box">' +
+                  redeemArrivedBannerHtml +
                   '<div style="font-size:0.8rem;font-weight:800;color:#047857;">' + (lang === 'gu' ? '🎁 તમારો Google Play રિડીમ કોડ' : '🎁 आपका Google Play रिडीम कोड') + '</div>' +
                   '<div id="redeem-countdown" class="redeem-timer-pill' + (redeemInfo.remainingMs <= 5 * 60 * 1000 ? ' urgent' : '') + '">' +
                     (redeemInfo.unlockedByPin
@@ -976,7 +1178,7 @@
                   (redeemUnlockErr ? '<div style="font-size:0.74rem;color:#b91c1c;font-weight:800;">' + esc(redeemUnlockErr) + '</div>' : '') +
                   (!activeOrder.redeemUnlockHash ? '<div style="font-size:0.72rem;color:#92400e;font-weight:700;">' + (lang === 'gu' ? 'દુકાનદારને નવો કાઉન્ટર કોડ બનાવવા કહો.' : 'दुकानदार से नया काउंटर कोड बनाने को कहें।') + '</div>' : '') +
                 '</div>')
-          : '';
+          : redeemWaitNotifHtml;
 
         card.innerHTML =
           '<div class="token-hdr">' +
@@ -1076,6 +1278,7 @@
             renderActiveCard();
             return;
           }
+          const hadRedeem = !!activeOrder.redeemCode;
           activeOrder.status = doc.status;
           if (doc.operator) activeOrder.operator = doc.operator;
           if (doc.amount !== undefined && doc.amount !== null) activeOrder.amount = doc.amount;
@@ -1086,15 +1289,57 @@
           if (doc.redeemUnlockHash) activeOrder.redeemUnlockHash = doc.redeemUnlockHash;
           if (doc.updatedAt) activeOrder.updatedAt = doc.updatedAt;
           saveActive(activeOrder);
+
+          const isRedeemNow = activeOrder.operator === 'Redeem' || doc.operator === 'Redeem';
+          if (isRedeemNow && !hadRedeem && !!doc.redeemCode && !notifiedRedeemTokens.has(token)) {
+            const vis = getRedeemVisibilityState(activeOrder);
+            if (vis.visible) fireRedeemNotification(activeOrder);
+          }
           renderActiveCard();
         });
       }
 
       document.addEventListener('click', (e) => {
+        if (e.target.closest('#btn-enable-redeem-notif')) {
+          unlockRedeemAudio();
+          const perm = getNotifPermission();
+          if (perm === 'unsupported') {
+            toast(lang === 'gu'
+              ? '🔊 અવાજ એલર્ટ ચાલુ છે — આ પેજ ખુલ્લું રાખો.'
+              : '🔊 आवाज़ अलर्ट चालू है — यह पेज खुला रखें।');
+            renderActiveCard();
+            return;
+          }
+          try {
+            Notification.requestPermission().then((res) => {
+              if (res === 'granted') {
+                playRedeemArrivedChime();
+                toast(lang === 'gu'
+                  ? '🔔 એલર્ટ ચાલુ થઈ ગયું! કોડ આવતાં જ જાણ થશે.'
+                  : '🔔 अलर्ट चालू हो गया! कोड आते ही खबर मिलेगी।', 3500);
+              } else if (res === 'denied') {
+                toast(lang === 'gu'
+                  ? '🔕 નોટિફિકેશન બ્લોક થયું — અવાજ & મેસેજ ચાલુ રહેશે.'
+                  : '🔕 नोटिफिकेशन बंद है — आवाज़ व स्क्रीन मैसेज चालू रहेगा।', 3500);
+              }
+              renderActiveCard();
+            }).catch(() => renderActiveCard());
+          } catch (_) {
+            renderActiveCard();
+          }
+          return;
+        }
+        if (e.target.closest('#btn-dismiss-redeem-banner')) {
+          redeemBannerToken = '';
+          resetDocTitle();
+          renderActiveCard();
+          return;
+        }
         const copyRedeemBtn = e.target.closest('[data-copy-redeem]');
         if (copyRedeemBtn) {
           const val = copyRedeemBtn.dataset.copyRedeem || '';
           if (val) {
+            if (redeemBannerToken) { redeemBannerToken = ''; resetDocTitle(); }
             if (navigator.clipboard && navigator.clipboard.writeText) {
               navigator.clipboard.writeText(val).catch(() => {});
             } else {
@@ -1108,6 +1353,7 @@
               document.body.removeChild(ta);
             }
             toast(lang === 'gu' ? 'રિડીમ કોડ કોપી થઈ ગયો! ✓' : 'रिडीम कोड कॉपी हो गया! ✓');
+            renderActiveCard();
           }
           return;
         }
@@ -1188,6 +1434,8 @@
         if (e.target.id === 'btn-new-req') {
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
           if (redeemTickTimer) { clearInterval(redeemTickTimer); redeemTickTimer = null; }
+          redeemBannerToken = '';
+          resetDocTitle();
           redeemUnlockDraft = '';
           redeemUnlockErr = '';
           saveActive(null);

@@ -70,8 +70,8 @@
         <div id="tracked-order-result" class="max-w-2xl mx-auto"></div>
       </section>
 
-      <!-- Live Queue Summary (Counts Only — Token numbers hidden until searched) -->
-      <section class="space-y-3">
+      <!-- Live Queue Summary (Counts Only — Token numbers hidden until searched; auto-hidden when shop is closed) -->
+      <section id="live-queue-section" class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-2.5">
             <span class="live-dot pulse-success"></span>
@@ -437,20 +437,23 @@
 
           hoursBar.innerHTML =
             '<div class="w-full space-y-2">' +
-            '  <div class="flex flex-wrap items-center justify-between gap-2">' +
-            '    <div class="flex flex-wrap items-center gap-2">' +
-            '      <span class="px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-2 ' + badgeCls + '">' +
-            '        <span class="live-dot" style="background-color:' + dotColor + ';width:8px;height:8px;"></span>' +
+            '  <div class="flex flex-wrap items-center justify-between gap-2.5">' +
+            '    <div class="flex flex-wrap items-center gap-2.5">' +
+            '      <span class="px-3.5 py-1.5 rounded-full text-sm sm:text-base font-extrabold inline-flex items-center gap-2 shadow-sm ' + badgeCls + '">' +
+            '        <span class="live-dot" style="background-color:' + dotColor + ';width:10px;height:10px;flex-shrink:0;"></span>' +
                      escapeHtml(st.label + shiftExtra) +
             '      </span>' +
-            '      <span class="font-semibold text-[var(--foreground)] tabular-nums">🕒 આજે (' + escapeHtml(st.todayName) + '): ' + escapeHtml(st.todayText) + '</span>' +
+            '      <span class="text-sm sm:text-base font-extrabold text-[var(--foreground)] tabular-nums">🕒 આજે (' + escapeHtml(st.todayName) + '): ' + escapeHtml(st.todayText) + '</span>' +
             '    </div>' +
-            '    <button type="button" id="btn-toggle-week-hours" class="app-btn-ghost text-xs min-h-[28px] py-0.5 px-2">' + (weekPanelOpen ? 'અઠવાડિયાનો સમય ▴' : 'અઠવાડિયાનો સમય ▾') + '</button>' +
+            '    <button type="button" id="btn-toggle-week-hours" class="app-btn-ghost text-xs sm:text-sm min-h-[32px] py-1 px-2.5">' + (weekPanelOpen ? 'અઠવાડિયાનો સમય ▴' : 'અઠવાડિયાનો સમય ▾') + '</button>' +
             '  </div>' +
                  reasonHtml +
-                 (shopInfo.hoursNote ? '<div class="text-xs text-[var(--muted-foreground)] font-medium">' + escapeHtml(shopInfo.hoursNote) + '</div>' : '') +
+                 (shopInfo.hoursNote ? '<div class="text-xs sm:text-sm text-[var(--muted-foreground)] font-semibold">' + escapeHtml(shopInfo.hoursNote) + '</div>' : '') +
             '  <div id="week-hours-panel" class="' + (weekPanelOpen ? '' : 'hidden ') + 'pt-2 border-t border-[var(--card-border)]">' + weekRowsHtml + '</div>' +
             '</div>';
+
+          const lqSec = document.getElementById('live-queue-section');
+          if (lqSec) lqSec.classList.toggle('hidden', !st.isOpen);
 
           const tBtn = document.getElementById('btn-toggle-week-hours');
           if (tBtn) {

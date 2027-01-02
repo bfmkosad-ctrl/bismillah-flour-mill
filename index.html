@@ -446,7 +446,7 @@
               <button type="button" class="filter-chip" data-order-filter="all">બધા</button>
             </div>
             <div class="flex-1 sm:flex-initial" style="min-width:260px;">
-              <div class="flex items-center gap-2"><input id="tracker-search" type="search" class="app-input min-h-[38px] text-sm flex-1" placeholder="ટોકન #, નામ કે મોબાઇલ શોધો..." /><button id="btn-copy-customer-link" type="button" class="app-btn-secondary text-xs min-h-[38px] px-3 whitespace-nowrap">🔗 કસ્ટમર લિંક</button></div>
+              <div class="flex items-center gap-2"><input id="tracker-search" type="search" class="app-input min-h-[38px] text-sm flex-1" placeholder="ટોકન #, નામ કે મોબાઇલ શોધો..." /><button id="btn-scan-deliver-qr" type="button" class="hidden app-btn-primary text-xs min-h-[38px] px-3 whitespace-nowrap">📷 QR ડિલિવર</button><button id="btn-copy-customer-link" type="button" class="app-btn-secondary text-xs min-h-[38px] px-3 whitespace-nowrap">🔗 કસ્ટમર લિંક</button></div>
             </div>
           </div>
 
@@ -675,6 +675,13 @@
                   <div id="settings-auto-queue-text" class="text-[var(--muted-foreground)]">ચાલુ — તૈયાર થતાં જ આગલું આપોઆપ શરૂ</div>
                 </div>
                 <button id="btn-settings-toggle-auto-queue" type="button" class="app-btn-secondary text-xs min-h-[32px] py-1 px-2.5">બંધ કરો</button>
+              </div>
+              <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-bold text-[var(--foreground)]">📷 QR થી ડિલિવર (લાઈવ ઓર્ડર)</div>
+                  <div id="settings-qr-deliver-text" class="text-[var(--muted-foreground)]">બંધ — જરૂર પડે ત્યારે ભવિષ્યમાં ચાલુ કરો</div>
+                </div>
+                <button id="btn-settings-toggle-qr-deliver" type="button" class="app-btn-secondary text-xs min-h-[32px] py-1 px-2.5">ચાલુ કરો</button>
               </div>
               <div>
                 <label for="set-shop-footer" class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">રસીદની નીચેનો સંદેશ</label>
@@ -929,6 +936,34 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: DELIVER WITH PAYMENT (FULL / PARTIAL / UDHAAR) ==================== -->
+  <div id="deliver-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deliver-modal-title">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="deliver-modal-title" class="text-lg font-extrabold text-[var(--foreground)]">📦 લોટ ડિલિવર કરો</h3>
+        <button type="button" class="app-btn-ghost" data-close-modal="deliver-modal" aria-label="બંધ કરો">✕</button>
+      </div>
+      <div id="deliver-modal-info" class="rounded-xl surface-muted border border-[var(--card-border)] p-3 text-sm space-y-1"></div>
+      <div id="deliver-modal-warn" class="hidden rounded-xl soft-warning border p-2.5 text-xs font-bold"></div>
+      <input id="deliver-modal-bill-id" type="hidden" />
+      <div id="deliver-paid-actions" class="hidden">
+        <button id="btn-deliver-already-paid" type="button" class="app-btn-primary w-full" style="min-height:48px;background-color:var(--success);color:#fff;">✅ આપી દીધું (પૈસા જમા છે)</button>
+      </div>
+      <div id="deliver-due-actions" class="hidden space-y-2.5">
+        <button id="btn-deliver-full-paid" type="button" class="app-btn-primary w-full" style="min-height:48px;background-color:var(--success);color:#fff;">✅ પૂરા મળ્યા & આપી દીધું</button>
+        <div class="rounded-xl surface-muted border border-[var(--card-border)] p-3 space-y-2">
+          <label for="deliver-partial-amt" class="block text-xs font-bold text-[var(--foreground)]">💵 ઓછા / અડધા પૈસા મળ્યા (₹)</label>
+          <div class="flex items-center gap-2">
+            <input id="deliver-partial-amt" type="number" inputmode="decimal" min="1" step="0.5" class="app-input tabular-nums flex-1" style="min-height:42px;font-size:1.05rem;font-weight:800;" placeholder="દા.ત. 50" />
+            <button id="btn-deliver-partial" type="button" class="app-btn-primary text-xs px-3 whitespace-nowrap" style="min-height:42px;">જમા & આપ્યું</button>
+          </div>
+          <div id="deliver-partial-hint" class="text-xs text-[var(--muted-foreground)] font-semibold tabular-nums"></div>
+        </div>
+        <button id="btn-deliver-udhaar" type="button" class="app-btn-secondary w-full text-xs" style="min-height:42px;">⚠️ બાકી (ઉધાર) રાખીને આપી દીધું</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: CUSTOMER LEDGER ==================== -->
   <div id="ledger-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-modal-title">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
@@ -1150,6 +1185,7 @@
             manualStatus: 'auto',
             manualReason: '',
             bookingEnabled: false,
+            qrDeliverEnabled: false,
             bookingAccessMode: 'all',
             bookingMaxPerSlot: 3,
             bookingTrialUntil: (window.MillCloud && window.MillCloud.getDefaultTrialEndDate) ? window.MillCloud.getDefaultTrialEndDate() : '2027-01-30',
@@ -2829,7 +2865,132 @@
         }
       }
 
+      function isQrDeliverOn() {
+        return Boolean(state && state.shop && state.shop.qrDeliverEnabled === true);
+      }
+
+      function syncQrDeliverUI() {
+        const on = isQrDeliverOn();
+        const scanBtn = document.getElementById('btn-scan-deliver-qr');
+        if (scanBtn) scanBtn.classList.toggle('hidden', !on);
+        const setTxt = document.getElementById('settings-qr-deliver-text');
+        const setBtn = document.getElementById('btn-settings-toggle-qr-deliver');
+        if (setTxt && setBtn) {
+          setTxt.textContent = on
+            ? 'ચાલુ — લાઈવ ઓર્ડરમાં "📷 QR ડિલિવર" બટન દેખાશે'
+            : 'બંધ — જરૂર પડે ત્યારે ભવિષ્યમાં ચાલુ કરો';
+          setBtn.textContent = on ? 'બંધ કરો' : 'ચાલુ કરો';
+        }
+      }
+
+      function toggleQrDeliver() {
+        if (!state.shop) state.shop = {};
+        state.shop.qrDeliverEnabled = !isQrDeliverOn();
+        saveState(true);
+        syncQrDeliverUI();
+        showToast(state.shop.qrDeliverEnabled
+          ? '🟢 QR થી ડિલિવર ચાલુ થયું — લાઈવ ઓર્ડરમાં બટન આવી ગયું'
+          : '🔴 QR થી ડિલિવર બંધ થયું — બટન છુપાઈ ગયું');
+      }
+
+      function openDeliverModal(billId) {
+        const b = state.bills.find(x => x.id === billId);
+        if (!b) return;
+        const paySt = getBillPayStatus(b);
+        const infoEl = document.getElementById('deliver-modal-info');
+        const warnEl = document.getElementById('deliver-modal-warn');
+        const idEl = document.getElementById('deliver-modal-bill-id');
+        const paidWrap = document.getElementById('deliver-paid-actions');
+        const dueWrap = document.getElementById('deliver-due-actions');
+        const fullBtn = document.getElementById('btn-deliver-full-paid');
+        const partInp = document.getElementById('deliver-partial-amt');
+        const partHint = document.getElementById('deliver-partial-hint');
+
+        if (idEl) idEl.value = b.id;
+        if (infoEl) {
+          infoEl.innerHTML =
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-extrabold text-base text-[var(--primary)] tabular-nums">#' + escapeHtml(b.billNumber) + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-xs font-bold ' + paySt.cls + '">' +
+                (paySt.due <= 0.01 ? 'જમા: ' + formatINR(b.currentTotal) : 'બાકી: ' + formatINR(paySt.due)) +
+              '</span>' +
+            '</div>' +
+            '<div class="font-bold text-sm">' + escapeHtml(b.customerName || 'ગ્રાહક') + '</div>' +
+            '<div class="text-xs text-[var(--muted-foreground)]">' + escapeHtml(getItemsSummary(b)) + ' • કુલ: <strong class="tabular-nums">' + formatINR(b.currentTotal) + '</strong></div>';
+        }
+
+        if (paySt.due <= 0.01) {
+          if (warnEl) warnEl.classList.add('hidden');
+          if (paidWrap) paidWrap.classList.remove('hidden');
+          if (dueWrap) dueWrap.classList.add('hidden');
+        } else {
+          if (warnEl) {
+            warnEl.textContent = '⚠️ ધ્યાન આપો: આ બિલના ' + formatINR(paySt.due) + ' બાકી છે!';
+            warnEl.classList.remove('hidden');
+          }
+          if (paidWrap) paidWrap.classList.add('hidden');
+          if (dueWrap) dueWrap.classList.remove('hidden');
+          if (fullBtn) fullBtn.textContent = '✅ પૂરા ' + formatINR(paySt.due) + ' મળ્યા & આપી દીધું';
+          if (partInp) { partInp.value = ''; partInp.max = String(paySt.due); }
+          if (partHint) partHint.textContent = 'ઓછી રકમ લખો — બાકીની રકમ આપોઆપ ઉધારમાં રહેશે.';
+        }
+        openModal('deliver-modal');
+      }
+
+      function completeDeliverWithPayment(billId, mode, partialRaw) {
+        const b = state.bills.find(x => x.id === billId);
+        if (!b) return;
+        const due = getBillPayStatus(b).due;
+        let payAmt = 0;
+
+        if (mode === 'full' && due > 0.01) {
+          payAmt = due;
+        } else if (mode === 'partial') {
+          const entered = round2(partialRaw);
+          if (!(entered > 0)) {
+            showToast('કૃપા કરીને મળેલી રકમ (₹) લખો');
+            return;
+          }
+          if (entered >= due - 0.01) {
+            payAmt = due;
+          } else {
+            payAmt = entered;
+          }
+        }
+
+        if (payAmt > 0) {
+          b.paidOnBill = round2(round2(b.paidOnBill) + payAmt);
+          const remAfter = getBillPayStatus(b).due;
+          b.paymentMode = remAfter <= 0.01 ? 'cash' : 'partial';
+          b.updatedAt = nowISO();
+          if (isCloudAdmin()) {
+            cloudSafeRun(window.MillCloud.updateBillPayment(b, getBillPayStatus(b).effectivePaid), 'પેમેન્ટ Cloud ભૂલ');
+          }
+        }
+
+        closeModal('deliver-modal');
+        if (b.status !== 'delivered') {
+          updateOrderStatus(b.id, 'delivered');
+        } else {
+          saveState(true);
+          renderHeader();
+          if (adminTab === 'tracker') renderAdminOrders();
+          if (adminTab === 'history') renderHistory();
+          if (adminTab === 'customers') renderCustomers();
+        }
+
+        const remFinal = getBillPayStatus(b).due;
+        if (mode === 'full' && payAmt > 0) {
+          showToast('✅ ' + formatINR(payAmt) + ' જમા + ટોકન #' + b.billNumber + ' ડિલિવર!');
+        } else if (mode === 'partial' && payAmt > 0) {
+          showToast('💵 ' + formatINR(payAmt) + ' જમા • બાકી ' + formatINR(remFinal) + ' • #' + b.billNumber + ' ડિલિવર');
+        } else if (mode === 'udhaar') {
+          showToast('⚠️ #' + b.billNumber + ' બાકી (' + formatINR(remFinal) + ') રાખીને ડિલિવર');
+        }
+      }
+
       function renderAdminOrders() {
+        syncQrDeliverUI();
         const counts = { waiting: 0, processing: 0, completed: 0, delivered: 0 };
         state.bills.forEach(b => { if (counts[b.status] !== undefined) counts[b.status]++; });
         document.getElementById('count-waiting').textContent = String(counts.waiting);
@@ -2901,7 +3062,11 @@
                    : b.status === 'processing'
                      ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" style="background-color:var(--success);color:#ffffff;" data-set-status="completed" data-bill-id="' + b.id + '">✓ તૈયાર / કમ્પ્લીટ</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="waiting" data-bill-id="' + b.id + '">↩ વેઇટિંગ</button>'
                      : b.status === 'completed'
-                       ? '<button type="button" class="app-btn-primary text-xs min-h-[34px] py-1 px-3" data-set-status="delivered" data-bill-id="' + b.id + '">📦 ડિલિવર થયું</button><button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="processing" data-bill-id="' + b.id + '">↩ પ્રોસેસિંગ</button>'
+                       ? (paySt.due > 0.01
+                           ? '<button type="button" class="app-btn-primary text-xs min-h-[36px] py-1 px-3" style="background-color:var(--success);color:#ffffff;" data-quick-deliver-paid="' + b.id + '">✅ ' + formatINR(paySt.due) + ' મળ્યા & આપ્યું</button>' +
+                             '<button type="button" class="app-btn-secondary text-xs min-h-[36px] py-1 px-2.5" data-open-deliver-modal="' + b.id + '">💵 ઓછા / બાકી</button>'
+                           : '<button type="button" class="app-btn-primary text-xs min-h-[36px] py-1 px-3" style="background-color:var(--success);color:#ffffff;" data-set-status="delivered" data-bill-id="' + b.id + '">✅ આપી દીધું</button>') +
+                         '<button type="button" class="app-btn-secondary text-xs min-h-[36px] py-1 px-2.5" data-set-status="processing" data-bill-id="' + b.id + '">↩ પ્રોસેસિંગ</button>'
                        : '<button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2.5" data-set-status="completed" data-bill-id="' + b.id + '">↩ તૈયારમાં લાવો</button>') +
             '    <div class="flex items-center gap-1 ml-auto">' +
             '      <button type="button" class="app-btn-secondary text-xs min-h-[34px] py-1 px-2" data-bill-edit="' + b.id + '">✏️ સુધારો</button>' +
@@ -3694,6 +3859,7 @@
       }
 
       function renderSettings() {
+        syncQrDeliverUI();
         const pill = document.getElementById('settings-cloud-pill');
         const desc = document.getElementById('settings-cloud-desc');
         const upBtn = document.getElementById('btn-upload-local-to-cloud');
@@ -4124,6 +4290,33 @@
         }
         const aqSetBtn = document.getElementById('btn-settings-toggle-auto-queue');
         if (aqSetBtn) aqSetBtn.addEventListener('click', toggleAutoQueue);
+        const qrDelSetBtn = document.getElementById('btn-settings-toggle-qr-deliver');
+        if (qrDelSetBtn) qrDelSetBtn.addEventListener('click', toggleQrDeliver);
+        const qrDelScanBtn = document.getElementById('btn-scan-deliver-qr');
+        if (qrDelScanBtn) qrDelScanBtn.addEventListener('click', () => { qrScanMode = 'deliver'; openQrScanner(); });
+
+        const dPaidBtn = document.getElementById('btn-deliver-already-paid');
+        if (dPaidBtn) dPaidBtn.addEventListener('click', () => completeDeliverWithPayment(document.getElementById('deliver-modal-bill-id').value, 'already', 0));
+        const dFullBtn = document.getElementById('btn-deliver-full-paid');
+        if (dFullBtn) dFullBtn.addEventListener('click', () => completeDeliverWithPayment(document.getElementById('deliver-modal-bill-id').value, 'full', 0));
+        const dPartBtn = document.getElementById('btn-deliver-partial');
+        if (dPartBtn) dPartBtn.addEventListener('click', () => completeDeliverWithPayment(document.getElementById('deliver-modal-bill-id').value, 'partial', document.getElementById('deliver-partial-amt').value));
+        const dUdhBtn = document.getElementById('btn-deliver-udhaar');
+        if (dUdhBtn) dUdhBtn.addEventListener('click', () => completeDeliverWithPayment(document.getElementById('deliver-modal-bill-id').value, 'udhaar', 0));
+        const dPartInp = document.getElementById('deliver-partial-amt');
+        if (dPartInp) {
+          dPartInp.addEventListener('input', () => {
+            const bid = document.getElementById('deliver-modal-bill-id').value;
+            const b = state.bills.find(x => x.id === bid);
+            const hint = document.getElementById('deliver-partial-hint');
+            if (!b || !hint) return;
+            const due = getBillPayStatus(b).due;
+            const val = round2(dPartInp.value);
+            if (!(val > 0)) hint.textContent = 'ઓછી રકમ લખો — બાકીની રકમ આપોઆપ ઉધારમાં રહેશે.';
+            else if (val >= due - 0.01) hint.textContent = '✅ પૂરા ' + formatINR(due) + ' જમા થશે (બાકી ₹0).';
+            else hint.textContent = 'જમા: ' + formatINR(val) + ' • બાકી (ઉધાર): ' + formatINR(round2(due - val));
+          });
+        }
 
         const itemsEl = document.getElementById('bill-items-container');
         itemsEl.addEventListener('change', (e) => {
@@ -4277,6 +4470,10 @@
         }));
         document.getElementById('tracker-search').addEventListener('input', renderAdminOrders);
         document.getElementById('admin-orders-container').addEventListener('click', (e) => {
+          const qdpBtn = e.target.closest('[data-quick-deliver-paid]');
+          if (qdpBtn) { completeDeliverWithPayment(qdpBtn.getAttribute('data-quick-deliver-paid'), 'full', 0); return; }
+          const odmBtn = e.target.closest('[data-open-deliver-modal]');
+          if (odmBtn) { openDeliverModal(odmBtn.getAttribute('data-open-deliver-modal')); return; }
           const stBtn = e.target.closest('[data-set-status]');
           if (stBtn) { updateOrderStatus(stBtn.getAttribute('data-bill-id'), stBtn.getAttribute('data-set-status')); return; }
           const holdBtn = e.target.closest('[data-toggle-hold]');
@@ -4992,7 +5189,7 @@
           showToast(msg);
         });
 
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'cust-qr-modal', 'qr-scanner-modal', 'shop-status-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['confirm-modal', 'deliver-modal', 'cust-qr-modal', 'qr-scanner-modal', 'shop-status-modal', 'receipt-modal', 'ledger-modal', 'payment-modal', 'customer-modal'].forEach(closeModal); });
       }
 
       function checkUrlTrackParam() {
@@ -5287,6 +5484,7 @@
       let qrScanStream = null;
       let qrScanRaf = 0;
       let qrScanActive = false;
+      let qrScanMode = 'billing';
       let qrDetectorPromise = null;
       let activeModalQrCard = null;
       const qrScanCanvas = document.createElement('canvas');
@@ -5341,6 +5539,7 @@
 
       function stopQrScanner() {
         qrScanActive = false;
+        qrScanMode = 'billing';
         if (qrScanRaf) {
           cancelAnimationFrame(qrScanRaf);
           qrScanRaf = 0;
@@ -5393,10 +5592,34 @@
           matched = findCustomerByCode(parsed.code);
         }
 
+        // Capture mode before closeModal invokes stopQrScanner()
+        const scanMode = qrScanMode;
+        qrScanMode = 'billing';
+
         // Beep + vibrate + close camera
         if (typeof playReadyChime === 'function') playReadyChime();
         try { if (navigator.vibrate) navigator.vibrate(70); } catch (_) {}
         closeModal('qr-scanner-modal');
+
+        if (scanMode === 'deliver') {
+          if (!matched) {
+            showToast('⚠️ આ QR વાળા ગ્રાહકનો કોઈ રેકોર્ડ મળ્યો નથી');
+            return true;
+          }
+          const rankMap = { completed: 0, processing: 1, waiting: 2 };
+          const actives = (state.bills || [])
+            .filter(b => b && b.status !== 'delivered' && (
+              (b.customerId && b.customerId === matched.id) ||
+              (parsed.phone && CQR.normalizePhone10(b.customerPhone) === parsed.phone)
+            ))
+            .sort((a, b) => (rankMap[a.status] ?? 9) - (rankMap[b.status] ?? 9) || (b.billNumber - a.billNumber));
+          if (!actives.length) {
+            showToast('ℹ️ ' + matched.name + ' નો કોઈ તૈયાર કે ચાલુ ઓર્ડર નથી');
+            return true;
+          }
+          openDeliverModal(actives[0].id);
+          return true;
+        }
 
         if (typeof setActiveTab === 'function') setActiveTab('billing');
         const codeInp = document.getElementById('bill-customer-code');
@@ -5479,6 +5702,12 @@
         if (!window.CustomerQR) {
           showToast('QR મોડ્યુલ લોડ થયું નથી — પેજ રિફ્રેશ કરો');
           return;
+        }
+        const titleEl = document.getElementById('qr-scanner-title');
+        if (titleEl) {
+          titleEl.textContent = qrScanMode === 'deliver'
+            ? '📷 QR સ્કેન — ડિલિવરી'
+            : '📷 ગ્રાહક QR સ્કેન કરો';
         }
         openModal('qr-scanner-modal');
         setQrScanStatus('કેમેરો ચાલુ થઈ રહ્યો છે...');
@@ -5578,7 +5807,7 @@
 
       (function initCustomerQrUI() {
         const scanBtn = document.getElementById('btn-scan-customer-qr');
-        if (scanBtn) scanBtn.addEventListener('click', openQrScanner);
+        if (scanBtn) scanBtn.addEventListener('click', () => { qrScanMode = 'billing'; openQrScanner(); });
 
         const fileInp = document.getElementById('qr-scanner-file');
         if (fileInp) {
