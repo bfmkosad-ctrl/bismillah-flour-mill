@@ -1789,8 +1789,15 @@
 
       function toggleOrderHold(billId) {
         const b = state.bills.find(x => x.id === billId);
-        if (!b || b.status !== 'waiting') return;
-        b.onHold = !b.onHold;
+        if (!b || (b.status !== 'waiting' && b.status !== 'processing')) return;
+        const wasProcessing = (b.status === 'processing');
+        if (wasProcessing) {
+          b.status = 'waiting';
+          b.processingAt = null;
+          b.onHold = true;
+        } else {
+          b.onHold = !b.onHold;
+        }
         b.updatedAt = nowISO();
         saveState(true);
         if (isCloudAdmin()) {
@@ -1800,7 +1807,9 @@
         if (adminTab === 'tracker') renderAdminOrders();
         if (adminTab === 'history') renderHistory();
         showToast(b.onHold
-          ? '⏸ #' + b.billNumber + ' પછી લેશે (ઓટો-ક્યૂમાંથી છોડ્યું)'
+          ? (wasProcessing
+              ? '⏸ #' + b.billNumber + ' પ્રોસેસિંગમાંથી હોલ્ડમાં મૂક્યું (નીચેથી પાછું લાવો)'
+              : '⏸ #' + b.billNumber + ' પછી લેશે (ઓટો-ક્યૂમાંથી છોડ્યું)')
           : '▶ #' + b.billNumber + ' પાછું લાઈનમાં મૂક્યું');
       }
 
@@ -1926,6 +1935,7 @@
             multiNote +
             '  <div class="aq-btn-row">' +
             '    <button type="button" class="aq-btn-big aq-btn-done" data-aq-complete-next="' + proc.id + '">✅ તૈયાર છે (#' + proc.billNumber + ')</button>' +
+            '    <button type="button" class="aq-btn-hold" data-aq-hold="' + proc.id + '">⏸ હોલ્ડ કરો</button>' +
             '  </div>' +
             autoNextNote +
             '</div>';
