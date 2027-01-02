@@ -794,6 +794,7 @@
       let syncState = 'connecting'; // 'connecting' | 'live' | 'local'
       let cloudSaveTimer = null;
       let newItemType = 'weight';
+      let editingNameId = null;
       let pendingUnknownBarcode = '';
       let toastTimer = null;
 
@@ -1252,13 +1253,27 @@
         $('rate-edit-list').innerHTML = list.map((it) => {
           const isPack = it.type === 'pack';
           const s = getSlabRates(it);
+          const isEditingName = editingNameId === it.id;
           return '<div class="edit-card">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
               '<span style="font-weight:900;font-size:0.96rem;min-width:0;word-break:break-word;">' + esc(itemName(it)) + '</span>' +
               '<div style="display:flex;gap:5px;flex-shrink:0;">' +
+                '<button type="button" class="qty-btn" title="Edit name" aria-label="Edit name" data-edit-name="' + esc(it.id) + '" style="border-color:#93c5fd;color:#1d4ed8;background:' + (isEditingName ? '#dbeafe' : '#eff6ff') + ';">✏️</button>' +
                 '<button type="button" class="qty-btn" style="color:var(--danger);border-color:#fecaca;" data-del-item="' + esc(it.id) + '">✕</button>' +
               '</div>' +
             '</div>' +
+            (isEditingName
+              ? '<div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">' +
+                  '<div class="grid2">' +
+                    '<label><span class="tiny-lbl">हिंदी नाम</span><input type="text" maxlength="60" data-edit-name-hi="' + esc(it.id) + '" value="' + esc(it.nameHi || it.nameGu || '') + '" class="inp" style="padding:6px 8px;font-size:0.86rem;" /></label>' +
+                    '<label><span class="tiny-lbl">ગુજરાતી નામ</span><input type="text" maxlength="60" data-edit-name-gu="' + esc(it.id) + '" value="' + esc(it.nameGu || it.nameHi || '') + '" class="inp" style="padding:6px 8px;font-size:0.86rem;" /></label>' +
+                  '</div>' +
+                  '<div style="display:flex;gap:6px;justify-content:flex-end;">' +
+                    '<button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:0.76rem;" data-cancel-name="1">' + esc(t('cancel')) + '</button>' +
+                    '<button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;" data-save-name="' + esc(it.id) + '">💾 ' + (lang === 'gu' ? 'સેવ કરો' : 'सेव करें') + '</button>' +
+                  '</div>' +
+                '</div>'
+              : '') +
             (isPack
               ? '<div class="grid2">' +
                   '<label><span class="tiny-lbl">₹ ' + esc(t('perPiece')) + '</span><input type="number" inputmode="decimal" min="0.5" step="any" data-edit-field="rate" data-edit-id="' + esc(it.id) + '" value="' + esc(it.rate) + '" class="inp tabular" style="padding:6px 8px;font-size:0.88rem;" /></label>' +
@@ -1516,12 +1531,38 @@
         }
         const db = e.target.closest('[data-del-bill]');
         if (db) { bill.splice(Number(db.dataset.delBill), 1); saveBill(); renderChrome(); renderBill(); return; }
+        const editNameBtn = e.target.closest('[data-edit-name]');
+        if (editNameBtn) {
+          const id = editNameBtn.dataset.editName;
+          editingNameId = (editingNameId === id) ? null : id;
+          renderRatesTab();
+          if (editingNameId) {
+            const sel = lang === 'gu'
+              ? '[data-edit-name-gu="' + editingNameId + '"]'
+              : '[data-edit-name-hi="' + editingNameId + '"]';
+            const inp = document.querySelector(sel);
+            if (inp) { inp.focus(); try { inp.select(); } catch (_) {} }
+          }
+          return;
+        }
+        const cancelNameBtn = e.target.closest('[data-cancel-name]');
+        if (cancelNameBtn) {
+          editingNameId = null;
+          renderRatesTab();
+          return;
+        }
+        const saveNameBtn = e.target.closest('[data-save-name]');
+        if (saveNameBtn) {
+          saveEditedName(saveNameBtn.dataset.saveName);
+          return;
+        }
         const delBtn = e.target.closest('[data-del-item]');
         if (delBtn) {
           const id = delBtn.dataset.delItem;
           const it = items.find((x) => x.id === id);
           if (it && confirm((lang === 'gu' ? 'હટાવવું છે: ' : 'हटाना है: ') + itemName(it) + '?')) {
             items = items.filter((x) => x.id !== id);
+            if (editingNameId === id) editingNameId = null;
             if (selectedItemId === id) selectedItemId = items[0] ? items[0].id : null;
             scheduleCloudSave(false); renderAll(); toast(t('toastDeleted'));
           }
@@ -1529,6 +1570,33 @@
         }
         const scItem = e.target.closest('[data-scan-item]');
         if (scItem) { openScanModal('item:' + scItem.dataset.scanItem); return; }
+      });
+
+      function saveEditedName(id) {
+        const it = items.find((x) => x.id === id);
+        if (!it) return;
+        const hiEl = document.querySelector('[data-edit-name-hi="' + id + '"]');
+        const guEl = document.querySelector('[data-edit-name-gu="' + id + '"]');
+        const rawHi = hiEl ? hiEl.value.trim().slice(0, 60) : '';
+        const rawGu = guEl ? guEl.value.trim().slice(0, 60) : '';
+        if (!rawHi && !rawGu) {
+          toast(lang === 'gu' ? '⚠️ કૃપા કરીને નામ લખો.' : '⚠️ कृपया नाम लिखें।');
+          return;
+        }
+        it.nameHi = rawHi || rawGu;
+        it.nameGu = rawGu || rawHi;
+        editingNameId = null;
+        scheduleCloudSave(false);
+        renderAll();
+        toast(lang === 'gu' ? 'નામ અપડેટ થયું ✓' : 'नाम अपडेट हो गया ✓');
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const inp = e.target.closest('[data-edit-name-hi], [data-edit-name-gu]');
+        if (!inp) return;
+        e.preventDefault();
+        saveEditedName(inp.dataset.editNameHi || inp.dataset.editNameGu);
       });
 
       $('mode-rs').addEventListener('click', () => { calcMode = 'rs'; inputVal = 20; renderCalcPanel(); });
