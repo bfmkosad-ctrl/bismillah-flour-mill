@@ -784,6 +784,54 @@
         }
       }
 
+      function getNotifPermission() {
+        try {
+          if (typeof window !== 'undefined' && 'Notification' in window && window.Notification) {
+            return window.Notification.permission || 'default';
+          }
+        } catch (_) {}
+        return 'unsupported';
+      }
+
+      function resetTrackDocTitle() {
+        document.title = ((shopInfo && shopInfo.name) || 'બિસ્મિલ્લાહ ફ્લોર મિલ') + ' — લાઈવ ઓર્ડર ટ્રેકિંગ';
+      }
+
+      function showBrowserOrderNotification(title, body, tag, tok) {
+        if (getNotifPermission() !== 'granted') return;
+        const opts = {
+          body,
+          tag,
+          renotify: true,
+          icon: './icon-192.png',
+          badge: './icon-192.png',
+          vibrate: [240, 100, 240, 100, 320],
+          data: { url: './track.html' + (tok ? ('?track=' + encodeURIComponent(tok)) : '') }
+        };
+        const showFallback = () => {
+          try {
+            const n = new Notification(title, { body, tag, icon: opts.icon });
+            n.onclick = () => { try { window.focus(); } catch (_) {} n.close(); };
+          } catch (_) {}
+        };
+        try {
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+            navigator.serviceWorker.getRegistration()
+              .then((reg) => {
+                if (reg && typeof reg.showNotification === 'function') {
+                  return reg.showNotification(title, opts).catch(showFallback);
+                }
+                showFallback();
+              })
+              .catch(showFallback);
+          } else {
+            showFallback();
+          }
+        } catch (_) {
+          showFallback();
+        }
+      }
+
       function fireOrderStatusAlert(order, newStatus) {
         const tok = String(order.billNumber || '');
         const isReady = (newStatus === 'completed');
@@ -804,6 +852,10 @@
         try { if (navigator.vibrate) navigator.vibrate(isReady ? [260, 100, 260, 100, 350] : [180, 90, 180]); } catch (_) {}
         speakCustomerAlert(order, isReady ? 'completed' : 'processing');
 
+        document.title = isReady
+          ? ('🎉 લોટ તૈયાર! ટોકન #' + tok)
+          : ('⚡ નંબર ચાલુ! ટોકન #' + tok);
+
         if (isReady) {
           // Wait 7s so full message + rupee amount finishes speaking cleanly before repeating once
           setTimeout(() => {
@@ -815,17 +867,15 @@
           }, 7000);
         }
 
-        // Optional browser notification if already granted
-        try {
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(isReady ? '🎉 તમારો લોટ તૈયાર છે!' : '⚡ તમારો નંબર ચાલુ થયો!', {
-              body: isReady
-                ? ('ટોકન #' + tok + amtShort + ' — કૃપા કરીને બિસ્મિલ્લાહ ફ્લોર મિલ પરથી લઈ જાઓ.')
-                : ('ટોકન #' + tok + amtShort + ' — દળણાઈ ચાલુ થઈ ગઈ છે.'),
-              icon: './icon-192.png'
-            });
-          }
-        } catch (_) {}
+        // Send browser/PWA notification via Service Worker (falls back to Notification API)
+        showBrowserOrderNotification(
+          isReady ? '🎉 તમારો લોટ તૈયાર છે!' : '⚡ તમારો નંબર ચાલુ થયો!',
+          isReady
+            ? ('ટોકન #' + tok + amtShort + ' — કૃપા કરીને બિસ્મિલ્લાહ ફ્લોર મિલ પરથી લઈ જાઓ.')
+            : ('ટોકન #' + tok + amtShort + ' — દળણાઈ ચાલુ થઈ ગઈ છે.'),
+          'fm-order-' + tok + '-' + (isReady ? 'completed' : 'processing'),
+          tok
+        );
 
         if (isReady) {
           alertWatchTokens.delete(tok);
@@ -849,8 +899,12 @@
       }
 
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && alertWatchTokens.size > 0) syncAlertWakeLock();
+        if (!document.hidden) {
+          if (alertWatchTokens.size > 0) syncAlertWakeLock();
+          resetTrackDocTitle();
+        }
       });
+      window.addEventListener('focus', resetTrackDocTitle);
 
       function buildOrderCard(order) {
         const m = STATUS_META[order.status || 'waiting'] || STATUS_META.waiting;
@@ -870,19 +924,31 @@
           { key: 'completed', title: 'તૈયાર / કમ્પ્લીટ', sub: order.completedAt ? formatTimeGU(order.completedAt) : 'ટૂંકમાં તૈયાર', done: ['completed', 'delivered'].includes(order.status), active: ['completed', 'delivered'].includes(order.status) }
         ];
 
+        const notifPerm = getNotifPermission();
+        const notifStatusHtml = isWatching
+          ? (notifPerm === 'granted'
+              ? '<div class="text-[11px] font-bold" style="color:var(--success);">🔔 ફોન નોટિફિકેશન ચાલુ છે — પેજ/એપ ખુલ્લી રાખજો (સ્ક્રીન લોક ચાલે, બંધ ન કરશો).</div>'
+              : notifPerm === 'default'
+                ? '<button type="button" class="app-btn-secondary text-xs font-extrabold w-full" style="min-height:36px;border-color:var(--primary);color:var(--primary);" data-notif-enable="1">🔔 ફોન નોટિફિકેશન પણ ચાલુ કરો</button>'
+                : notifPerm === 'denied'
+                  ? '<div class="text-[11px] font-semibold" style="color:var(--warning);">🔕 ફોન નોટિફિકેશન બંધ છે — અવાજ &amp; સ્ક્રીન પર મેસેજ આવશે.</div>'
+                  : '<div class="text-[11px] text-[var(--muted-foreground)] font-semibold">🔊 અવાજ &amp; સ્ક્રીન પર મેસેજ આવશે — પેજ ખુલ્લું રાખજો.</div>')
+          : '';
+
         const alertControlsHtml = isPending
           ? ('  <div class="rounded-xl p-3 border space-y-2" style="background:' + (isWatching ? 'color-mix(in srgb,var(--success) 10%,var(--card))' : 'color-mix(in srgb,var(--primary) 6%,var(--card))') + ';border-color:' + (isWatching ? 'color-mix(in srgb,var(--success) 40%,transparent)' : 'color-mix(in srgb,var(--primary) 28%,transparent)') + ';">' +
              '    <div class="flex flex-wrap items-center gap-2">' +
              '      <button type="button" class="' + (isWatching ? 'app-btn-secondary' : 'app-btn-primary') + ' flex-1 text-xs sm:text-sm font-extrabold" style="min-height:42px;' + (isWatching ? 'border-color:var(--success);color:var(--success);' : '') + '" data-alert-toggle="' + escapeHtml(tokStr) + '">' +
-                      (isWatching ? '🟢 બોલતો એલર્ટ ચાલુ છે (બંધ કરો)' : '🔔 વારો આવે / તૈયાર થાય ત્યારે બોલો') +
+                      (isWatching ? '🟢 બોલતો એલર્ટ &amp; નોટિફિકેશન ચાલુ (બંધ કરો)' : '🔔 તૈયાર થાય ત્યારે બોલો &amp; નોટિફિકેશન') +
              '      </button>' +
                     (isWatching ? '<button type="button" class="app-btn-secondary text-xs shrink-0" style="min-height:42px;padding:0 0.75rem;" data-alert-test="' + escapeHtml(tokStr) + '" title="અવાજ ટેસ્ટ કરો">🔊 ટેસ્ટ</button>' : '') +
              '    </div>' +
              '    <div class="text-[11px] text-[var(--muted-foreground)] leading-snug">' +
                     (isWatching
-                      ? '✅ સ્ક્રીન ચાલુ રહેશે — નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ રકમ સાથે ફોન બોલશે! (પેજ ખુલ્લું રાખજો)'
-                      : 'એકવાર દબાવો: વારો આવતા અને લોટ તૈયાર થતા જ આ ફોન રકમ સાથે બોલીને જણાવશે.') +
+                      ? '✅ નંબર ચાલુ થતા અને લોટ તૈયાર થતા જ રકમ સાથે અવાજ &amp; નોટિફિકેશન આવશે!'
+                      : 'એકવાર દબાવો: વારો આવતા અને લોટ તૈયાર થતા જ ફોન રકમ સાથે બોલશે &amp; નોટિફિકેશન મોકલશે.') +
              '    </div>' +
+                  notifStatusHtml +
              '    <div class="text-[11px] font-semibold text-[var(--primary)]" data-alert-voice-label>' + escapeHtml(getVoiceBadgeText()) + '</div>' +
              '  </div>')
           : '';
@@ -910,7 +976,7 @@
 
         return (
           '<div class="mt-3 rounded-2xl border border-[var(--border)] surface-muted p-4 sm:p-5 space-y-4">' +
-               (banner ? '<div class="rounded-xl p-3 text-sm font-extrabold text-center ' + (banner.kind === 'completed' ? 'soft-success' : 'soft-primary') + '">' + escapeHtml(banner.text) + '</div>' : '') +
+               (banner ? '<div class="rounded-xl p-3 text-sm font-extrabold flex items-center justify-between gap-2 ' + (banner.kind === 'completed' ? 'soft-success' : 'soft-primary') + '"><span class="flex-1 text-center">' + escapeHtml(banner.text) + '</span><button type="button" data-alert-dismiss="1" class="app-btn-ghost text-xs font-extrabold" style="min-height:28px;padding:2px 8px;" aria-label="બંધ કરો">✕</button></div>' : '') +
                sameNameWarnHtml +
           '  <div class="flex flex-wrap items-start justify-between gap-3">' +
           '    <div>' +
@@ -1068,12 +1134,37 @@
       });
 
       document.body.addEventListener('click', (e) => {
+        const notifEnableBtn = e.target.closest('[data-notif-enable]');
+        if (notifEnableBtn) {
+          ensureAlertAudio();
+          try {
+            if (getNotifPermission() === 'default') {
+              Notification.requestPermission().then((res) => {
+                if (res === 'granted') playAlertChime(false);
+                renderBoard();
+              }).catch(() => renderBoard());
+            } else {
+              renderBoard();
+            }
+          } catch (_) {
+            renderBoard();
+          }
+          return;
+        }
+        const dismissBannerBtn = e.target.closest('[data-alert-dismiss]');
+        if (dismissBannerBtn) {
+          alertBannerState = null;
+          resetTrackDocTitle();
+          renderBoard();
+          return;
+        }
         const alertToggleBtn = e.target.closest('[data-alert-toggle]');
         if (alertToggleBtn) {
           const tok = alertToggleBtn.getAttribute('data-alert-toggle');
           if (!tok) return;
           if (alertWatchTokens.has(tok)) {
             alertWatchTokens.delete(tok);
+            resetTrackDocTitle();
             syncAlertWakeLock();
           } else {
             // Seed current status so enabling never fires a stale transition
@@ -1085,10 +1176,10 @@
             playAlertChime(false);
             speakCustomerAlert(tok, 'test');
             syncAlertWakeLock();
-            // Optionally request notification permission gently (ignore errors/denials)
+            // Request notification permission cleanly right inside user tap gesture
             try {
-              if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-                Notification.requestPermission().catch(() => {});
+              if (getNotifPermission() === 'default') {
+                Notification.requestPermission().then(() => renderBoard()).catch(() => renderBoard());
               }
             } catch (_) {}
           }
