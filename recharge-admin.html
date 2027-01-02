@@ -1178,9 +1178,16 @@
 
         const dbBtn = e.target.closest('[data-del-req]');
         if (dbBtn) {
-          if (!confirm(t('delConfirm'))) return;
+          const delTok = dbBtn.dataset.delReq;
+          const delReq = requests.find((x) => x.token === delTok);
+          const msg = (delReq && delReq.operator === 'Redeem' && delReq.redeemCode)
+            ? (lang === 'gu'
+                ? '⚠️ સાવધાન! આ Google Play રિડીમ કોડ ઓર્ડર કાયમ માટે ડિલીટ થઈ જશે અને એપમાંથી પાછો નહીં આવે!\n\n(જો ગ્રાહકે કોડ હજુ રિડીમ ન કર્યો હોય તો ડિલીટ ન કરો.)\n\nશું ખરેખર ડિલીટ કરવું છે?'
+                : '⚠️ सावधान! यह Google Play रिडीम कोड ऑर्डर हमेशा के लिए डिलीट हो जाएगा और ऐप से वापस नहीं आएगा!\n\n(अगर कस्टमर ने अभी कोड रिडीम न किया हो तो डिलीट न करें।)\n\nक्या सच में डिलीट करना है?')
+            : t('delConfirm');
+          if (!confirm(msg)) return;
           stopLoudAlarm();
-          try { await window.RechargeCore.deleteRequest(dbBtn.dataset.delReq); } catch (err) { toast(t('rulesWarn')); }
+          try { await window.RechargeCore.deleteRequest(delTok); } catch (err) { toast(t('rulesWarn')); }
           return;
         }
 

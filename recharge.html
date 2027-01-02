@@ -236,6 +236,18 @@
       <p id="closed-sub" style="margin:0;font-size:0.88rem;color:#7f1d1d;font-weight:600;"></p>
     </section>
 
+    <!-- Shortcut to reopen last Google Play Redeem order (so refresh returns to Main Menu without losing Redeem unlock access) -->
+    <div id="last-redeem-bar" class="hidden" style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="min-width:0;">
+        <div id="last-redeem-title" style="font-size:0.8rem;font-weight:800;color:#065f46;"></div>
+        <div id="last-redeem-sub" style="font-size:0.71rem;color:#047857;font-weight:600;"></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button id="btn-open-last-redeem" type="button" class="btn-primary" style="width:auto;min-height:36px;padding:6px 12px;font-size:0.78rem;background:#0f9d58;"></button>
+        <button id="btn-dismiss-last-redeem" type="button" class="btn-outline" style="min-height:36px;padding:6px 9px;font-size:0.76rem;" aria-label="બંધ કરો">✕</button>
+      </div>
+    </div>
+
     <!-- New Request Form -->
     <main id="form-card" class="card" style="display:flex;flex-direction:column;gap:18px;">
       <div>
@@ -445,10 +457,33 @@
       let redeemUnlockErr = '';
       let redeemTickTimer = null;
 
+      const LAST_REDEEM_KEY = 'bfm_last_redeem_v1';
+
+      // Refresh always returns customer cleanly to the Main Menu
       try {
-        const saved = localStorage.getItem(ACTIVE_KEY);
-        if (saved) activeOrder = JSON.parse(saved);
+        const prevRaw = localStorage.getItem(ACTIVE_KEY);
+        if (prevRaw) {
+          const prevOrd = JSON.parse(prevRaw);
+          if (prevOrd && prevOrd.operator === 'Redeem' && prevOrd.token) {
+            localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(prevOrd));
+          }
+        }
+        localStorage.removeItem(ACTIVE_KEY);
       } catch (e) {}
+
+      function loadLastRedeem() {
+        try {
+          const raw = localStorage.getItem(LAST_REDEEM_KEY);
+          if (!raw) return null;
+          const obj = JSON.parse(raw);
+          return (obj && obj.operator === 'Redeem' && obj.token) ? obj : null;
+        } catch (e) {
+          return null;
+        }
+      }
+      function clearLastRedeem() {
+        try { localStorage.removeItem(LAST_REDEEM_KEY); } catch (e) {}
+      }
 
       const $ = (id) => document.getElementById(id);
       const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.gu[k] || k;
@@ -466,8 +501,14 @@
       function saveActive(ord) {
         activeOrder = ord;
         try {
-          if (ord) localStorage.setItem(ACTIVE_KEY, JSON.stringify(ord));
-          else localStorage.removeItem(ACTIVE_KEY);
+          if (ord) {
+            localStorage.setItem(ACTIVE_KEY, JSON.stringify(ord));
+            if (ord.operator === 'Redeem' && ord.token) {
+              localStorage.setItem(LAST_REDEEM_KEY, JSON.stringify(ord));
+            }
+          } else {
+            localStorage.removeItem(ACTIVE_KEY);
+          }
         } catch (e) {}
       }
 
@@ -576,12 +617,25 @@
         }
 
         const card = $('active-card');
+        const lrBar = $('last-redeem-bar');
+        const lastRedeem = loadLastRedeem();
         if (!activeOrder || !activeOrder.token) {
           card.classList.add('hidden');
           if (closedCard) closedCard.classList.toggle('hidden', isOpen);
           $('form-card').classList.toggle('hidden', !isOpen);
+          if (lrBar) {
+            if (lastRedeem) {
+              $('last-redeem-title').textContent = (lang === 'gu' ? '🎁 છેલ્લો રિડીમ ઓર્ડર: ' : '🎁 पिछला रिडीम ऑर्डर: ') + lastRedeem.token + ' (₹' + lastRedeem.amount + ')';
+              $('last-redeem-sub').textContent = lang === 'gu' ? 'કોડ છુપાઈ ગયો હોય તો કાઉન્ટર કોડથી ફરી ખોલો' : 'कोड छुप गया हो तो काउंटर कोड से दोबारा खोलें';
+              $('btn-open-last-redeem').textContent = lang === 'gu' ? 'ફરી જુઓ' : 'फिर देखें';
+              lrBar.classList.remove('hidden');
+            } else {
+              lrBar.classList.add('hidden');
+            }
+          }
           return;
         }
+        if (lrBar) lrBar.classList.add('hidden');
         card.classList.remove('hidden');
         if (closedCard) closedCard.classList.add('hidden');
         $('form-card').classList.add('hidden');
@@ -718,16 +772,26 @@
         if (statusUnsub) { statusUnsub(); statusUnsub = null; }
         if (!token) return;
         statusUnsub = window.RechargeCore.watchOrderStatus(token, (doc) => {
-          if (doc && activeOrder && activeOrder.token === token) {
-            activeOrder.status = doc.status;
-            if (doc.redeemCode) activeOrder.redeemCode = doc.redeemCode;
-            if (doc.redeemSentAt) activeOrder.redeemSentAt = doc.redeemSentAt;
-            if (doc.redeemExpiresAt) activeOrder.redeemExpiresAt = doc.redeemExpiresAt;
-            if (doc.redeemUnlockHash) activeOrder.redeemUnlockHash = doc.redeemUnlockHash;
-            if (doc.updatedAt) activeOrder.updatedAt = doc.updatedAt;
-            saveActive(activeOrder);
+          if (!activeOrder || activeOrder.token !== token) return;
+          if (!doc) {
+            if (activeOrder.operator === 'Redeem') clearLastRedeem();
+            if (statusUnsub) { statusUnsub(); statusUnsub = null; }
+            if (redeemTickTimer) { clearInterval(redeemTickTimer); redeemTickTimer = null; }
+            saveActive(null);
+            toast(lang === 'gu'
+              ? '⚠️ આ ઓર્ડર દુકાનદાર દ્વારા હટાવી દેવામાં આવ્યો છે.'
+              : '⚠️ यह ऑर्डर दुकानदार द्वारा हटा दिया गया है।');
             renderActiveCard();
+            return;
           }
+          activeOrder.status = doc.status;
+          if (doc.redeemCode) activeOrder.redeemCode = doc.redeemCode;
+          if (doc.redeemSentAt) activeOrder.redeemSentAt = doc.redeemSentAt;
+          if (doc.redeemExpiresAt) activeOrder.redeemExpiresAt = doc.redeemExpiresAt;
+          if (doc.redeemUnlockHash) activeOrder.redeemUnlockHash = doc.redeemUnlockHash;
+          if (doc.updatedAt) activeOrder.updatedAt = doc.updatedAt;
+          saveActive(activeOrder);
+          renderActiveCard();
         });
       }
 
@@ -809,6 +873,22 @@
         if (pb) { selectedPlanId = pb.dataset.plan; render(); return; }
         const qb = e.target.closest('[data-quick]');
         if (qb) { customAmt = qb.dataset.quick; $('inp-custom-amt').value = customAmt; updateSummary(); return; }
+
+        if (e.target.id === 'btn-open-last-redeem') {
+          const prev = loadLastRedeem();
+          if (!prev) { renderActiveCard(); return; }
+          redeemUnlockDraft = '';
+          redeemUnlockErr = '';
+          saveActive(prev);
+          renderActiveCard();
+          attachStatusListener(prev.token);
+          return;
+        }
+        if (e.target.id === 'btn-dismiss-last-redeem') {
+          clearLastRedeem();
+          renderActiveCard();
+          return;
+        }
 
         if (e.target.id === 'btn-new-req') {
           if (statusUnsub) { statusUnsub(); statusUnsub = null; }
