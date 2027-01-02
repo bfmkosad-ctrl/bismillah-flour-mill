@@ -242,9 +242,6 @@
           </div>
         </div>
 
-        <!-- Dedicated Redeem Counter Code Summary Card (always visible at top!) -->
-        <div id="redeem-pin-card" class="card" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);border:2px solid #0f9d58;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;"></div>
-
         <div class="stats-grid">
           <div class="stat-card"><div class="stat-lbl" id="st-lbl-p"></div><div class="stat-val" id="st-p">0</div></div>
           <div class="stat-card"><div class="stat-lbl" id="st-lbl-d"></div><div class="stat-val" id="st-d" style="color:var(--ok);">0</div></div>
@@ -533,56 +530,6 @@
           el.setAttribute('style', 'font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid;font-variant-numeric:tabular-nums;' + m.style);
         });
       }
-
-      function renderRedeemPinSummaryCard() {
-        const card = $('redeem-pin-card');
-        if (!card) return;
-        const sentRedeems = requests
-          .filter((r) => r && r.operator === 'Redeem' && r.redeemCode)
-          .sort((a, b) => (Date.parse(b.redeemSentAt || b.updatedAt || b.createdAt || '') || 0) - (Date.parse(a.redeemSentAt || a.updatedAt || a.createdAt || '') || 0));
-        const pendingRedeems = requests.filter((r) => r && r.operator === 'Redeem' && !r.redeemCode && (r.status === 'pending' || r.status === 'processing'));
-
-        if (!sentRedeems.length) {
-          card.innerHTML =
-            '<div style="min-width:0;flex:1;">' +
-              '<div style="font-size:0.8rem;font-weight:900;color:#065f46;">' + (lang === 'gu' ? '🔑 રિડીમ કાઉન્ટર કોડ (30 મિનિટ પછી ખોલવા માટે)' : '🔑 रिडीम काउंटर कोड (30 मिनट बाद खोलने के लिए)') + '</div>' +
-              '<div style="font-size:0.73rem;color:#047857;font-weight:600;margin-top:2px;">' +
-                (pendingRedeems.length > 0
-                  ? (lang === 'gu' ? ('🎁 ' + pendingRedeems.length + ' રિડીમ રિક્વેસ્ટ બાકી છે — કોડ મોકલશો એટલે 4 અંકનો કાઉન્ટર કોડ અહીં દેખાશે.') : ('🎁 ' + pendingRedeems.length + ' रिडीम रिक्वेस्ट बाकी है — कोड भेजते ही 4 अंकों का काउंटर कोड यहाँ दिखेगा।'))
-                  : (lang === 'gu' ? 'હાલ કોઈ મોકલેલો રિડીમ કોડ નથી — કોડ મોકલશો એટલે તેનો 4 અંકનો કાઉન્ટર કોડ અહીં દેખાશે.' : 'अभी कोई भेजा गया रिडीम कोड नहीं है — कोड भेजते ही उसका 4 अंकों का काउंटर कोड यहाँ दिखेगा।')) +
-              '</div>' +
-            '</div>' +
-            (pendingRedeems.length > 0
-              ? '<button type="button" class="btn btn-ok" style="background:#0f9d58;white-space:nowrap;padding:7px 12px;" data-jump-flt="redeem">' + (lang === 'gu' ? '🎁 રિડીમ જુઓ (' + pendingRedeems.length + ')' : '🎁 रिडीम देखें (' + pendingRedeems.length + ')') + '</button>'
-              : '');
-          return;
-        }
-
-        const latest = sentRedeems[0];
-        const m = getAdminRedeemTimerMeta(latest);
-        const shown = Boolean(redeemPinVisible[latest.token]);
-        const pinVal = latest.redeemUnlockPin ? String(latest.redeemUnlockPin) : '';
-        card.innerHTML =
-          '<div style="min-width:0;flex:1;">' +
-            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
-              '<span style="font-size:0.8rem;font-weight:900;color:#065f46;">' + (lang === 'gu' ? '🔑 રિડીમ કાઉન્ટર કોડ' : '🔑 रिडीम काउंटर कोड') + '</span>' +
-              '<span style="font-size:0.72rem;font-weight:800;color:#047857;">' + esc(latest.token) + ' • ₹' + esc(latest.amount) + '</span>' +
-              '<span data-redeem-timer-tok="' + esc(latest.token) + '" style="font-size:0.7rem;font-weight:800;padding:2px 8px;border-radius:99px;border:1px solid;font-variant-numeric:tabular-nums;' + m.style + '">' + esc(m.text) + '</span>' +
-            '</div>' +
-            '<div style="font-size:0.71rem;color:#047857;font-weight:600;margin-top:2px;">' + (lang === 'gu' ? '30 મિનિટ પછી ગ્રાહકનો કોડ છુપાઈ જાય ત્યારે આ કોડ આપો.' : '30 मिनट बाद कस्टमर का कोड छुपने पर यह कोड दें।') + '</div>' +
-          '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">' +
-            (pinVal
-              ? '<div style="font-family:monospace;font-size:1.3rem;font-weight:900;letter-spacing:4px;color:#065f46;background:#fff;border:1.5px solid #0f9d58;border-radius:9px;padding:3px 10px;">' + (shown ? esc(pinVal) : '••••') + '</div>' +
-                '<button type="button" class="btn btn-ok" style="background:#0f9d58;padding:7px 11px;" data-toggle-redeem-pin="' + esc(latest.token) + '">' + (shown ? (lang === 'gu' ? '🙈 છુપાવો' : '🙈 छुपाएँ') : (lang === 'gu' ? '👁️ બતાવો' : '👁️ दिखाएँ')) + '</button>'
-              : '') +
-            '<button type="button" class="btn btn-outline" style="background:#fff;border-color:#0f9d58;color:#065f46;padding:7px 10px;" data-rotate-redeem-pin="' + esc(latest.token) + '">' + (pinVal ? (lang === 'gu' ? '🔄 નવો' : '🔄 नया') : (lang === 'gu' ? '🔑 કોડ બનાવો' : '🔑 कोड बनाएँ')) + '</button>' +
-            '<button type="button" class="btn btn-outline" style="background:#fff;border-color:#d97706;color:#92400e;padding:7px 10px;" data-extend-redeem-timer="' + esc(latest.token) + '">⏱️ +30 મિ.</button>' +
-            (sentRedeems.length > 1
-              ? '<button type="button" class="btn btn-outline" style="background:#fff;border-color:#0f9d58;color:#065f46;padding:7px 10px;" data-jump-flt="redeem">' + (lang === 'gu' ? '🎁 બધા (' + sentRedeems.length + ')' : '🎁 सभी (' + sentRedeems.length + ')') + '</button>'
-              : '') +
-          '</div>';
-      }
       let adminUnsub = null;
       let cfgUnsub = null;
       let seenReqIds = new Set();
@@ -853,7 +800,6 @@
           b.textContent = fltLabels[b.dataset.flt];
           b.classList.toggle('active', b.dataset.flt === flt);
         });
-        renderRedeemPinSummaryCard();
 
         $('set-h1').textContent = t('setH1');
         $('set-l-name').textContent = t('setLName');
@@ -913,7 +859,6 @@
         badge.textContent = String(pCnt);
         badge.classList.toggle('hidden', pCnt === 0);
 
-        renderRedeemPinSummaryCard();
         const list = requests.filter((r) => {
           if (flt === 'pending') return r.status === 'pending' || r.status === 'processing';
           if (flt === 'done') return r.status === 'done';
@@ -1182,15 +1127,6 @@
         }
         const fb = e.target.closest('[data-flt]');
         if (fb) { flt = fb.dataset.flt; renderStatic(); renderQueue(); return; }
-        const jf = e.target.closest('[data-jump-flt]');
-        if (jf) {
-          flt = jf.dataset.jumpFlt;
-          renderStatic();
-          renderQueue();
-          const rl = $('req-list');
-          if (rl && rl.scrollIntoView) rl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
-        }
 
         const cb = e.target.closest('[data-copy]');
         if (cb) {
